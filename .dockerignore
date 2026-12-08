@@ -1,0 +1,17 @@
+.git
+.gitignore
+node_modules
+web/node_modules
+dist
+public
+coverage
+test-results
+playwright-report
+backups
+logs
+docs
+test
+.env
+.env.*
+!.env.example
+*.md
