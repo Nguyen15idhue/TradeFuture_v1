@@ -1,0 +1,4089 @@
+{
+  "generatedAt": "2026-12-09T13:30:00.145Z",
+  "days": 240,
+  "symbols": 30,
+  "assumptions": {
+    "fees": {
+      "current taker 0.05%": 0.0005,
+      "VIP0 maker 0.02%": 0.0002,
+      "VIP0 maker BNB-10% 0.018%": 0.00018,
+      "VIP0 maker in / taker out 0.035%": 0.00035,
+      "VIP0 maker in / taker out BNB 0.0315%": 0.000315,
+      "VIP0 taker BNB-10% 0.045%": 0.00045
+    },
+    "slip": {
+      "crypto": 0.0002,
+      "tradfi": 0.0006
+    },
+    "costLimit": {
+      "crypto": 0.1,
+      "tradfi": 0.12
+    },
+    "reachAndRr": {
+      "4": {
+        "reach": {
+          "crypto": 1.16,
+          "tradfi": 0.89
+        },
+        "rr": [
+          0.4,
+          2
+        ]
+      },
+      "8": {
+        "reach": {
+          "crypto": 1.66,
+          "tradfi": 1.35
+        },
+        "rr": [
+          0.6,
+          2.5
+        ]
+      },
+      "12": {
+        "reach": {
+          "crypto": 2.99,
+          "tradfi": 2.65
+        },
+        "rr": [
+          0.8,
+          3
+        ]
+      },
+      "24": {
+        "reach": {
+          "crypto": 2.99,
+          "tradfi": 2.65
+        },
+        "rr": [
+          0.8,
+          3
+        ]
+      },
+      "48": {
+        "reach": {
+          "crypto": 4.28,
+          "tradfi": 3.97
+        },
+        "rr": [
+          0.8,
+          3
+        ]
+      }
+    },
+    "note": "Both entry and exit use the same fee in the engine; maker-in/taker-out is approximated by the average. Slippage is applied at entry only."
+  },
+  "rows": [
+    {
+      "horizon": 4,
+      "feeName": "current taker 0.05%",
+      "crypto": {
+        "n": 2268,
+        "avgR": -0.1213,
+        "ci95": [
+          -0.1615,
+          -0.0783
+        ],
+        "winRate": 0.481,
+        "pf": 0.776,
+        "tp1HitRate": 0.421,
+        "slRate": 0.478,
+        "timeRate": 0.101,
+        "perDay": 9.45
+      },
+      "tradfi": {
+        "n": 308,
+        "avgR": -0.3047,
+        "ci95": [
+          -0.4188,
+          -0.1987
+        ],
+        "winRate": 0.393,
+        "pf": 0.528,
+        "tp1HitRate": 0.341,
+        "slRate": 0.555,
+        "timeRate": 0.104,
+        "perDay": 1.28
+      },
+      "all": {
+        "n": 2576,
+        "avgR": -0.1432,
+        "ci95": [
+          -0.1815,
+          -0.1039
+        ],
+        "winRate": 0.471,
+        "pf": 0.741,
+        "tp1HitRate": 0.411,
+        "slRate": 0.488,
+        "timeRate": 0.101,
+        "perDay": 10.73
+      },
+      "allOos": {
+        "n": 845,
+        "avgR": -0.0911,
+        "ci95": [
+          -0.1612,
+          -0.0204
+        ],
+        "winRate": 0.503,
+        "pf": 0.826,
+        "tp1HitRate": 0.449,
+        "slRate": 0.466,
+        "timeRate": 0.085,
+        "perDay": 3.52
+      },
+      "strictOos": {
+        "n": 182,
+        "avgR": -0.1331,
+        "ci95": [
+          -0.2757,
+          0.0152
+        ],
+        "winRate": 0.489,
+        "pf": 0.749,
+        "tp1HitRate": 0.429,
+        "slRate": 0.462,
+        "timeRate": 0.11,
+        "perDay": 0.76
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 184,
+          "avgR": -0.0937,
+          "ci95": [
+            -0.2312,
+            0.0505
+          ],
+          "winRate": 0.511,
+          "pf": 0.807,
+          "tp1HitRate": 0.375,
+          "slRate": 0.402,
+          "timeRate": 0.223,
+          "perDay": 0.77
+        },
+        "BREAKOUT_RETEST": {
+          "n": 317,
+          "avgR": -0.0416,
+          "ci95": [
+            -0.1621,
+            0.0703
+          ],
+          "winRate": 0.53,
+          "pf": 0.916,
+          "tp1HitRate": 0.464,
+          "slRate": 0.442,
+          "timeRate": 0.095,
+          "perDay": 1.32
+        },
+        "MOMENTUM_BREAK": {
+          "n": 344,
+          "avgR": -0.1353,
+          "ci95": [
+            -0.2374,
+            -0.0199
+          ],
+          "winRate": 0.474,
+          "pf": 0.764,
+          "tp1HitRate": 0.474,
+          "slRate": 0.523,
+          "timeRate": 0.003,
+          "perDay": 1.43
+        }
+      }
+    },
+    {
+      "horizon": 4,
+      "feeName": "VIP0 maker 0.02%",
+      "crypto": {
+        "n": 21143,
+        "avgR": -0.1122,
+        "ci95": [
+          -0.1264,
+          -0.0985
+        ],
+        "winRate": 0.475,
+        "pf": 0.795,
+        "tp1HitRate": 0.442,
+        "slRate": 0.508,
+        "timeRate": 0.049,
+        "perDay": 88.1
+      },
+      "tradfi": {
+        "n": 4909,
+        "avgR": -0.1835,
+        "ci95": [
+          -0.21,
+          -0.1521
+        ],
+        "winRate": 0.428,
+        "pf": 0.686,
+        "tp1HitRate": 0.364,
+        "slRate": 0.526,
+        "timeRate": 0.11,
+        "perDay": 20.45
+      },
+      "all": {
+        "n": 26052,
+        "avgR": -0.1257,
+        "ci95": [
+          -0.1396,
+          -0.1134
+        ],
+        "winRate": 0.466,
+        "pf": 0.773,
+        "tp1HitRate": 0.428,
+        "slRate": 0.512,
+        "timeRate": 0.061,
+        "perDay": 108.55
+      },
+      "allOos": {
+        "n": 7608,
+        "avgR": -0.0685,
+        "ci95": [
+          -0.092,
+          -0.0423
+        ],
+        "winRate": 0.49,
+        "pf": 0.87,
+        "tp1HitRate": 0.452,
+        "slRate": 0.49,
+        "timeRate": 0.058,
+        "perDay": 31.7
+      },
+      "strictOos": {
+        "n": 2096,
+        "avgR": -0.0444,
+        "ci95": [
+          -0.0897,
+          0.0039
+        ],
+        "winRate": 0.5,
+        "pf": 0.914,
+        "tp1HitRate": 0.451,
+        "slRate": 0.476,
+        "timeRate": 0.073,
+        "perDay": 8.73
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 1210,
+          "avgR": 0.0083,
+          "ci95": [
+            -0.0429,
+            0.067
+          ],
+          "winRate": 0.524,
+          "pf": 1.018,
+          "tp1HitRate": 0.395,
+          "slRate": 0.409,
+          "timeRate": 0.196,
+          "perDay": 5.04
+        },
+        "BREAKOUT_RETEST": {
+          "n": 3074,
+          "avgR": -0.098,
+          "ci95": [
+            -0.1344,
+            -0.061
+          ],
+          "winRate": 0.478,
+          "pf": 0.82,
+          "tp1HitRate": 0.446,
+          "slRate": 0.503,
+          "timeRate": 0.051,
+          "perDay": 12.81
+        },
+        "MOMENTUM_BREAK": {
+          "n": 3324,
+          "avgR": -0.0691,
+          "ci95": [
+            -0.1043,
+            -0.0328
+          ],
+          "winRate": 0.49,
+          "pf": 0.872,
+          "tp1HitRate": 0.478,
+          "slRate": 0.507,
+          "timeRate": 0.015,
+          "perDay": 13.85
+        }
+      }
+    },
+    {
+      "horizon": 4,
+      "feeName": "VIP0 maker BNB-10% 0.018%",
+      "crypto": {
+        "n": 21143,
+        "avgR": -0.106,
+        "ci95": [
+          -0.1202,
+          -0.0922
+        ],
+        "winRate": 0.475,
+        "pf": 0.805,
+        "tp1HitRate": 0.442,
+        "slRate": 0.508,
+        "timeRate": 0.049,
+        "perDay": 88.1
+      },
+      "tradfi": {
+        "n": 4909,
+        "avgR": -0.1763,
+        "ci95": [
+          -0.2028,
+          -0.145
+        ],
+        "winRate": 0.428,
+        "pf": 0.696,
+        "tp1HitRate": 0.364,
+        "slRate": 0.526,
+        "timeRate": 0.11,
+        "perDay": 20.45
+      },
+      "all": {
+        "n": 26052,
+        "avgR": -0.1193,
+        "ci95": [
+          -0.1332,
+          -0.107
+        ],
+        "winRate": 0.466,
+        "pf": 0.783,
+        "tp1HitRate": 0.428,
+        "slRate": 0.512,
+        "timeRate": 0.061,
+        "perDay": 108.55
+      },
+      "allOos": {
+        "n": 7608,
+        "avgR": -0.0623,
+        "ci95": [
+          -0.0858,
+          -0.036
+        ],
+        "winRate": 0.491,
+        "pf": 0.881,
+        "tp1HitRate": 0.452,
+        "slRate": 0.49,
+        "timeRate": 0.058,
+        "perDay": 31.7
+      },
+      "strictOos": {
+        "n": 2096,
+        "avgR": -0.038,
+        "ci95": [
+          -0.0832,
+          0.0103
+        ],
+        "winRate": 0.5,
+        "pf": 0.926,
+        "tp1HitRate": 0.451,
+        "slRate": 0.476,
+        "timeRate": 0.073,
+        "perDay": 8.73
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 1210,
+          "avgR": 0.0143,
+          "ci95": [
+            -0.0368,
+            0.073
+          ],
+          "winRate": 0.526,
+          "pf": 1.031,
+          "tp1HitRate": 0.395,
+          "slRate": 0.409,
+          "timeRate": 0.196,
+          "perDay": 5.04
+        },
+        "BREAKOUT_RETEST": {
+          "n": 3074,
+          "avgR": -0.0916,
+          "ci95": [
+            -0.128,
+            -0.0545
+          ],
+          "winRate": 0.478,
+          "pf": 0.83,
+          "tp1HitRate": 0.446,
+          "slRate": 0.503,
+          "timeRate": 0.051,
+          "perDay": 12.81
+        },
+        "MOMENTUM_BREAK": {
+          "n": 3324,
+          "avgR": -0.063,
+          "ci95": [
+            -0.0981,
+            -0.0267
+          ],
+          "winRate": 0.49,
+          "pf": 0.883,
+          "tp1HitRate": 0.478,
+          "slRate": 0.507,
+          "timeRate": 0.015,
+          "perDay": 13.85
+        }
+      }
+    },
+    {
+      "horizon": 4,
+      "feeName": "VIP0 maker in / taker out 0.035%",
+      "crypto": {
+        "n": 9433,
+        "avgR": -0.1295,
+        "ci95": [
+          -0.1498,
+          -0.1099
+        ],
+        "winRate": 0.475,
+        "pf": 0.764,
+        "tp1HitRate": 0.432,
+        "slRate": 0.499,
+        "timeRate": 0.069,
+        "perDay": 39.3
+      },
+      "tradfi": {
+        "n": 2279,
+        "avgR": -0.1662,
+        "ci95": [
+          -0.2077,
+          -0.1259
+        ],
+        "winRate": 0.449,
+        "pf": 0.709,
+        "tp1HitRate": 0.374,
+        "slRate": 0.496,
+        "timeRate": 0.13,
+        "perDay": 9.5
+      },
+      "all": {
+        "n": 11712,
+        "avgR": -0.1367,
+        "ci95": [
+          -0.1538,
+          -0.1183
+        ],
+        "winRate": 0.47,
+        "pf": 0.753,
+        "tp1HitRate": 0.421,
+        "slRate": 0.499,
+        "timeRate": 0.081,
+        "perDay": 48.8
+      },
+      "allOos": {
+        "n": 3749,
+        "avgR": -0.0605,
+        "ci95": [
+          -0.0926,
+          -0.031
+        ],
+        "winRate": 0.505,
+        "pf": 0.883,
+        "tp1HitRate": 0.459,
+        "slRate": 0.47,
+        "timeRate": 0.071,
+        "perDay": 15.62
+      },
+      "strictOos": {
+        "n": 1033,
+        "avgR": -0.0554,
+        "ci95": [
+          -0.1181,
+          0.0097
+        ],
+        "winRate": 0.504,
+        "pf": 0.893,
+        "tp1HitRate": 0.443,
+        "slRate": 0.464,
+        "timeRate": 0.093,
+        "perDay": 4.3
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 672,
+          "avgR": -0.0076,
+          "ci95": [
+            -0.0858,
+            0.0662
+          ],
+          "winRate": 0.531,
+          "pf": 0.983,
+          "tp1HitRate": 0.385,
+          "slRate": 0.391,
+          "timeRate": 0.223,
+          "perDay": 2.8
+        },
+        "BREAKOUT_RETEST": {
+          "n": 1388,
+          "avgR": -0.0931,
+          "ci95": [
+            -0.1437,
+            -0.0385
+          ],
+          "winRate": 0.496,
+          "pf": 0.824,
+          "tp1HitRate": 0.455,
+          "slRate": 0.479,
+          "timeRate": 0.066,
+          "perDay": 5.78
+        },
+        "MOMENTUM_BREAK": {
+          "n": 1689,
+          "avgR": -0.0547,
+          "ci95": [
+            -0.1053,
+            -0.0026
+          ],
+          "winRate": 0.502,
+          "pf": 0.898,
+          "tp1HitRate": 0.491,
+          "slRate": 0.494,
+          "timeRate": 0.015,
+          "perDay": 7.04
+        }
+      }
+    },
+    {
+      "horizon": 4,
+      "feeName": "VIP0 maker in / taker out BNB 0.0315%",
+      "crypto": {
+        "n": 11805,
+        "avgR": -0.123,
+        "ci95": [
+          -0.1416,
+          -0.1046
+        ],
+        "winRate": 0.477,
+        "pf": 0.775,
+        "tp1HitRate": 0.436,
+        "slRate": 0.5,
+        "timeRate": 0.064,
+        "perDay": 49.19
+      },
+      "tradfi": {
+        "n": 2923,
+        "avgR": -0.1816,
+        "ci95": [
+          -0.2176,
+          -0.1427
+        ],
+        "winRate": 0.44,
+        "pf": 0.686,
+        "tp1HitRate": 0.369,
+        "slRate": 0.508,
+        "timeRate": 0.124,
+        "perDay": 12.18
+      },
+      "all": {
+        "n": 14728,
+        "avgR": -0.1346,
+        "ci95": [
+          -0.1513,
+          -0.1181
+        ],
+        "winRate": 0.47,
+        "pf": 0.757,
+        "tp1HitRate": 0.422,
+        "slRate": 0.502,
+        "timeRate": 0.076,
+        "perDay": 61.37
+      },
+      "allOos": {
+        "n": 4625,
+        "avgR": -0.0726,
+        "ci95": [
+          -0.1064,
+          -0.0433
+        ],
+        "winRate": 0.496,
+        "pf": 0.862,
+        "tp1HitRate": 0.451,
+        "slRate": 0.48,
+        "timeRate": 0.068,
+        "perDay": 19.27
+      },
+      "strictOos": {
+        "n": 1279,
+        "avgR": -0.044,
+        "ci95": [
+          -0.0969,
+          0.014
+        ],
+        "winRate": 0.508,
+        "pf": 0.914,
+        "tp1HitRate": 0.45,
+        "slRate": 0.461,
+        "timeRate": 0.09,
+        "perDay": 5.33
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 808,
+          "avgR": -0.0082,
+          "ci95": [
+            -0.0729,
+            0.0598
+          ],
+          "winRate": 0.526,
+          "pf": 0.982,
+          "tp1HitRate": 0.379,
+          "slRate": 0.399,
+          "timeRate": 0.223,
+          "perDay": 3.37
+        },
+        "BREAKOUT_RETEST": {
+          "n": 1740,
+          "avgR": -0.1074,
+          "ci95": [
+            -0.1566,
+            -0.0575
+          ],
+          "winRate": 0.482,
+          "pf": 0.803,
+          "tp1HitRate": 0.443,
+          "slRate": 0.495,
+          "timeRate": 0.062,
+          "perDay": 7.25
+        },
+        "MOMENTUM_BREAK": {
+          "n": 2077,
+          "avgR": -0.0685,
+          "ci95": [
+            -0.1128,
+            -0.0242
+          ],
+          "winRate": 0.496,
+          "pf": 0.873,
+          "tp1HitRate": 0.487,
+          "slRate": 0.5,
+          "timeRate": 0.013,
+          "perDay": 8.65
+        }
+      }
+    },
+    {
+      "horizon": 4,
+      "feeName": "VIP0 taker BNB-10% 0.045%",
+      "crypto": {
+        "n": 4171,
+        "avgR": -0.1466,
+        "ci95": [
+          -0.1794,
+          -0.115
+        ],
+        "winRate": 0.469,
+        "pf": 0.736,
+        "tp1HitRate": 0.416,
+        "slRate": 0.497,
+        "timeRate": 0.087,
+        "perDay": 17.38
+      },
+      "tradfi": {
+        "n": 844,
+        "avgR": -0.2085,
+        "ci95": [
+          -0.2691,
+          -0.1378
+        ],
+        "winRate": 0.436,
+        "pf": 0.648,
+        "tp1HitRate": 0.366,
+        "slRate": 0.508,
+        "timeRate": 0.126,
+        "perDay": 3.52
+      },
+      "all": {
+        "n": 5015,
+        "avgR": -0.157,
+        "ci95": [
+          -0.1851,
+          -0.1294
+        ],
+        "winRate": 0.463,
+        "pf": 0.72,
+        "tp1HitRate": 0.408,
+        "slRate": 0.499,
+        "timeRate": 0.094,
+        "perDay": 20.9
+      },
+      "allOos": {
+        "n": 1621,
+        "avgR": -0.0747,
+        "ci95": [
+          -0.1229,
+          -0.019
+        ],
+        "winRate": 0.503,
+        "pf": 0.857,
+        "tp1HitRate": 0.453,
+        "slRate": 0.468,
+        "timeRate": 0.08,
+        "perDay": 6.75
+      },
+      "strictOos": {
+        "n": 406,
+        "avgR": -0.0739,
+        "ci95": [
+          -0.1751,
+          0.0367
+        ],
+        "winRate": 0.502,
+        "pf": 0.859,
+        "tp1HitRate": 0.436,
+        "slRate": 0.466,
+        "timeRate": 0.099,
+        "perDay": 1.69
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 330,
+          "avgR": -0.0574,
+          "ci95": [
+            -0.1641,
+            0.0463
+          ],
+          "winRate": 0.512,
+          "pf": 0.88,
+          "tp1HitRate": 0.367,
+          "slRate": 0.409,
+          "timeRate": 0.224,
+          "perDay": 1.38
+        },
+        "BREAKOUT_RETEST": {
+          "n": 578,
+          "avgR": -0.0679,
+          "ci95": [
+            -0.1529,
+            0.0128
+          ],
+          "winRate": 0.514,
+          "pf": 0.867,
+          "tp1HitRate": 0.46,
+          "slRate": 0.457,
+          "timeRate": 0.083,
+          "perDay": 2.41
+        },
+        "MOMENTUM_BREAK": {
+          "n": 713,
+          "avgR": -0.0883,
+          "ci95": [
+            -0.1658,
+            -0.0074
+          ],
+          "winRate": 0.491,
+          "pf": 0.84,
+          "tp1HitRate": 0.487,
+          "slRate": 0.504,
+          "timeRate": 0.01,
+          "perDay": 2.97
+        }
+      }
+    },
+    {
+      "horizon": 8,
+      "feeName": "current taker 0.05%",
+      "crypto": {
+        "n": 5617,
+        "avgR": -0.1087,
+        "ci95": [
+          -0.1363,
+          -0.0815
+        ],
+        "winRate": 0.486,
+        "pf": 0.801,
+        "tp1HitRate": 0.458,
+        "slRate": 0.5,
+        "timeRate": 0.042,
+        "perDay": 23.4
+      },
+      "tradfi": {
+        "n": 1733,
+        "avgR": -0.1524,
+        "ci95": [
+          -0.1998,
+          -0.0991
+        ],
+        "winRate": 0.458,
+        "pf": 0.732,
+        "tp1HitRate": 0.42,
+        "slRate": 0.502,
+        "timeRate": 0.078,
+        "perDay": 7.22
+      },
+      "all": {
+        "n": 7350,
+        "avgR": -0.119,
+        "ci95": [
+          -0.1422,
+          -0.0938
+        ],
+        "winRate": 0.48,
+        "pf": 0.784,
+        "tp1HitRate": 0.449,
+        "slRate": 0.5,
+        "timeRate": 0.051,
+        "perDay": 30.63
+      },
+      "allOos": {
+        "n": 2358,
+        "avgR": -0.0737,
+        "ci95": [
+          -0.118,
+          -0.0334
+        ],
+        "winRate": 0.502,
+        "pf": 0.861,
+        "tp1HitRate": 0.475,
+        "slRate": 0.482,
+        "timeRate": 0.042,
+        "perDay": 9.82
+      },
+      "strictOos": {
+        "n": 564,
+        "avgR": -0.0933,
+        "ci95": [
+          -0.1827,
+          -0.0069
+        ],
+        "winRate": 0.495,
+        "pf": 0.828,
+        "tp1HitRate": 0.468,
+        "slRate": 0.491,
+        "timeRate": 0.041,
+        "perDay": 2.35
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 583,
+          "avgR": -0.0653,
+          "ci95": [
+            -0.1502,
+            0.0201
+          ],
+          "winRate": 0.503,
+          "pf": 0.875,
+          "tp1HitRate": 0.453,
+          "slRate": 0.472,
+          "timeRate": 0.075,
+          "perDay": 2.43
+        },
+        "BREAKOUT_RETEST": {
+          "n": 988,
+          "avgR": -0.0352,
+          "ci95": [
+            -0.0993,
+            0.0335
+          ],
+          "winRate": 0.522,
+          "pf": 0.93,
+          "tp1HitRate": 0.488,
+          "slRate": 0.455,
+          "timeRate": 0.057,
+          "perDay": 4.12
+        },
+        "MOMENTUM_BREAK": {
+          "n": 787,
+          "avgR": -0.1282,
+          "ci95": [
+            -0.2045,
+            -0.0566
+          ],
+          "winRate": 0.476,
+          "pf": 0.775,
+          "tp1HitRate": 0.476,
+          "slRate": 0.524,
+          "timeRate": 0,
+          "perDay": 3.28
+        }
+      }
+    },
+    {
+      "horizon": 8,
+      "feeName": "VIP0 maker 0.02%",
+      "crypto": {
+        "n": 16253,
+        "avgR": -0.086,
+        "ci95": [
+          -0.1028,
+          -0.0694
+        ],
+        "winRate": 0.481,
+        "pf": 0.84,
+        "tp1HitRate": 0.464,
+        "slRate": 0.512,
+        "timeRate": 0.023,
+        "perDay": 67.72
+      },
+      "tradfi": {
+        "n": 3563,
+        "avgR": -0.0995,
+        "ci95": [
+          -0.1337,
+          -0.0653
+        ],
+        "winRate": 0.462,
+        "pf": 0.818,
+        "tp1HitRate": 0.426,
+        "slRate": 0.51,
+        "timeRate": 0.064,
+        "perDay": 14.85
+      },
+      "all": {
+        "n": 19816,
+        "avgR": -0.0884,
+        "ci95": [
+          -0.1026,
+          -0.0741
+        ],
+        "winRate": 0.477,
+        "pf": 0.836,
+        "tp1HitRate": 0.458,
+        "slRate": 0.512,
+        "timeRate": 0.031,
+        "perDay": 82.57
+      },
+      "allOos": {
+        "n": 6231,
+        "avgR": -0.0292,
+        "ci95": [
+          -0.052,
+          -0.002
+        ],
+        "winRate": 0.502,
+        "pf": 0.943,
+        "tp1HitRate": 0.486,
+        "slRate": 0.488,
+        "timeRate": 0.026,
+        "perDay": 25.96
+      },
+      "strictOos": {
+        "n": 1622,
+        "avgR": -0.0154,
+        "ci95": [
+          -0.0652,
+          0.0375
+        ],
+        "winRate": 0.506,
+        "pf": 0.97,
+        "tp1HitRate": 0.486,
+        "slRate": 0.482,
+        "timeRate": 0.033,
+        "perDay": 6.76
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 1193,
+          "avgR": 0.0156,
+          "ci95": [
+            -0.0439,
+            0.0733
+          ],
+          "winRate": 0.521,
+          "pf": 1.032,
+          "tp1HitRate": 0.474,
+          "slRate": 0.458,
+          "timeRate": 0.069,
+          "perDay": 4.97
+        },
+        "BREAKOUT_RETEST": {
+          "n": 2464,
+          "avgR": -0.0446,
+          "ci95": [
+            -0.086,
+            -0.0021
+          ],
+          "winRate": 0.496,
+          "pf": 0.914,
+          "tp1HitRate": 0.478,
+          "slRate": 0.491,
+          "timeRate": 0.031,
+          "perDay": 10.27
+        },
+        "MOMENTUM_BREAK": {
+          "n": 2574,
+          "avgR": -0.0352,
+          "ci95": [
+            -0.0755,
+            0.005
+          ],
+          "winRate": 0.499,
+          "pf": 0.933,
+          "tp1HitRate": 0.498,
+          "slRate": 0.5,
+          "timeRate": 0.002,
+          "perDay": 10.72
+        }
+      }
+    },
+    {
+      "horizon": 8,
+      "feeName": "VIP0 maker BNB-10% 0.018%",
+      "crypto": {
+        "n": 16253,
+        "avgR": -0.0814,
+        "ci95": [
+          -0.0982,
+          -0.0648
+        ],
+        "winRate": 0.481,
+        "pf": 0.848,
+        "tp1HitRate": 0.464,
+        "slRate": 0.512,
+        "timeRate": 0.023,
+        "perDay": 67.72
+      },
+      "tradfi": {
+        "n": 3563,
+        "avgR": -0.0946,
+        "ci95": [
+          -0.1289,
+          -0.0604
+        ],
+        "winRate": 0.462,
+        "pf": 0.826,
+        "tp1HitRate": 0.426,
+        "slRate": 0.51,
+        "timeRate": 0.064,
+        "perDay": 14.85
+      },
+      "all": {
+        "n": 19816,
+        "avgR": -0.0838,
+        "ci95": [
+          -0.098,
+          -0.0695
+        ],
+        "winRate": 0.477,
+        "pf": 0.844,
+        "tp1HitRate": 0.458,
+        "slRate": 0.512,
+        "timeRate": 0.031,
+        "perDay": 82.57
+      },
+      "allOos": {
+        "n": 6231,
+        "avgR": -0.0246,
+        "ci95": [
+          -0.0474,
+          0.0026
+        ],
+        "winRate": 0.502,
+        "pf": 0.952,
+        "tp1HitRate": 0.486,
+        "slRate": 0.488,
+        "timeRate": 0.026,
+        "perDay": 25.96
+      },
+      "strictOos": {
+        "n": 1622,
+        "avgR": -0.0107,
+        "ci95": [
+          -0.0604,
+          0.0422
+        ],
+        "winRate": 0.506,
+        "pf": 0.979,
+        "tp1HitRate": 0.486,
+        "slRate": 0.482,
+        "timeRate": 0.033,
+        "perDay": 6.76
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 1193,
+          "avgR": 0.0199,
+          "ci95": [
+            -0.0395,
+            0.0776
+          ],
+          "winRate": 0.521,
+          "pf": 1.041,
+          "tp1HitRate": 0.474,
+          "slRate": 0.458,
+          "timeRate": 0.069,
+          "perDay": 4.97
+        },
+        "BREAKOUT_RETEST": {
+          "n": 2464,
+          "avgR": -0.0401,
+          "ci95": [
+            -0.0814,
+            0.0025
+          ],
+          "winRate": 0.496,
+          "pf": 0.922,
+          "tp1HitRate": 0.478,
+          "slRate": 0.491,
+          "timeRate": 0.031,
+          "perDay": 10.27
+        },
+        "MOMENTUM_BREAK": {
+          "n": 2574,
+          "avgR": -0.0304,
+          "ci95": [
+            -0.0707,
+            0.0097
+          ],
+          "winRate": 0.499,
+          "pf": 0.942,
+          "tp1HitRate": 0.498,
+          "slRate": 0.5,
+          "timeRate": 0.002,
+          "perDay": 10.72
+        }
+      }
+    },
+    {
+      "horizon": 8,
+      "feeName": "VIP0 maker in / taker out 0.035%",
+      "crypto": {
+        "n": 12782,
+        "avgR": -0.1152,
+        "ci95": [
+          -0.1331,
+          -0.0955
+        ],
+        "winRate": 0.479,
+        "pf": 0.791,
+        "tp1HitRate": 0.461,
+        "slRate": 0.511,
+        "timeRate": 0.028,
+        "perDay": 53.26
+      },
+      "tradfi": {
+        "n": 3563,
+        "avgR": -0.1359,
+        "ci95": [
+          -0.1701,
+          -0.1018
+        ],
+        "winRate": 0.461,
+        "pf": 0.76,
+        "tp1HitRate": 0.426,
+        "slRate": 0.51,
+        "timeRate": 0.064,
+        "perDay": 14.85
+      },
+      "all": {
+        "n": 16345,
+        "avgR": -0.1197,
+        "ci95": [
+          -0.1365,
+          -0.1043
+        ],
+        "winRate": 0.475,
+        "pf": 0.784,
+        "tp1HitRate": 0.453,
+        "slRate": 0.511,
+        "timeRate": 0.036,
+        "perDay": 68.1
+      },
+      "allOos": {
+        "n": 5223,
+        "avgR": -0.0527,
+        "ci95": [
+          -0.0798,
+          -0.0253
+        ],
+        "winRate": 0.505,
+        "pf": 0.899,
+        "tp1HitRate": 0.487,
+        "slRate": 0.483,
+        "timeRate": 0.031,
+        "perDay": 21.76
+      },
+      "strictOos": {
+        "n": 1393,
+        "avgR": -0.0535,
+        "ci95": [
+          -0.1068,
+          0.0041
+        ],
+        "winRate": 0.502,
+        "pf": 0.899,
+        "tp1HitRate": 0.48,
+        "slRate": 0.484,
+        "timeRate": 0.037,
+        "perDay": 5.8
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 1061,
+          "avgR": -0.0047,
+          "ci95": [
+            -0.0655,
+            0.0576
+          ],
+          "winRate": 0.524,
+          "pf": 0.99,
+          "tp1HitRate": 0.473,
+          "slRate": 0.451,
+          "timeRate": 0.075,
+          "perDay": 4.42
+        },
+        "BREAKOUT_RETEST": {
+          "n": 2046,
+          "avgR": -0.065,
+          "ci95": [
+            -0.1113,
+            -0.0204
+          ],
+          "winRate": 0.505,
+          "pf": 0.875,
+          "tp1HitRate": 0.484,
+          "slRate": 0.479,
+          "timeRate": 0.037,
+          "perDay": 8.53
+        },
+        "MOMENTUM_BREAK": {
+          "n": 2116,
+          "avgR": -0.0648,
+          "ci95": [
+            -0.1091,
+            -0.0187
+          ],
+          "winRate": 0.497,
+          "pf": 0.88,
+          "tp1HitRate": 0.496,
+          "slRate": 0.501,
+          "timeRate": 0.002,
+          "perDay": 8.82
+        }
+      }
+    },
+    {
+      "horizon": 8,
+      "feeName": "VIP0 maker in / taker out BNB 0.0315%",
+      "crypto": {
+        "n": 15154,
+        "avgR": -0.1116,
+        "ci95": [
+          -0.1289,
+          -0.0947
+        ],
+        "winRate": 0.48,
+        "pf": 0.797,
+        "tp1HitRate": 0.463,
+        "slRate": 0.512,
+        "timeRate": 0.025,
+        "perDay": 63.14
+      },
+      "tradfi": {
+        "n": 3563,
+        "avgR": -0.1274,
+        "ci95": [
+          -0.1616,
+          -0.0933
+        ],
+        "winRate": 0.461,
+        "pf": 0.773,
+        "tp1HitRate": 0.426,
+        "slRate": 0.51,
+        "timeRate": 0.064,
+        "perDay": 14.85
+      },
+      "all": {
+        "n": 18717,
+        "avgR": -0.1146,
+        "ci95": [
+          -0.1295,
+          -0.0994
+        ],
+        "winRate": 0.476,
+        "pf": 0.793,
+        "tp1HitRate": 0.456,
+        "slRate": 0.512,
+        "timeRate": 0.032,
+        "perDay": 77.99
+      },
+      "allOos": {
+        "n": 5919,
+        "avgR": -0.0549,
+        "ci95": [
+          -0.0807,
+          -0.0266
+        ],
+        "winRate": 0.501,
+        "pf": 0.896,
+        "tp1HitRate": 0.484,
+        "slRate": 0.488,
+        "timeRate": 0.028,
+        "perDay": 24.66
+      },
+      "strictOos": {
+        "n": 1551,
+        "avgR": -0.0351,
+        "ci95": [
+          -0.0896,
+          0.0129
+        ],
+        "winRate": 0.509,
+        "pf": 0.932,
+        "tp1HitRate": 0.488,
+        "slRate": 0.478,
+        "timeRate": 0.034,
+        "perDay": 6.46
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 1157,
+          "avgR": -0.0042,
+          "ci95": [
+            -0.0665,
+            0.055
+          ],
+          "winRate": 0.521,
+          "pf": 0.992,
+          "tp1HitRate": 0.474,
+          "slRate": 0.455,
+          "timeRate": 0.071,
+          "perDay": 4.82
+        },
+        "BREAKOUT_RETEST": {
+          "n": 2324,
+          "avgR": -0.0694,
+          "ci95": [
+            -0.1141,
+            -0.0273
+          ],
+          "winRate": 0.497,
+          "pf": 0.869,
+          "tp1HitRate": 0.478,
+          "slRate": 0.489,
+          "timeRate": 0.033,
+          "perDay": 9.68
+        },
+        "MOMENTUM_BREAK": {
+          "n": 2438,
+          "avgR": -0.0651,
+          "ci95": [
+            -0.1072,
+            -0.0218
+          ],
+          "winRate": 0.496,
+          "pf": 0.879,
+          "tp1HitRate": 0.496,
+          "slRate": 0.502,
+          "timeRate": 0.002,
+          "perDay": 10.16
+        }
+      }
+    },
+    {
+      "horizon": 8,
+      "feeName": "VIP0 taker BNB-10% 0.045%",
+      "crypto": {
+        "n": 7520,
+        "avgR": -0.1222,
+        "ci95": [
+          -0.1465,
+          -0.0986
+        ],
+        "winRate": 0.479,
+        "pf": 0.78,
+        "tp1HitRate": 0.454,
+        "slRate": 0.51,
+        "timeRate": 0.037,
+        "perDay": 31.33
+      },
+      "tradfi": {
+        "n": 2269,
+        "avgR": -0.1455,
+        "ci95": [
+          -0.1894,
+          -0.1058
+        ],
+        "winRate": 0.459,
+        "pf": 0.745,
+        "tp1HitRate": 0.421,
+        "slRate": 0.506,
+        "timeRate": 0.073,
+        "perDay": 9.45
+      },
+      "all": {
+        "n": 9789,
+        "avgR": -0.1276,
+        "ci95": [
+          -0.1471,
+          -0.1076
+        ],
+        "winRate": 0.474,
+        "pf": 0.771,
+        "tp1HitRate": 0.446,
+        "slRate": 0.509,
+        "timeRate": 0.045,
+        "perDay": 40.79
+      },
+      "allOos": {
+        "n": 3134,
+        "avgR": -0.0645,
+        "ci95": [
+          -0.1001,
+          -0.0265
+        ],
+        "winRate": 0.504,
+        "pf": 0.878,
+        "tp1HitRate": 0.479,
+        "slRate": 0.483,
+        "timeRate": 0.037,
+        "perDay": 13.06
+      },
+      "strictOos": {
+        "n": 788,
+        "avgR": -0.0659,
+        "ci95": [
+          -0.1397,
+          0.0068
+        ],
+        "winRate": 0.499,
+        "pf": 0.877,
+        "tp1HitRate": 0.473,
+        "slRate": 0.489,
+        "timeRate": 0.038,
+        "perDay": 3.28
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 729,
+          "avgR": -0.0501,
+          "ci95": [
+            -0.1231,
+            0.0274
+          ],
+          "winRate": 0.508,
+          "pf": 0.903,
+          "tp1HitRate": 0.455,
+          "slRate": 0.471,
+          "timeRate": 0.074,
+          "perDay": 3.04
+        },
+        "BREAKOUT_RETEST": {
+          "n": 1249,
+          "avgR": -0.0436,
+          "ci95": [
+            -0.1026,
+            0.017
+          ],
+          "winRate": 0.517,
+          "pf": 0.915,
+          "tp1HitRate": 0.486,
+          "slRate": 0.464,
+          "timeRate": 0.05,
+          "perDay": 5.2
+        },
+        "MOMENTUM_BREAK": {
+          "n": 1156,
+          "avgR": -0.0963,
+          "ci95": [
+            -0.1573,
+            -0.0336
+          ],
+          "winRate": 0.487,
+          "pf": 0.827,
+          "tp1HitRate": 0.487,
+          "slRate": 0.512,
+          "timeRate": 0.001,
+          "perDay": 4.82
+        }
+      }
+    },
+    {
+      "horizon": 12,
+      "feeName": "current taker 0.05%",
+      "crypto": {
+        "n": 7750,
+        "avgR": -0.0795,
+        "ci95": [
+          -0.1026,
+          -0.0566
+        ],
+        "winRate": 0.495,
+        "pf": 0.851,
+        "tp1HitRate": 0.469,
+        "slRate": 0.491,
+        "timeRate": 0.04,
+        "perDay": 32.29
+      },
+      "tradfi": {
+        "n": 2738,
+        "avgR": -0.1209,
+        "ci95": [
+          -0.1585,
+          -0.0802
+        ],
+        "winRate": 0.467,
+        "pf": 0.783,
+        "tp1HitRate": 0.44,
+        "slRate": 0.504,
+        "timeRate": 0.056,
+        "perDay": 11.41
+      },
+      "all": {
+        "n": 10488,
+        "avgR": -0.0903,
+        "ci95": [
+          -0.1083,
+          -0.0714
+        ],
+        "winRate": 0.488,
+        "pf": 0.833,
+        "tp1HitRate": 0.461,
+        "slRate": 0.494,
+        "timeRate": 0.044,
+        "perDay": 43.7
+      },
+      "allOos": {
+        "n": 3415,
+        "avgR": -0.0445,
+        "ci95": [
+          -0.0795,
+          -0.0102
+        ],
+        "winRate": 0.508,
+        "pf": 0.914,
+        "tp1HitRate": 0.483,
+        "slRate": 0.478,
+        "timeRate": 0.038,
+        "perDay": 14.23
+      },
+      "strictOos": {
+        "n": 763,
+        "avgR": -0.0365,
+        "ci95": [
+          -0.1045,
+          0.0359
+        ],
+        "winRate": 0.514,
+        "pf": 0.929,
+        "tp1HitRate": 0.486,
+        "slRate": 0.471,
+        "timeRate": 0.043,
+        "perDay": 3.18
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 894,
+          "avgR": -0.0444,
+          "ci95": [
+            -0.1114,
+            0.0274
+          ],
+          "winRate": 0.501,
+          "pf": 0.915,
+          "tp1HitRate": 0.464,
+          "slRate": 0.473,
+          "timeRate": 0.063,
+          "perDay": 3.73
+        },
+        "BREAKOUT_RETEST": {
+          "n": 1533,
+          "avgR": -0.0139,
+          "ci95": [
+            -0.0698,
+            0.0398
+          ],
+          "winRate": 0.525,
+          "pf": 0.972,
+          "tp1HitRate": 0.493,
+          "slRate": 0.459,
+          "timeRate": 0.048,
+          "perDay": 6.39
+        },
+        "MOMENTUM_BREAK": {
+          "n": 988,
+          "avgR": -0.0922,
+          "ci95": [
+            -0.1585,
+            -0.0268
+          ],
+          "winRate": 0.488,
+          "pf": 0.833,
+          "tp1HitRate": 0.486,
+          "slRate": 0.512,
+          "timeRate": 0.002,
+          "perDay": 4.12
+        }
+      }
+    },
+    {
+      "horizon": 12,
+      "feeName": "VIP0 maker 0.02%",
+      "crypto": {
+        "n": 11983,
+        "avgR": -0.0626,
+        "ci95": [
+          -0.0816,
+          -0.0441
+        ],
+        "winRate": 0.487,
+        "pf": 0.881,
+        "tp1HitRate": 0.468,
+        "slRate": 0.503,
+        "timeRate": 0.029,
+        "perDay": 49.93
+      },
+      "tradfi": {
+        "n": 2939,
+        "avgR": -0.07,
+        "ci95": [
+          -0.1102,
+          -0.0335
+        ],
+        "winRate": 0.472,
+        "pf": 0.868,
+        "tp1HitRate": 0.441,
+        "slRate": 0.504,
+        "timeRate": 0.054,
+        "perDay": 12.25
+      },
+      "all": {
+        "n": 14922,
+        "avgR": -0.0641,
+        "ci95": [
+          -0.0816,
+          -0.0477
+        ],
+        "winRate": 0.484,
+        "pf": 0.878,
+        "tp1HitRate": 0.463,
+        "slRate": 0.503,
+        "timeRate": 0.034,
+        "perDay": 62.17
+      },
+      "allOos": {
+        "n": 4857,
+        "avgR": 0.0036,
+        "ci95": [
+          -0.0255,
+          0.0329
+        ],
+        "winRate": 0.511,
+        "pf": 1.007,
+        "tp1HitRate": 0.493,
+        "slRate": 0.478,
+        "timeRate": 0.029,
+        "perDay": 20.24
+      },
+      "strictOos": {
+        "n": 1114,
+        "avgR": 0.0317,
+        "ci95": [
+          -0.0293,
+          0.0926
+        ],
+        "winRate": 0.517,
+        "pf": 1.064,
+        "tp1HitRate": 0.497,
+        "slRate": 0.47,
+        "timeRate": 0.032,
+        "perDay": 4.64
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 1135,
+          "avgR": 0.0215,
+          "ci95": [
+            -0.0428,
+            0.0843
+          ],
+          "winRate": 0.513,
+          "pf": 1.044,
+          "tp1HitRate": 0.482,
+          "slRate": 0.465,
+          "timeRate": 0.053,
+          "perDay": 4.73
+        },
+        "BREAKOUT_RETEST": {
+          "n": 2047,
+          "avgR": 0.0059,
+          "ci95": [
+            -0.0389,
+            0.0518
+          ],
+          "winRate": 0.517,
+          "pf": 1.012,
+          "tp1HitRate": 0.492,
+          "slRate": 0.471,
+          "timeRate": 0.037,
+          "perDay": 8.53
+        },
+        "MOMENTUM_BREAK": {
+          "n": 1675,
+          "avgR": -0.0113,
+          "ci95": [
+            -0.0631,
+            0.0396
+          ],
+          "winRate": 0.504,
+          "pf": 0.978,
+          "tp1HitRate": 0.503,
+          "slRate": 0.495,
+          "timeRate": 0.002,
+          "perDay": 6.98
+        }
+      }
+    },
+    {
+      "horizon": 12,
+      "feeName": "VIP0 maker BNB-10% 0.018%",
+      "crypto": {
+        "n": 11983,
+        "avgR": -0.0592,
+        "ci95": [
+          -0.0781,
+          -0.0406
+        ],
+        "winRate": 0.487,
+        "pf": 0.887,
+        "tp1HitRate": 0.468,
+        "slRate": 0.503,
+        "timeRate": 0.029,
+        "perDay": 49.93
+      },
+      "tradfi": {
+        "n": 2939,
+        "avgR": -0.0665,
+        "ci95": [
+          -0.1067,
+          -0.03
+        ],
+        "winRate": 0.472,
+        "pf": 0.875,
+        "tp1HitRate": 0.441,
+        "slRate": 0.504,
+        "timeRate": 0.054,
+        "perDay": 12.25
+      },
+      "all": {
+        "n": 14922,
+        "avgR": -0.0606,
+        "ci95": [
+          -0.0781,
+          -0.0442
+        ],
+        "winRate": 0.484,
+        "pf": 0.884,
+        "tp1HitRate": 0.463,
+        "slRate": 0.503,
+        "timeRate": 0.034,
+        "perDay": 62.17
+      },
+      "allOos": {
+        "n": 4857,
+        "avgR": 0.0071,
+        "ci95": [
+          -0.022,
+          0.0364
+        ],
+        "winRate": 0.511,
+        "pf": 1.014,
+        "tp1HitRate": 0.493,
+        "slRate": 0.478,
+        "timeRate": 0.029,
+        "perDay": 20.24
+      },
+      "strictOos": {
+        "n": 1114,
+        "avgR": 0.0353,
+        "ci95": [
+          -0.0258,
+          0.0962
+        ],
+        "winRate": 0.517,
+        "pf": 1.072,
+        "tp1HitRate": 0.497,
+        "slRate": 0.47,
+        "timeRate": 0.032,
+        "perDay": 4.64
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 1135,
+          "avgR": 0.0247,
+          "ci95": [
+            -0.0396,
+            0.0875
+          ],
+          "winRate": 0.513,
+          "pf": 1.051,
+          "tp1HitRate": 0.482,
+          "slRate": 0.465,
+          "timeRate": 0.053,
+          "perDay": 4.73
+        },
+        "BREAKOUT_RETEST": {
+          "n": 2047,
+          "avgR": 0.0092,
+          "ci95": [
+            -0.0356,
+            0.0552
+          ],
+          "winRate": 0.517,
+          "pf": 1.019,
+          "tp1HitRate": 0.492,
+          "slRate": 0.471,
+          "timeRate": 0.037,
+          "perDay": 8.53
+        },
+        "MOMENTUM_BREAK": {
+          "n": 1675,
+          "avgR": -0.0075,
+          "ci95": [
+            -0.0594,
+            0.0433
+          ],
+          "winRate": 0.504,
+          "pf": 0.985,
+          "tp1HitRate": 0.503,
+          "slRate": 0.495,
+          "timeRate": 0.002,
+          "perDay": 6.98
+        }
+      }
+    },
+    {
+      "horizon": 12,
+      "feeName": "VIP0 maker in / taker out 0.035%",
+      "crypto": {
+        "n": 11983,
+        "avgR": -0.0886,
+        "ci95": [
+          -0.1075,
+          -0.0701
+        ],
+        "winRate": 0.487,
+        "pf": 0.835,
+        "tp1HitRate": 0.468,
+        "slRate": 0.503,
+        "timeRate": 0.029,
+        "perDay": 49.93
+      },
+      "tradfi": {
+        "n": 2939,
+        "avgR": -0.0957,
+        "ci95": [
+          -0.136,
+          -0.0592
+        ],
+        "winRate": 0.469,
+        "pf": 0.825,
+        "tp1HitRate": 0.441,
+        "slRate": 0.504,
+        "timeRate": 0.054,
+        "perDay": 12.25
+      },
+      "all": {
+        "n": 14922,
+        "avgR": -0.09,
+        "ci95": [
+          -0.1077,
+          -0.0736
+        ],
+        "winRate": 0.483,
+        "pf": 0.833,
+        "tp1HitRate": 0.463,
+        "slRate": 0.503,
+        "timeRate": 0.034,
+        "perDay": 62.17
+      },
+      "allOos": {
+        "n": 4857,
+        "avgR": -0.0221,
+        "ci95": [
+          -0.0512,
+          0.0071
+        ],
+        "winRate": 0.511,
+        "pf": 0.957,
+        "tp1HitRate": 0.493,
+        "slRate": 0.478,
+        "timeRate": 0.029,
+        "perDay": 20.24
+      },
+      "strictOos": {
+        "n": 1114,
+        "avgR": 0.0047,
+        "ci95": [
+          -0.0563,
+          0.0658
+        ],
+        "winRate": 0.517,
+        "pf": 1.009,
+        "tp1HitRate": 0.497,
+        "slRate": 0.47,
+        "timeRate": 0.032,
+        "perDay": 4.64
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 1135,
+          "avgR": -0.0027,
+          "ci95": [
+            -0.0668,
+            0.06
+          ],
+          "winRate": 0.513,
+          "pf": 0.995,
+          "tp1HitRate": 0.482,
+          "slRate": 0.465,
+          "timeRate": 0.053,
+          "perDay": 4.73
+        },
+        "BREAKOUT_RETEST": {
+          "n": 2047,
+          "avgR": -0.0189,
+          "ci95": [
+            -0.0638,
+            0.0268
+          ],
+          "winRate": 0.517,
+          "pf": 0.963,
+          "tp1HitRate": 0.492,
+          "slRate": 0.471,
+          "timeRate": 0.037,
+          "perDay": 8.53
+        },
+        "MOMENTUM_BREAK": {
+          "n": 1675,
+          "avgR": -0.0393,
+          "ci95": [
+            -0.0909,
+            0.0116
+          ],
+          "winRate": 0.504,
+          "pf": 0.925,
+          "tp1HitRate": 0.503,
+          "slRate": 0.495,
+          "timeRate": 0.002,
+          "perDay": 6.98
+        }
+      }
+    },
+    {
+      "horizon": 12,
+      "feeName": "VIP0 maker in / taker out BNB 0.0315%",
+      "crypto": {
+        "n": 11983,
+        "avgR": -0.0826,
+        "ci95": [
+          -0.1015,
+          -0.064
+        ],
+        "winRate": 0.487,
+        "pf": 0.846,
+        "tp1HitRate": 0.468,
+        "slRate": 0.503,
+        "timeRate": 0.029,
+        "perDay": 49.93
+      },
+      "tradfi": {
+        "n": 2939,
+        "avgR": -0.0897,
+        "ci95": [
+          -0.13,
+          -0.0532
+        ],
+        "winRate": 0.47,
+        "pf": 0.835,
+        "tp1HitRate": 0.441,
+        "slRate": 0.504,
+        "timeRate": 0.054,
+        "perDay": 12.25
+      },
+      "all": {
+        "n": 14922,
+        "avgR": -0.084,
+        "ci95": [
+          -0.1016,
+          -0.0675
+        ],
+        "winRate": 0.483,
+        "pf": 0.843,
+        "tp1HitRate": 0.463,
+        "slRate": 0.503,
+        "timeRate": 0.034,
+        "perDay": 62.17
+      },
+      "allOos": {
+        "n": 4857,
+        "avgR": -0.0161,
+        "ci95": [
+          -0.0452,
+          0.0132
+        ],
+        "winRate": 0.511,
+        "pf": 0.968,
+        "tp1HitRate": 0.493,
+        "slRate": 0.478,
+        "timeRate": 0.029,
+        "perDay": 20.24
+      },
+      "strictOos": {
+        "n": 1114,
+        "avgR": 0.011,
+        "ci95": [
+          -0.05,
+          0.0721
+        ],
+        "winRate": 0.517,
+        "pf": 1.022,
+        "tp1HitRate": 0.497,
+        "slRate": 0.47,
+        "timeRate": 0.032,
+        "perDay": 4.64
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 1135,
+          "avgR": 0.003,
+          "ci95": [
+            -0.0612,
+            0.0656
+          ],
+          "winRate": 0.513,
+          "pf": 1.006,
+          "tp1HitRate": 0.482,
+          "slRate": 0.465,
+          "timeRate": 0.053,
+          "perDay": 4.73
+        },
+        "BREAKOUT_RETEST": {
+          "n": 2047,
+          "avgR": -0.0131,
+          "ci95": [
+            -0.058,
+            0.0326
+          ],
+          "winRate": 0.517,
+          "pf": 0.974,
+          "tp1HitRate": 0.492,
+          "slRate": 0.471,
+          "timeRate": 0.037,
+          "perDay": 8.53
+        },
+        "MOMENTUM_BREAK": {
+          "n": 1675,
+          "avgR": -0.0328,
+          "ci95": [
+            -0.0844,
+            0.0181
+          ],
+          "winRate": 0.504,
+          "pf": 0.938,
+          "tp1HitRate": 0.503,
+          "slRate": 0.495,
+          "timeRate": 0.002,
+          "perDay": 6.98
+        }
+      }
+    },
+    {
+      "horizon": 12,
+      "feeName": "VIP0 taker BNB-10% 0.045%",
+      "crypto": {
+        "n": 9653,
+        "avgR": -0.0951,
+        "ci95": [
+          -0.1155,
+          -0.0744
+        ],
+        "winRate": 0.487,
+        "pf": 0.824,
+        "tp1HitRate": 0.466,
+        "slRate": 0.501,
+        "timeRate": 0.034,
+        "perDay": 40.22
+      },
+      "tradfi": {
+        "n": 2939,
+        "avgR": -0.1128,
+        "ci95": [
+          -0.1532,
+          -0.0762
+        ],
+        "winRate": 0.468,
+        "pf": 0.797,
+        "tp1HitRate": 0.441,
+        "slRate": 0.504,
+        "timeRate": 0.054,
+        "perDay": 12.25
+      },
+      "all": {
+        "n": 12592,
+        "avgR": -0.0992,
+        "ci95": [
+          -0.1175,
+          -0.0799
+        ],
+        "winRate": 0.483,
+        "pf": 0.818,
+        "tp1HitRate": 0.46,
+        "slRate": 0.502,
+        "timeRate": 0.038,
+        "perDay": 52.47
+      },
+      "allOos": {
+        "n": 4096,
+        "avgR": -0.0424,
+        "ci95": [
+          -0.0729,
+          -0.0098
+        ],
+        "winRate": 0.508,
+        "pf": 0.919,
+        "tp1HitRate": 0.486,
+        "slRate": 0.48,
+        "timeRate": 0.033,
+        "perDay": 17.07
+      },
+      "strictOos": {
+        "n": 935,
+        "avgR": -0.0237,
+        "ci95": [
+          -0.0916,
+          0.047
+        ],
+        "winRate": 0.513,
+        "pf": 0.954,
+        "tp1HitRate": 0.491,
+        "slRate": 0.472,
+        "timeRate": 0.037,
+        "perDay": 3.9
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 1023,
+          "avgR": -0.0339,
+          "ci95": [
+            -0.0974,
+            0.031
+          ],
+          "winRate": 0.504,
+          "pf": 0.934,
+          "tp1HitRate": 0.471,
+          "slRate": 0.472,
+          "timeRate": 0.057,
+          "perDay": 4.26
+        },
+        "BREAKOUT_RETEST": {
+          "n": 1756,
+          "avgR": -0.0174,
+          "ci95": [
+            -0.0634,
+            0.0289
+          ],
+          "winRate": 0.522,
+          "pf": 0.966,
+          "tp1HitRate": 0.493,
+          "slRate": 0.465,
+          "timeRate": 0.043,
+          "perDay": 7.32
+        },
+        "MOMENTUM_BREAK": {
+          "n": 1317,
+          "avgR": -0.0823,
+          "ci95": [
+            -0.1393,
+            -0.0219
+          ],
+          "winRate": 0.491,
+          "pf": 0.85,
+          "tp1HitRate": 0.49,
+          "slRate": 0.508,
+          "timeRate": 0.002,
+          "perDay": 5.49
+        }
+      }
+    },
+    {
+      "horizon": 24,
+      "feeName": "current taker 0.05%",
+      "crypto": {
+        "n": 7750,
+        "avgR": -0.0782,
+        "ci95": [
+          -0.1014,
+          -0.0552
+        ],
+        "winRate": 0.497,
+        "pf": 0.854,
+        "tp1HitRate": 0.491,
+        "slRate": 0.5,
+        "timeRate": 0.009,
+        "perDay": 32.29
+      },
+      "tradfi": {
+        "n": 2738,
+        "avgR": -0.12,
+        "ci95": [
+          -0.1571,
+          -0.0779
+        ],
+        "winRate": 0.47,
+        "pf": 0.788,
+        "tp1HitRate": 0.459,
+        "slRate": 0.52,
+        "timeRate": 0.02,
+        "perDay": 11.41
+      },
+      "all": {
+        "n": 10488,
+        "avgR": -0.0891,
+        "ci95": [
+          -0.1073,
+          -0.0692
+        ],
+        "winRate": 0.49,
+        "pf": 0.837,
+        "tp1HitRate": 0.483,
+        "slRate": 0.505,
+        "timeRate": 0.012,
+        "perDay": 43.7
+      },
+      "allOos": {
+        "n": 3415,
+        "avgR": -0.0435,
+        "ci95": [
+          -0.0788,
+          -0.0093
+        ],
+        "winRate": 0.51,
+        "pf": 0.917,
+        "tp1HitRate": 0.502,
+        "slRate": 0.487,
+        "timeRate": 0.011,
+        "perDay": 14.23
+      },
+      "strictOos": {
+        "n": 763,
+        "avgR": -0.0346,
+        "ci95": [
+          -0.1032,
+          0.0352
+        ],
+        "winRate": 0.514,
+        "pf": 0.933,
+        "tp1HitRate": 0.507,
+        "slRate": 0.48,
+        "timeRate": 0.013,
+        "perDay": 3.18
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 894,
+          "avgR": -0.0387,
+          "ci95": [
+            -0.1061,
+            0.0353
+          ],
+          "winRate": 0.506,
+          "pf": 0.926,
+          "tp1HitRate": 0.498,
+          "slRate": 0.488,
+          "timeRate": 0.015,
+          "perDay": 3.73
+        },
+        "BREAKOUT_RETEST": {
+          "n": 1533,
+          "avgR": -0.0148,
+          "ci95": [
+            -0.0705,
+            0.0369
+          ],
+          "winRate": 0.528,
+          "pf": 0.971,
+          "tp1HitRate": 0.516,
+          "slRate": 0.47,
+          "timeRate": 0.014,
+          "perDay": 6.39
+        },
+        "MOMENTUM_BREAK": {
+          "n": 988,
+          "avgR": -0.0922,
+          "ci95": [
+            -0.1585,
+            -0.0268
+          ],
+          "winRate": 0.488,
+          "pf": 0.833,
+          "tp1HitRate": 0.486,
+          "slRate": 0.512,
+          "timeRate": 0.002,
+          "perDay": 4.12
+        }
+      }
+    },
+    {
+      "horizon": 24,
+      "feeName": "VIP0 maker 0.02%",
+      "crypto": {
+        "n": 11983,
+        "avgR": -0.0622,
+        "ci95": [
+          -0.081,
+          -0.0435
+        ],
+        "winRate": 0.488,
+        "pf": 0.882,
+        "tp1HitRate": 0.485,
+        "slRate": 0.51,
+        "timeRate": 0.006,
+        "perDay": 49.93
+      },
+      "tradfi": {
+        "n": 2939,
+        "avgR": -0.07,
+        "ci95": [
+          -0.112,
+          -0.0326
+        ],
+        "winRate": 0.471,
+        "pf": 0.871,
+        "tp1HitRate": 0.46,
+        "slRate": 0.52,
+        "timeRate": 0.02,
+        "perDay": 12.25
+      },
+      "all": {
+        "n": 14922,
+        "avgR": -0.0637,
+        "ci95": [
+          -0.082,
+          -0.0473
+        ],
+        "winRate": 0.485,
+        "pf": 0.88,
+        "tp1HitRate": 0.48,
+        "slRate": 0.512,
+        "timeRate": 0.009,
+        "perDay": 62.17
+      },
+      "allOos": {
+        "n": 4857,
+        "avgR": 0.0035,
+        "ci95": [
+          -0.026,
+          0.0332
+        ],
+        "winRate": 0.513,
+        "pf": 1.007,
+        "tp1HitRate": 0.507,
+        "slRate": 0.485,
+        "timeRate": 0.008,
+        "perDay": 20.24
+      },
+      "strictOos": {
+        "n": 1114,
+        "avgR": 0.0321,
+        "ci95": [
+          -0.0271,
+          0.0946
+        ],
+        "winRate": 0.517,
+        "pf": 1.065,
+        "tp1HitRate": 0.513,
+        "slRate": 0.478,
+        "timeRate": 0.01,
+        "perDay": 4.64
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 1135,
+          "avgR": 0.024,
+          "ci95": [
+            -0.0409,
+            0.0861
+          ],
+          "winRate": 0.516,
+          "pf": 1.049,
+          "tp1HitRate": 0.51,
+          "slRate": 0.478,
+          "timeRate": 0.011,
+          "perDay": 4.73
+        },
+        "BREAKOUT_RETEST": {
+          "n": 2047,
+          "avgR": 0.0046,
+          "ci95": [
+            -0.0413,
+            0.0503
+          ],
+          "winRate": 0.518,
+          "pf": 1.009,
+          "tp1HitRate": 0.51,
+          "slRate": 0.48,
+          "timeRate": 0.011,
+          "perDay": 8.53
+        },
+        "MOMENTUM_BREAK": {
+          "n": 1675,
+          "avgR": -0.0118,
+          "ci95": [
+            -0.064,
+            0.0396
+          ],
+          "winRate": 0.504,
+          "pf": 0.977,
+          "tp1HitRate": 0.503,
+          "slRate": 0.496,
+          "timeRate": 0.002,
+          "perDay": 6.98
+        }
+      }
+    },
+    {
+      "horizon": 24,
+      "feeName": "VIP0 maker BNB-10% 0.018%",
+      "crypto": {
+        "n": 11983,
+        "avgR": -0.0587,
+        "ci95": [
+          -0.0776,
+          -0.04
+        ],
+        "winRate": 0.488,
+        "pf": 0.888,
+        "tp1HitRate": 0.485,
+        "slRate": 0.51,
+        "timeRate": 0.006,
+        "perDay": 49.93
+      },
+      "tradfi": {
+        "n": 2939,
+        "avgR": -0.0666,
+        "ci95": [
+          -0.1085,
+          -0.0292
+        ],
+        "winRate": 0.471,
+        "pf": 0.877,
+        "tp1HitRate": 0.46,
+        "slRate": 0.52,
+        "timeRate": 0.02,
+        "perDay": 12.25
+      },
+      "all": {
+        "n": 14922,
+        "avgR": -0.0603,
+        "ci95": [
+          -0.0785,
+          -0.0438
+        ],
+        "winRate": 0.485,
+        "pf": 0.886,
+        "tp1HitRate": 0.48,
+        "slRate": 0.512,
+        "timeRate": 0.009,
+        "perDay": 62.17
+      },
+      "allOos": {
+        "n": 4857,
+        "avgR": 0.0069,
+        "ci95": [
+          -0.0225,
+          0.0366
+        ],
+        "winRate": 0.513,
+        "pf": 1.014,
+        "tp1HitRate": 0.507,
+        "slRate": 0.485,
+        "timeRate": 0.008,
+        "perDay": 20.24
+      },
+      "strictOos": {
+        "n": 1114,
+        "avgR": 0.0357,
+        "ci95": [
+          -0.0235,
+          0.0982
+        ],
+        "winRate": 0.517,
+        "pf": 1.072,
+        "tp1HitRate": 0.513,
+        "slRate": 0.478,
+        "timeRate": 0.01,
+        "perDay": 4.64
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 1135,
+          "avgR": 0.0272,
+          "ci95": [
+            -0.0376,
+            0.0893
+          ],
+          "winRate": 0.516,
+          "pf": 1.055,
+          "tp1HitRate": 0.51,
+          "slRate": 0.478,
+          "timeRate": 0.011,
+          "perDay": 4.73
+        },
+        "BREAKOUT_RETEST": {
+          "n": 2047,
+          "avgR": 0.0079,
+          "ci95": [
+            -0.038,
+            0.0536
+          ],
+          "winRate": 0.518,
+          "pf": 1.016,
+          "tp1HitRate": 0.51,
+          "slRate": 0.48,
+          "timeRate": 0.011,
+          "perDay": 8.53
+        },
+        "MOMENTUM_BREAK": {
+          "n": 1675,
+          "avgR": -0.008,
+          "ci95": [
+            -0.0602,
+            0.0433
+          ],
+          "winRate": 0.504,
+          "pf": 0.984,
+          "tp1HitRate": 0.503,
+          "slRate": 0.496,
+          "timeRate": 0.002,
+          "perDay": 6.98
+        }
+      }
+    },
+    {
+      "horizon": 24,
+      "feeName": "VIP0 maker in / taker out 0.035%",
+      "crypto": {
+        "n": 11983,
+        "avgR": -0.0882,
+        "ci95": [
+          -0.1071,
+          -0.0695
+        ],
+        "winRate": 0.488,
+        "pf": 0.837,
+        "tp1HitRate": 0.485,
+        "slRate": 0.51,
+        "timeRate": 0.006,
+        "perDay": 49.93
+      },
+      "tradfi": {
+        "n": 2939,
+        "avgR": -0.0957,
+        "ci95": [
+          -0.1378,
+          -0.0582
+        ],
+        "winRate": 0.47,
+        "pf": 0.828,
+        "tp1HitRate": 0.46,
+        "slRate": 0.52,
+        "timeRate": 0.02,
+        "perDay": 12.25
+      },
+      "all": {
+        "n": 14922,
+        "avgR": -0.0897,
+        "ci95": [
+          -0.1079,
+          -0.0733
+        ],
+        "winRate": 0.485,
+        "pf": 0.835,
+        "tp1HitRate": 0.48,
+        "slRate": 0.512,
+        "timeRate": 0.009,
+        "perDay": 62.17
+      },
+      "allOos": {
+        "n": 4857,
+        "avgR": -0.0223,
+        "ci95": [
+          -0.0518,
+          0.0073
+        ],
+        "winRate": 0.513,
+        "pf": 0.957,
+        "tp1HitRate": 0.507,
+        "slRate": 0.485,
+        "timeRate": 0.008,
+        "perDay": 20.24
+      },
+      "strictOos": {
+        "n": 1114,
+        "avgR": 0.0052,
+        "ci95": [
+          -0.0539,
+          0.0676
+        ],
+        "winRate": 0.517,
+        "pf": 1.01,
+        "tp1HitRate": 0.513,
+        "slRate": 0.478,
+        "timeRate": 0.01,
+        "perDay": 4.64
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 1135,
+          "avgR": -0.0002,
+          "ci95": [
+            -0.0652,
+            0.0619
+          ],
+          "winRate": 0.516,
+          "pf": 1,
+          "tp1HitRate": 0.51,
+          "slRate": 0.478,
+          "timeRate": 0.011,
+          "perDay": 4.73
+        },
+        "BREAKOUT_RETEST": {
+          "n": 2047,
+          "avgR": -0.0202,
+          "ci95": [
+            -0.0659,
+            0.0256
+          ],
+          "winRate": 0.518,
+          "pf": 0.96,
+          "tp1HitRate": 0.51,
+          "slRate": 0.48,
+          "timeRate": 0.011,
+          "perDay": 8.53
+        },
+        "MOMENTUM_BREAK": {
+          "n": 1675,
+          "avgR": -0.0398,
+          "ci95": [
+            -0.0918,
+            0.0116
+          ],
+          "winRate": 0.504,
+          "pf": 0.925,
+          "tp1HitRate": 0.503,
+          "slRate": 0.496,
+          "timeRate": 0.002,
+          "perDay": 6.98
+        }
+      }
+    },
+    {
+      "horizon": 24,
+      "feeName": "VIP0 maker in / taker out BNB 0.0315%",
+      "crypto": {
+        "n": 11983,
+        "avgR": -0.0821,
+        "ci95": [
+          -0.101,
+          -0.0635
+        ],
+        "winRate": 0.488,
+        "pf": 0.847,
+        "tp1HitRate": 0.485,
+        "slRate": 0.51,
+        "timeRate": 0.006,
+        "perDay": 49.93
+      },
+      "tradfi": {
+        "n": 2939,
+        "avgR": -0.0897,
+        "ci95": [
+          -0.1317,
+          -0.0522
+        ],
+        "winRate": 0.47,
+        "pf": 0.837,
+        "tp1HitRate": 0.46,
+        "slRate": 0.52,
+        "timeRate": 0.02,
+        "perDay": 12.25
+      },
+      "all": {
+        "n": 14922,
+        "avgR": -0.0836,
+        "ci95": [
+          -0.1019,
+          -0.0672
+        ],
+        "winRate": 0.485,
+        "pf": 0.845,
+        "tp1HitRate": 0.48,
+        "slRate": 0.512,
+        "timeRate": 0.009,
+        "perDay": 62.17
+      },
+      "allOos": {
+        "n": 4857,
+        "avgR": -0.0163,
+        "ci95": [
+          -0.0458,
+          0.0133
+        ],
+        "winRate": 0.513,
+        "pf": 0.968,
+        "tp1HitRate": 0.507,
+        "slRate": 0.485,
+        "timeRate": 0.008,
+        "perDay": 20.24
+      },
+      "strictOos": {
+        "n": 1114,
+        "avgR": 0.0115,
+        "ci95": [
+          -0.0476,
+          0.0739
+        ],
+        "winRate": 0.517,
+        "pf": 1.023,
+        "tp1HitRate": 0.513,
+        "slRate": 0.478,
+        "timeRate": 0.01,
+        "perDay": 4.64
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 1135,
+          "avgR": 0.0055,
+          "ci95": [
+            -0.0595,
+            0.0676
+          ],
+          "winRate": 0.516,
+          "pf": 1.011,
+          "tp1HitRate": 0.51,
+          "slRate": 0.478,
+          "timeRate": 0.011,
+          "perDay": 4.73
+        },
+        "BREAKOUT_RETEST": {
+          "n": 2047,
+          "avgR": -0.0144,
+          "ci95": [
+            -0.0602,
+            0.0314
+          ],
+          "winRate": 0.518,
+          "pf": 0.972,
+          "tp1HitRate": 0.51,
+          "slRate": 0.48,
+          "timeRate": 0.011,
+          "perDay": 8.53
+        },
+        "MOMENTUM_BREAK": {
+          "n": 1675,
+          "avgR": -0.0332,
+          "ci95": [
+            -0.0853,
+            0.0181
+          ],
+          "winRate": 0.504,
+          "pf": 0.937,
+          "tp1HitRate": 0.503,
+          "slRate": 0.496,
+          "timeRate": 0.002,
+          "perDay": 6.98
+        }
+      }
+    },
+    {
+      "horizon": 24,
+      "feeName": "VIP0 taker BNB-10% 0.045%",
+      "crypto": {
+        "n": 9653,
+        "avgR": -0.0946,
+        "ci95": [
+          -0.1152,
+          -0.0733
+        ],
+        "winRate": 0.489,
+        "pf": 0.827,
+        "tp1HitRate": 0.485,
+        "slRate": 0.508,
+        "timeRate": 0.007,
+        "perDay": 40.22
+      },
+      "tradfi": {
+        "n": 2939,
+        "avgR": -0.1129,
+        "ci95": [
+          -0.155,
+          -0.0755
+        ],
+        "winRate": 0.47,
+        "pf": 0.8,
+        "tp1HitRate": 0.46,
+        "slRate": 0.52,
+        "timeRate": 0.02,
+        "perDay": 12.25
+      },
+      "all": {
+        "n": 12592,
+        "avgR": -0.0988,
+        "ci95": [
+          -0.1165,
+          -0.0803
+        ],
+        "winRate": 0.484,
+        "pf": 0.82,
+        "tp1HitRate": 0.479,
+        "slRate": 0.511,
+        "timeRate": 0.01,
+        "perDay": 52.47
+      },
+      "allOos": {
+        "n": 4096,
+        "avgR": -0.042,
+        "ci95": [
+          -0.0728,
+          -0.0095
+        ],
+        "winRate": 0.509,
+        "pf": 0.92,
+        "tp1HitRate": 0.503,
+        "slRate": 0.488,
+        "timeRate": 0.009,
+        "perDay": 17.07
+      },
+      "strictOos": {
+        "n": 935,
+        "avgR": -0.0227,
+        "ci95": [
+          -0.0917,
+          0.0459
+        ],
+        "winRate": 0.513,
+        "pf": 0.956,
+        "tp1HitRate": 0.508,
+        "slRate": 0.48,
+        "timeRate": 0.012,
+        "perDay": 3.9
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 1023,
+          "avgR": -0.0299,
+          "ci95": [
+            -0.0952,
+            0.0353
+          ],
+          "winRate": 0.508,
+          "pf": 0.942,
+          "tp1HitRate": 0.501,
+          "slRate": 0.486,
+          "timeRate": 0.013,
+          "perDay": 4.26
+        },
+        "BREAKOUT_RETEST": {
+          "n": 1756,
+          "avgR": -0.0189,
+          "ci95": [
+            -0.0666,
+            0.0287
+          ],
+          "winRate": 0.523,
+          "pf": 0.963,
+          "tp1HitRate": 0.513,
+          "slRate": 0.474,
+          "timeRate": 0.013,
+          "perDay": 7.32
+        },
+        "MOMENTUM_BREAK": {
+          "n": 1317,
+          "avgR": -0.0823,
+          "ci95": [
+            -0.1393,
+            -0.0219
+          ],
+          "winRate": 0.491,
+          "pf": 0.85,
+          "tp1HitRate": 0.49,
+          "slRate": 0.508,
+          "timeRate": 0.002,
+          "perDay": 5.49
+        }
+      }
+    },
+    {
+      "horizon": 48,
+      "feeName": "current taker 0.05%",
+      "crypto": {
+        "n": 7751,
+        "avgR": -0.0786,
+        "ci95": [
+          -0.1016,
+          -0.0546
+        ],
+        "winRate": 0.497,
+        "pf": 0.854,
+        "tp1HitRate": 0.495,
+        "slRate": 0.502,
+        "timeRate": 0.002,
+        "perDay": 32.3
+      },
+      "tradfi": {
+        "n": 2811,
+        "avgR": -0.1178,
+        "ci95": [
+          -0.1548,
+          -0.0771
+        ],
+        "winRate": 0.471,
+        "pf": 0.793,
+        "tp1HitRate": 0.464,
+        "slRate": 0.524,
+        "timeRate": 0.012,
+        "perDay": 11.71
+      },
+      "all": {
+        "n": 10562,
+        "avgR": -0.0891,
+        "ci95": [
+          -0.1104,
+          -0.0687
+        ],
+        "winRate": 0.49,
+        "pf": 0.837,
+        "tp1HitRate": 0.487,
+        "slRate": 0.508,
+        "timeRate": 0.005,
+        "perDay": 44.01
+      },
+      "allOos": {
+        "n": 3426,
+        "avgR": -0.044,
+        "ci95": [
+          -0.0795,
+          -0.0065
+        ],
+        "winRate": 0.51,
+        "pf": 0.916,
+        "tp1HitRate": 0.507,
+        "slRate": 0.489,
+        "timeRate": 0.004,
+        "perDay": 14.28
+      },
+      "strictOos": {
+        "n": 767,
+        "avgR": -0.0357,
+        "ci95": [
+          -0.1088,
+          0.0374
+        ],
+        "winRate": 0.512,
+        "pf": 0.932,
+        "tp1HitRate": 0.51,
+        "slRate": 0.482,
+        "timeRate": 0.008,
+        "perDay": 3.2
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 897,
+          "avgR": -0.0431,
+          "ci95": [
+            -0.1108,
+            0.0266
+          ],
+          "winRate": 0.504,
+          "pf": 0.918,
+          "tp1HitRate": 0.503,
+          "slRate": 0.493,
+          "timeRate": 0.004,
+          "perDay": 3.74
+        },
+        "BREAKOUT_RETEST": {
+          "n": 1540,
+          "avgR": -0.014,
+          "ci95": [
+            -0.0688,
+            0.0403
+          ],
+          "winRate": 0.528,
+          "pf": 0.972,
+          "tp1HitRate": 0.523,
+          "slRate": 0.471,
+          "timeRate": 0.006,
+          "perDay": 6.42
+        },
+        "MOMENTUM_BREAK": {
+          "n": 989,
+          "avgR": -0.0916,
+          "ci95": [
+            -0.1548,
+            -0.026
+          ],
+          "winRate": 0.488,
+          "pf": 0.834,
+          "tp1HitRate": 0.486,
+          "slRate": 0.512,
+          "timeRate": 0.002,
+          "perDay": 4.12
+        }
+      }
+    },
+    {
+      "horizon": 48,
+      "feeName": "VIP0 maker 0.02%",
+      "crypto": {
+        "n": 11984,
+        "avgR": -0.0624,
+        "ci95": [
+          -0.08,
+          -0.0437
+        ],
+        "winRate": 0.488,
+        "pf": 0.882,
+        "tp1HitRate": 0.487,
+        "slRate": 0.511,
+        "timeRate": 0.002,
+        "perDay": 49.93
+      },
+      "tradfi": {
+        "n": 3012,
+        "avgR": -0.069,
+        "ci95": [
+          -0.1088,
+          -0.0333
+        ],
+        "winRate": 0.471,
+        "pf": 0.873,
+        "tp1HitRate": 0.464,
+        "slRate": 0.525,
+        "timeRate": 0.011,
+        "perDay": 12.55
+      },
+      "all": {
+        "n": 14996,
+        "avgR": -0.0638,
+        "ci95": [
+          -0.0809,
+          -0.0461
+        ],
+        "winRate": 0.485,
+        "pf": 0.88,
+        "tp1HitRate": 0.483,
+        "slRate": 0.514,
+        "timeRate": 0.003,
+        "perDay": 62.48
+      },
+      "allOos": {
+        "n": 4868,
+        "avgR": 0.003,
+        "ci95": [
+          -0.0261,
+          0.0341
+        ],
+        "winRate": 0.513,
+        "pf": 1.006,
+        "tp1HitRate": 0.51,
+        "slRate": 0.486,
+        "timeRate": 0.003,
+        "perDay": 20.28
+      },
+      "strictOos": {
+        "n": 1118,
+        "avgR": 0.0313,
+        "ci95": [
+          -0.0317,
+          0.098
+        ],
+        "winRate": 0.516,
+        "pf": 1.063,
+        "tp1HitRate": 0.514,
+        "slRate": 0.479,
+        "timeRate": 0.006,
+        "perDay": 4.66
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 1138,
+          "avgR": 0.0204,
+          "ci95": [
+            -0.0407,
+            0.0781
+          ],
+          "winRate": 0.515,
+          "pf": 1.041,
+          "tp1HitRate": 0.514,
+          "slRate": 0.482,
+          "timeRate": 0.004,
+          "perDay": 4.74
+        },
+        "BREAKOUT_RETEST": {
+          "n": 2054,
+          "avgR": 0.0052,
+          "ci95": [
+            -0.0385,
+            0.0538
+          ],
+          "winRate": 0.519,
+          "pf": 1.011,
+          "tp1HitRate": 0.515,
+          "slRate": 0.481,
+          "timeRate": 0.004,
+          "perDay": 8.56
+        },
+        "MOMENTUM_BREAK": {
+          "n": 1676,
+          "avgR": -0.0115,
+          "ci95": [
+            -0.0621,
+            0.0392
+          ],
+          "winRate": 0.504,
+          "pf": 0.978,
+          "tp1HitRate": 0.503,
+          "slRate": 0.495,
+          "timeRate": 0.002,
+          "perDay": 6.98
+        }
+      }
+    },
+    {
+      "horizon": 48,
+      "feeName": "VIP0 maker BNB-10% 0.018%",
+      "crypto": {
+        "n": 11984,
+        "avgR": -0.059,
+        "ci95": [
+          -0.0766,
+          -0.0402
+        ],
+        "winRate": 0.488,
+        "pf": 0.888,
+        "tp1HitRate": 0.487,
+        "slRate": 0.511,
+        "timeRate": 0.002,
+        "perDay": 49.93
+      },
+      "tradfi": {
+        "n": 3012,
+        "avgR": -0.0657,
+        "ci95": [
+          -0.1055,
+          -0.03
+        ],
+        "winRate": 0.471,
+        "pf": 0.879,
+        "tp1HitRate": 0.464,
+        "slRate": 0.525,
+        "timeRate": 0.011,
+        "perDay": 12.55
+      },
+      "all": {
+        "n": 14996,
+        "avgR": -0.0603,
+        "ci95": [
+          -0.0774,
+          -0.0427
+        ],
+        "winRate": 0.485,
+        "pf": 0.886,
+        "tp1HitRate": 0.483,
+        "slRate": 0.514,
+        "timeRate": 0.003,
+        "perDay": 62.48
+      },
+      "allOos": {
+        "n": 4868,
+        "avgR": 0.0065,
+        "ci95": [
+          -0.0226,
+          0.0375
+        ],
+        "winRate": 0.513,
+        "pf": 1.013,
+        "tp1HitRate": 0.51,
+        "slRate": 0.486,
+        "timeRate": 0.003,
+        "perDay": 20.28
+      },
+      "strictOos": {
+        "n": 1118,
+        "avgR": 0.0349,
+        "ci95": [
+          -0.0281,
+          0.1016
+        ],
+        "winRate": 0.516,
+        "pf": 1.07,
+        "tp1HitRate": 0.514,
+        "slRate": 0.479,
+        "timeRate": 0.006,
+        "perDay": 4.66
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 1138,
+          "avgR": 0.0236,
+          "ci95": [
+            -0.0374,
+            0.0813
+          ],
+          "winRate": 0.515,
+          "pf": 1.048,
+          "tp1HitRate": 0.514,
+          "slRate": 0.482,
+          "timeRate": 0.004,
+          "perDay": 4.74
+        },
+        "BREAKOUT_RETEST": {
+          "n": 2054,
+          "avgR": 0.0085,
+          "ci95": [
+            -0.0353,
+            0.057
+          ],
+          "winRate": 0.519,
+          "pf": 1.017,
+          "tp1HitRate": 0.515,
+          "slRate": 0.481,
+          "timeRate": 0.004,
+          "perDay": 8.56
+        },
+        "MOMENTUM_BREAK": {
+          "n": 1676,
+          "avgR": -0.0077,
+          "ci95": [
+            -0.0584,
+            0.0429
+          ],
+          "winRate": 0.504,
+          "pf": 0.985,
+          "tp1HitRate": 0.503,
+          "slRate": 0.495,
+          "timeRate": 0.002,
+          "perDay": 6.98
+        }
+      }
+    },
+    {
+      "horizon": 48,
+      "feeName": "VIP0 maker in / taker out 0.035%",
+      "crypto": {
+        "n": 11984,
+        "avgR": -0.0884,
+        "ci95": [
+          -0.106,
+          -0.0697
+        ],
+        "winRate": 0.488,
+        "pf": 0.837,
+        "tp1HitRate": 0.487,
+        "slRate": 0.511,
+        "timeRate": 0.002,
+        "perDay": 49.93
+      },
+      "tradfi": {
+        "n": 3012,
+        "avgR": -0.0944,
+        "ci95": [
+          -0.1342,
+          -0.0587
+        ],
+        "winRate": 0.471,
+        "pf": 0.831,
+        "tp1HitRate": 0.464,
+        "slRate": 0.525,
+        "timeRate": 0.011,
+        "perDay": 12.55
+      },
+      "all": {
+        "n": 14996,
+        "avgR": -0.0896,
+        "ci95": [
+          -0.1066,
+          -0.0719
+        ],
+        "winRate": 0.485,
+        "pf": 0.836,
+        "tp1HitRate": 0.483,
+        "slRate": 0.514,
+        "timeRate": 0.003,
+        "perDay": 62.48
+      },
+      "allOos": {
+        "n": 4868,
+        "avgR": -0.0227,
+        "ci95": [
+          -0.0518,
+          0.0085
+        ],
+        "winRate": 0.513,
+        "pf": 0.956,
+        "tp1HitRate": 0.51,
+        "slRate": 0.486,
+        "timeRate": 0.003,
+        "perDay": 20.28
+      },
+      "strictOos": {
+        "n": 1118,
+        "avgR": 0.0044,
+        "ci95": [
+          -0.0585,
+          0.0711
+        ],
+        "winRate": 0.516,
+        "pf": 1.009,
+        "tp1HitRate": 0.514,
+        "slRate": 0.479,
+        "timeRate": 0.006,
+        "perDay": 4.66
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 1138,
+          "avgR": -0.0037,
+          "ci95": [
+            -0.0651,
+            0.0537
+          ],
+          "winRate": 0.515,
+          "pf": 0.993,
+          "tp1HitRate": 0.514,
+          "slRate": 0.482,
+          "timeRate": 0.004,
+          "perDay": 4.74
+        },
+        "BREAKOUT_RETEST": {
+          "n": 2054,
+          "avgR": -0.0195,
+          "ci95": [
+            -0.0631,
+            0.0293
+          ],
+          "winRate": 0.519,
+          "pf": 0.962,
+          "tp1HitRate": 0.515,
+          "slRate": 0.481,
+          "timeRate": 0.004,
+          "perDay": 8.56
+        },
+        "MOMENTUM_BREAK": {
+          "n": 1676,
+          "avgR": -0.0395,
+          "ci95": [
+            -0.0901,
+            0.0113
+          ],
+          "winRate": 0.504,
+          "pf": 0.925,
+          "tp1HitRate": 0.503,
+          "slRate": 0.495,
+          "timeRate": 0.002,
+          "perDay": 6.98
+        }
+      }
+    },
+    {
+      "horizon": 48,
+      "feeName": "VIP0 maker in / taker out BNB 0.0315%",
+      "crypto": {
+        "n": 11984,
+        "avgR": -0.0824,
+        "ci95": [
+          -0.0999,
+          -0.0636
+        ],
+        "winRate": 0.488,
+        "pf": 0.847,
+        "tp1HitRate": 0.487,
+        "slRate": 0.511,
+        "timeRate": 0.002,
+        "perDay": 49.93
+      },
+      "tradfi": {
+        "n": 3012,
+        "avgR": -0.0885,
+        "ci95": [
+          -0.1283,
+          -0.0528
+        ],
+        "winRate": 0.471,
+        "pf": 0.84,
+        "tp1HitRate": 0.464,
+        "slRate": 0.525,
+        "timeRate": 0.011,
+        "perDay": 12.55
+      },
+      "all": {
+        "n": 14996,
+        "avgR": -0.0836,
+        "ci95": [
+          -0.1006,
+          -0.0659
+        ],
+        "winRate": 0.485,
+        "pf": 0.846,
+        "tp1HitRate": 0.483,
+        "slRate": 0.514,
+        "timeRate": 0.003,
+        "perDay": 62.48
+      },
+      "allOos": {
+        "n": 4868,
+        "avgR": -0.0167,
+        "ci95": [
+          -0.0458,
+          0.0145
+        ],
+        "winRate": 0.513,
+        "pf": 0.967,
+        "tp1HitRate": 0.51,
+        "slRate": 0.486,
+        "timeRate": 0.003,
+        "perDay": 20.28
+      },
+      "strictOos": {
+        "n": 1118,
+        "avgR": 0.0107,
+        "ci95": [
+          -0.0522,
+          0.0774
+        ],
+        "winRate": 0.516,
+        "pf": 1.021,
+        "tp1HitRate": 0.514,
+        "slRate": 0.479,
+        "timeRate": 0.006,
+        "perDay": 4.66
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 1138,
+          "avgR": 0.0019,
+          "ci95": [
+            -0.0595,
+            0.0594
+          ],
+          "winRate": 0.515,
+          "pf": 1.004,
+          "tp1HitRate": 0.514,
+          "slRate": 0.482,
+          "timeRate": 0.004,
+          "perDay": 4.74
+        },
+        "BREAKOUT_RETEST": {
+          "n": 2054,
+          "avgR": -0.0137,
+          "ci95": [
+            -0.0573,
+            0.035
+          ],
+          "winRate": 0.519,
+          "pf": 0.973,
+          "tp1HitRate": 0.515,
+          "slRate": 0.481,
+          "timeRate": 0.004,
+          "perDay": 8.56
+        },
+        "MOMENTUM_BREAK": {
+          "n": 1676,
+          "avgR": -0.0329,
+          "ci95": [
+            -0.0836,
+            0.0178
+          ],
+          "winRate": 0.504,
+          "pf": 0.937,
+          "tp1HitRate": 0.503,
+          "slRate": 0.495,
+          "timeRate": 0.002,
+          "perDay": 6.98
+        }
+      }
+    },
+    {
+      "horizon": 48,
+      "feeName": "VIP0 taker BNB-10% 0.045%",
+      "crypto": {
+        "n": 9654,
+        "avgR": -0.0949,
+        "ci95": [
+          -0.1156,
+          -0.074
+        ],
+        "winRate": 0.489,
+        "pf": 0.827,
+        "tp1HitRate": 0.488,
+        "slRate": 0.51,
+        "timeRate": 0.002,
+        "perDay": 40.23
+      },
+      "tradfi": {
+        "n": 3012,
+        "avgR": -0.1113,
+        "ci95": [
+          -0.1511,
+          -0.0756
+        ],
+        "winRate": 0.471,
+        "pf": 0.804,
+        "tp1HitRate": 0.464,
+        "slRate": 0.525,
+        "timeRate": 0.011,
+        "perDay": 12.55
+      },
+      "all": {
+        "n": 12666,
+        "avgR": -0.0988,
+        "ci95": [
+          -0.1179,
+          -0.0807
+        ],
+        "winRate": 0.485,
+        "pf": 0.821,
+        "tp1HitRate": 0.482,
+        "slRate": 0.514,
+        "timeRate": 0.004,
+        "perDay": 52.77
+      },
+      "allOos": {
+        "n": 4107,
+        "avgR": -0.0425,
+        "ci95": [
+          -0.0744,
+          -0.0083
+        ],
+        "winRate": 0.509,
+        "pf": 0.919,
+        "tp1HitRate": 0.506,
+        "slRate": 0.49,
+        "timeRate": 0.004,
+        "perDay": 17.11
+      },
+      "strictOos": {
+        "n": 939,
+        "avgR": -0.0236,
+        "ci95": [
+          -0.0924,
+          0.0454
+        ],
+        "winRate": 0.512,
+        "pf": 0.955,
+        "tp1HitRate": 0.51,
+        "slRate": 0.482,
+        "timeRate": 0.007,
+        "perDay": 3.91
+      },
+      "bestPlaybookOos": {
+        "TREND_PULLBACK": {
+          "n": 1026,
+          "avgR": -0.0338,
+          "ci95": [
+            -0.0974,
+            0.0281
+          ],
+          "winRate": 0.507,
+          "pf": 0.936,
+          "tp1HitRate": 0.506,
+          "slRate": 0.49,
+          "timeRate": 0.004,
+          "perDay": 4.28
+        },
+        "BREAKOUT_RETEST": {
+          "n": 1763,
+          "avgR": -0.0181,
+          "ci95": [
+            -0.067,
+            0.0328
+          ],
+          "winRate": 0.524,
+          "pf": 0.964,
+          "tp1HitRate": 0.519,
+          "slRate": 0.476,
+          "timeRate": 0.005,
+          "perDay": 7.35
+        },
+        "MOMENTUM_BREAK": {
+          "n": 1318,
+          "avgR": -0.0819,
+          "ci95": [
+            -0.1395,
+            -0.0253
+          ],
+          "winRate": 0.492,
+          "pf": 0.85,
+          "tp1HitRate": 0.49,
+          "slRate": 0.508,
+          "timeRate": 0.002,
+          "perDay": 5.49
+        }
+      }
+    }
+  ],
+  "bestVip0MakerBnb": [
+    {
+      "horizon": 4,
+      "all": {
+        "n": 26052,
+        "avgR": -0.1193,
+        "ci95": [
+          -0.1332,
+          -0.107
+        ],
+        "winRate": 0.466,
+        "pf": 0.783,
+        "tp1HitRate": 0.428,
+        "slRate": 0.512,
+        "timeRate": 0.061,
+        "perDay": 108.55
+      },
+      "allOos": {
+        "n": 7608,
+        "avgR": -0.0623,
+        "ci95": [
+          -0.0858,
+          -0.036
+        ],
+        "winRate": 0.491,
+        "pf": 0.881,
+        "tp1HitRate": 0.452,
+        "slRate": 0.49,
+        "timeRate": 0.058,
+        "perDay": 31.7
+      },
+      "strictOos": {
+        "n": 2096,
+        "avgR": -0.038,
+        "ci95": [
+          -0.0832,
+          0.0103
+        ],
+        "winRate": 0.5,
+        "pf": 0.926,
+        "tp1HitRate": 0.451,
+        "slRate": 0.476,
+        "timeRate": 0.073,
+        "perDay": 8.73
+      },
+      "crypto": {
+        "n": 21143,
+        "avgR": -0.106,
+        "ci95": [
+          -0.1202,
+          -0.0922
+        ],
+        "winRate": 0.475,
+        "pf": 0.805,
+        "tp1HitRate": 0.442,
+        "slRate": 0.508,
+        "timeRate": 0.049,
+        "perDay": 88.1
+      },
+      "tradfi": {
+        "n": 4909,
+        "avgR": -0.1763,
+        "ci95": [
+          -0.2028,
+          -0.145
+        ],
+        "winRate": 0.428,
+        "pf": 0.696,
+        "tp1HitRate": 0.364,
+        "slRate": 0.526,
+        "timeRate": 0.11,
+        "perDay": 20.45
+      }
+    },
+    {
+      "horizon": 8,
+      "all": {
+        "n": 19816,
+        "avgR": -0.0838,
+        "ci95": [
+          -0.098,
+          -0.0695
+        ],
+        "winRate": 0.477,
+        "pf": 0.844,
+        "tp1HitRate": 0.458,
+        "slRate": 0.512,
+        "timeRate": 0.031,
+        "perDay": 82.57
+      },
+      "allOos": {
+        "n": 6231,
+        "avgR": -0.0246,
+        "ci95": [
+          -0.0474,
+          0.0026
+        ],
+        "winRate": 0.502,
+        "pf": 0.952,
+        "tp1HitRate": 0.486,
+        "slRate": 0.488,
+        "timeRate": 0.026,
+        "perDay": 25.96
+      },
+      "strictOos": {
+        "n": 1622,
+        "avgR": -0.0107,
+        "ci95": [
+          -0.0604,
+          0.0422
+        ],
+        "winRate": 0.506,
+        "pf": 0.979,
+        "tp1HitRate": 0.486,
+        "slRate": 0.482,
+        "timeRate": 0.033,
+        "perDay": 6.76
+      },
+      "crypto": {
+        "n": 16253,
+        "avgR": -0.0814,
+        "ci95": [
+          -0.0982,
+          -0.0648
+        ],
+        "winRate": 0.481,
+        "pf": 0.848,
+        "tp1HitRate": 0.464,
+        "slRate": 0.512,
+        "timeRate": 0.023,
+        "perDay": 67.72
+      },
+      "tradfi": {
+        "n": 3563,
+        "avgR": -0.0946,
+        "ci95": [
+          -0.1289,
+          -0.0604
+        ],
+        "winRate": 0.462,
+        "pf": 0.826,
+        "tp1HitRate": 0.426,
+        "slRate": 0.51,
+        "timeRate": 0.064,
+        "perDay": 14.85
+      }
+    },
+    {
+      "horizon": 12,
+      "all": {
+        "n": 14922,
+        "avgR": -0.0606,
+        "ci95": [
+          -0.0781,
+          -0.0442
+        ],
+        "winRate": 0.484,
+        "pf": 0.884,
+        "tp1HitRate": 0.463,
+        "slRate": 0.503,
+        "timeRate": 0.034,
+        "perDay": 62.17
+      },
+      "allOos": {
+        "n": 4857,
+        "avgR": 0.0071,
+        "ci95": [
+          -0.022,
+          0.0364
+        ],
+        "winRate": 0.511,
+        "pf": 1.014,
+        "tp1HitRate": 0.493,
+        "slRate": 0.478,
+        "timeRate": 0.029,
+        "perDay": 20.24
+      },
+      "strictOos": {
+        "n": 1114,
+        "avgR": 0.0353,
+        "ci95": [
+          -0.0258,
+          0.0962
+        ],
+        "winRate": 0.517,
+        "pf": 1.072,
+        "tp1HitRate": 0.497,
+        "slRate": 0.47,
+        "timeRate": 0.032,
+        "perDay": 4.64
+      },
+      "crypto": {
+        "n": 11983,
+        "avgR": -0.0592,
+        "ci95": [
+          -0.0781,
+          -0.0406
+        ],
+        "winRate": 0.487,
+        "pf": 0.887,
+        "tp1HitRate": 0.468,
+        "slRate": 0.503,
+        "timeRate": 0.029,
+        "perDay": 49.93
+      },
+      "tradfi": {
+        "n": 2939,
+        "avgR": -0.0665,
+        "ci95": [
+          -0.1067,
+          -0.03
+        ],
+        "winRate": 0.472,
+        "pf": 0.875,
+        "tp1HitRate": 0.441,
+        "slRate": 0.504,
+        "timeRate": 0.054,
+        "perDay": 12.25
+      }
+    },
+    {
+      "horizon": 24,
+      "all": {
+        "n": 14922,
+        "avgR": -0.0603,
+        "ci95": [
+          -0.0785,
+          -0.0438
+        ],
+        "winRate": 0.485,
+        "pf": 0.886,
+        "tp1HitRate": 0.48,
+        "slRate": 0.512,
+        "timeRate": 0.009,
+        "perDay": 62.17
+      },
+      "allOos": {
+        "n": 4857,
+        "avgR": 0.0069,
+        "ci95": [
+          -0.0225,
+          0.0366
+        ],
+        "winRate": 0.513,
+        "pf": 1.014,
+        "tp1HitRate": 0.507,
+        "slRate": 0.485,
+        "timeRate": 0.008,
+        "perDay": 20.24
+      },
+      "strictOos": {
+        "n": 1114,
+        "avgR": 0.0357,
+        "ci95": [
+          -0.0235,
+          0.0982
+        ],
+        "winRate": 0.517,
+        "pf": 1.072,
+        "tp1HitRate": 0.513,
+        "slRate": 0.478,
+        "timeRate": 0.01,
+        "perDay": 4.64
+      },
+      "crypto": {
+        "n": 11983,
+        "avgR": -0.0587,
+        "ci95": [
+          -0.0776,
+          -0.04
+        ],
+        "winRate": 0.488,
+        "pf": 0.888,
+        "tp1HitRate": 0.485,
+        "slRate": 0.51,
+        "timeRate": 0.006,
+        "perDay": 49.93
+      },
+      "tradfi": {
+        "n": 2939,
+        "avgR": -0.0666,
+        "ci95": [
+          -0.1085,
+          -0.0292
+        ],
+        "winRate": 0.471,
+        "pf": 0.877,
+        "tp1HitRate": 0.46,
+        "slRate": 0.52,
+        "timeRate": 0.02,
+        "perDay": 12.25
+      }
+    },
+    {
+      "horizon": 48,
+      "all": {
+        "n": 14996,
+        "avgR": -0.0603,
+        "ci95": [
+          -0.0774,
+          -0.0427
+        ],
+        "winRate": 0.485,
+        "pf": 0.886,
+        "tp1HitRate": 0.483,
+        "slRate": 0.514,
+        "timeRate": 0.003,
+        "perDay": 62.48
+      },
+      "allOos": {
+        "n": 4868,
+        "avgR": 0.0065,
+        "ci95": [
+          -0.0226,
+          0.0375
+        ],
+        "winRate": 0.513,
+        "pf": 1.013,
+        "tp1HitRate": 0.51,
+        "slRate": 0.486,
+        "timeRate": 0.003,
+        "perDay": 20.28
+      },
+      "strictOos": {
+        "n": 1118,
+        "avgR": 0.0349,
+        "ci95": [
+          -0.0281,
+          0.1016
+        ],
+        "winRate": 0.516,
+        "pf": 1.07,
+        "tp1HitRate": 0.514,
+        "slRate": 0.479,
+        "timeRate": 0.006,
+        "perDay": 4.66
+      },
+      "crypto": {
+        "n": 11984,
+        "avgR": -0.059,
+        "ci95": [
+          -0.0766,
+          -0.0402
+        ],
+        "winRate": 0.488,
+        "pf": 0.888,
+        "tp1HitRate": 0.487,
+        "slRate": 0.511,
+        "timeRate": 0.002,
+        "perDay": 49.93
+      },
+      "tradfi": {
+        "n": 3012,
+        "avgR": -0.0657,
+        "ci95": [
+          -0.1055,
+          -0.03
+        ],
+        "winRate": 0.471,
+        "pf": 0.879,
+        "tp1HitRate": 0.464,
+        "slRate": 0.525,
+        "timeRate": 0.011,
+        "perDay": 12.55
+      }
+    }
+  ],
+  "positiveOosCells": [
+    {
+      "horizon": 12,
+      "fee": "VIP0 maker 0.02%",
+      "universe": "all",
+      "n": 4857,
+      "avgR": 0.0036,
+      "ci95": [
+        -0.0255,
+        0.0329
+      ],
+      "winRate": 0.511,
+      "pf": 1.007,
+      "tp1HitRate": 0.493,
+      "slRate": 0.478,
+      "timeRate": 0.029,
+      "perDay": 20.24
+    },
+    {
+      "horizon": 12,
+      "fee": "VIP0 maker BNB-10% 0.018%",
+      "universe": "all",
+      "n": 4857,
+      "avgR": 0.0071,
+      "ci95": [
+        -0.022,
+        0.0364
+      ],
+      "winRate": 0.511,
+      "pf": 1.014,
+      "tp1HitRate": 0.493,
+      "slRate": 0.478,
+      "timeRate": 0.029,
+      "perDay": 20.24
+    },
+    {
+      "horizon": 24,
+      "fee": "VIP0 maker 0.02%",
+      "universe": "all",
+      "n": 4857,
+      "avgR": 0.0035,
+      "ci95": [
+        -0.026,
+        0.0332
+      ],
+      "winRate": 0.513,
+      "pf": 1.007,
+      "tp1HitRate": 0.507,
+      "slRate": 0.485,
+      "timeRate": 0.008,
+      "perDay": 20.24
+    },
+    {
+      "horizon": 24,
+      "fee": "VIP0 maker BNB-10% 0.018%",
+      "universe": "all",
+      "n": 4857,
+      "avgR": 0.0069,
+      "ci95": [
+        -0.0225,
+        0.0366
+      ],
+      "winRate": 0.513,
+      "pf": 1.014,
+      "tp1HitRate": 0.507,
+      "slRate": 0.485,
+      "timeRate": 0.008,
+      "perDay": 20.24
+    },
+    {
+      "horizon": 48,
+      "fee": "VIP0 maker 0.02%",
+      "universe": "all",
+      "n": 4868,
+      "avgR": 0.003,
+      "ci95": [
+        -0.0261,
+        0.0341
+      ],
+      "winRate": 0.513,
+      "pf": 1.006,
+      "tp1HitRate": 0.51,
+      "slRate": 0.486,
+      "timeRate": 0.003,
+      "perDay": 20.28
+    },
+    {
+      "horizon": 48,
+      "fee": "VIP0 maker BNB-10% 0.018%",
+      "universe": "all",
+      "n": 4868,
+      "avgR": 0.0065,
+      "ci95": [
+        -0.0226,
+        0.0375
+      ],
+      "winRate": 0.513,
+      "pf": 1.013,
+      "tp1HitRate": 0.51,
+      "slRate": 0.486,
+      "timeRate": 0.003,
+      "perDay": 20.28
+    }
+  ]
+}

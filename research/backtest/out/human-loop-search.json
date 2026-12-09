@@ -1,0 +1,1990 @@
+{
+  "generatedAt": "2026-12-09T14:53:43.933Z",
+  "symbols": 101,
+  "availableDataFiles": 101,
+  "assumptions": {
+    "fees": {
+      "vip0-maker-bnb": 0.00018,
+      "vip0-maker": 0.0002,
+      "vip0-mixed-bnb": 0.000315,
+      "current-taker": 0.0005
+    },
+    "slip": {
+      "crypto": 0.0002,
+      "tradfi": 0.0006
+    },
+    "costLimit": {
+      "crypto": 0.1,
+      "tradfi": 0.12
+    },
+    "note": "Stage A uses 1h bars only; 15m flow/1h structure of the real fact pack is approximated. Human filters = trend1+4, session, vol; top4 keeps 4 best signals/day universe-wide."
+  },
+  "counts": {
+    "totalCells": 275,
+    "trainPositive": 0,
+    "trainValPositive": 0,
+    "survivedStrict": 0,
+    "pretestPicked": 16,
+    "pretestSurvived": 16,
+    "positiveTestAny": 158
+  },
+  "survived": [],
+  "pretestSurvived": [
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 8,
+      "feeName": "vip0-maker-bnb",
+      "human": "human-filters",
+      "pretest": {
+        "n": 578,
+        "avgR": 0.0178,
+        "ci95": [
+          -0.0701,
+          0.1061
+        ],
+        "pf": 1.038,
+        "winRate": 0.514,
+        "tstat": 0.41
+      },
+      "train": {
+        "n": 406,
+        "avgR": -0.042,
+        "ci95": [
+          -0.1361,
+          0.0596
+        ],
+        "pf": 0.916,
+        "winRate": 0.488,
+        "tstat": -0.82
+      },
+      "val": {
+        "n": 172,
+        "avgR": 0.1589,
+        "ci95": [
+          0.0087,
+          0.3016
+        ],
+        "pf": 1.384,
+        "winRate": 0.576,
+        "tstat": 1.98
+      },
+      "test": {
+        "n": 190,
+        "avgR": 0.3313,
+        "ci95": [
+          0.1887,
+          0.4778
+        ],
+        "pf": 2.039,
+        "winRate": 0.674,
+        "tstat": 4.54
+      },
+      "symbolsWithTest": 59,
+      "testSymbolPositive": 53,
+      "all": {
+        "n": 768,
+        "avgR": 0.0954,
+        "ci95": [
+          0.0165,
+          0.1718
+        ],
+        "pf": 1.219,
+        "winRate": 0.553,
+        "tstat": 2.54
+      }
+    },
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 8,
+      "feeName": "vip0-maker",
+      "human": "human-filters",
+      "pretest": {
+        "n": 578,
+        "avgR": 0.0138,
+        "ci95": [
+          -0.0742,
+          0.102
+        ],
+        "pf": 1.029,
+        "winRate": 0.514,
+        "tstat": 0.32
+      },
+      "train": {
+        "n": 406,
+        "avgR": -0.0461,
+        "ci95": [
+          -0.1402,
+          0.0554
+        ],
+        "pf": 0.908,
+        "winRate": 0.488,
+        "tstat": -0.9
+      },
+      "val": {
+        "n": 172,
+        "avgR": 0.155,
+        "ci95": [
+          0.0049,
+          0.2977
+        ],
+        "pf": 1.373,
+        "winRate": 0.576,
+        "tstat": 1.93
+      },
+      "test": {
+        "n": 190,
+        "avgR": 0.3273,
+        "ci95": [
+          0.1847,
+          0.4738
+        ],
+        "pf": 2.022,
+        "winRate": 0.674,
+        "tstat": 4.49
+      },
+      "symbolsWithTest": 59,
+      "testSymbolPositive": 53,
+      "all": {
+        "n": 768,
+        "avgR": 0.0913,
+        "ci95": [
+          0.0125,
+          0.1678
+        ],
+        "pf": 1.209,
+        "winRate": 0.553,
+        "tstat": 2.43
+      }
+    },
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 12,
+      "feeName": "vip0-maker-bnb",
+      "human": "human-filters",
+      "pretest": {
+        "n": 693,
+        "avgR": 0.0116,
+        "ci95": [
+          -0.0596,
+          0.0893
+        ],
+        "pf": 1.024,
+        "winRate": 0.499,
+        "tstat": 0.29
+      },
+      "train": {
+        "n": 484,
+        "avgR": -0.0761,
+        "ci95": [
+          -0.1667,
+          0.0106
+        ],
+        "pf": 0.853,
+        "winRate": 0.461,
+        "tstat": -1.63
+      },
+      "val": {
+        "n": 209,
+        "avgR": 0.2147,
+        "ci95": [
+          0.0806,
+          0.3619
+        ],
+        "pf": 1.54,
+        "winRate": 0.589,
+        "tstat": 2.92
+      },
+      "test": {
+        "n": 218,
+        "avgR": 0.3955,
+        "ci95": [
+          0.265,
+          0.5213
+        ],
+        "pf": 2.313,
+        "winRate": 0.702,
+        "tstat": 5.78
+      },
+      "symbolsWithTest": 64,
+      "testSymbolPositive": 59,
+      "all": {
+        "n": 911,
+        "avgR": 0.1035,
+        "ci95": [
+          0.0388,
+          0.1755
+        ],
+        "pf": 1.236,
+        "winRate": 0.548,
+        "tstat": 2.97
+      }
+    },
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 12,
+      "feeName": "vip0-maker",
+      "human": "human-filters",
+      "pretest": {
+        "n": 693,
+        "avgR": 0.0086,
+        "ci95": [
+          -0.0626,
+          0.0863
+        ],
+        "pf": 1.018,
+        "winRate": 0.499,
+        "tstat": 0.22
+      },
+      "train": {
+        "n": 484,
+        "avgR": -0.079,
+        "ci95": [
+          -0.1696,
+          0.0077
+        ],
+        "pf": 0.848,
+        "winRate": 0.461,
+        "tstat": -1.69
+      },
+      "val": {
+        "n": 209,
+        "avgR": 0.2117,
+        "ci95": [
+          0.0775,
+          0.3589
+        ],
+        "pf": 1.53,
+        "winRate": 0.589,
+        "tstat": 2.88
+      },
+      "test": {
+        "n": 218,
+        "avgR": 0.3925,
+        "ci95": [
+          0.262,
+          0.5184
+        ],
+        "pf": 2.299,
+        "winRate": 0.702,
+        "tstat": 5.74
+      },
+      "symbolsWithTest": 64,
+      "testSymbolPositive": 59,
+      "all": {
+        "n": 911,
+        "avgR": 0.1005,
+        "ci95": [
+          0.0359,
+          0.1725
+        ],
+        "pf": 1.228,
+        "winRate": 0.548,
+        "tstat": 2.89
+      }
+    },
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 24,
+      "feeName": "vip0-maker-bnb",
+      "human": "human-filters",
+      "pretest": {
+        "n": 693,
+        "avgR": 0.0311,
+        "ci95": [
+          -0.044,
+          0.1074
+        ],
+        "pf": 1.064,
+        "winRate": 0.518,
+        "tstat": 0.76
+      },
+      "train": {
+        "n": 484,
+        "avgR": -0.0503,
+        "ci95": [
+          -0.1415,
+          0.0354
+        ],
+        "pf": 0.903,
+        "winRate": 0.486,
+        "tstat": -1.05
+      },
+      "val": {
+        "n": 209,
+        "avgR": 0.2198,
+        "ci95": [
+          0.087,
+          0.3708
+        ],
+        "pf": 1.535,
+        "winRate": 0.593,
+        "tstat": 2.92
+      },
+      "test": {
+        "n": 218,
+        "avgR": 0.3917,
+        "ci95": [
+          0.2589,
+          0.5214
+        ],
+        "pf": 2.296,
+        "winRate": 0.702,
+        "tstat": 5.72
+      },
+      "symbolsWithTest": 64,
+      "testSymbolPositive": 59,
+      "all": {
+        "n": 911,
+        "avgR": 0.1174,
+        "ci95": [
+          0.055,
+          0.1907
+        ],
+        "pf": 1.265,
+        "winRate": 0.562,
+        "tstat": 3.32
+      }
+    },
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 24,
+      "feeName": "vip0-maker",
+      "human": "human-filters",
+      "pretest": {
+        "n": 693,
+        "avgR": 0.0281,
+        "ci95": [
+          -0.0469,
+          0.1044
+        ],
+        "pf": 1.057,
+        "winRate": 0.518,
+        "tstat": 0.69
+      },
+      "train": {
+        "n": 484,
+        "avgR": -0.0533,
+        "ci95": [
+          -0.1445,
+          0.0325
+        ],
+        "pf": 0.898,
+        "winRate": 0.486,
+        "tstat": -1.11
+      },
+      "val": {
+        "n": 209,
+        "avgR": 0.2168,
+        "ci95": [
+          0.084,
+          0.3676
+        ],
+        "pf": 1.526,
+        "winRate": 0.593,
+        "tstat": 2.88
+      },
+      "test": {
+        "n": 218,
+        "avgR": 0.3887,
+        "ci95": [
+          0.2559,
+          0.5182
+        ],
+        "pf": 2.282,
+        "winRate": 0.702,
+        "tstat": 5.67
+      },
+      "symbolsWithTest": 64,
+      "testSymbolPositive": 59,
+      "all": {
+        "n": 911,
+        "avgR": 0.1144,
+        "ci95": [
+          0.052,
+          0.1878
+        ],
+        "pf": 1.257,
+        "winRate": 0.562,
+        "tstat": 3.23
+      }
+    },
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 24,
+      "feeName": "vip0-mixed-bnb",
+      "human": "human-filters",
+      "pretest": {
+        "n": 693,
+        "avgR": 0.011,
+        "ci95": [
+          -0.064,
+          0.0874
+        ],
+        "pf": 1.022,
+        "winRate": 0.518,
+        "tstat": 0.27
+      },
+      "train": {
+        "n": 484,
+        "avgR": -0.0704,
+        "ci95": [
+          -0.1613,
+          0.0158
+        ],
+        "pf": 0.868,
+        "winRate": 0.486,
+        "tstat": -1.47
+      },
+      "val": {
+        "n": 209,
+        "avgR": 0.1993,
+        "ci95": [
+          0.0666,
+          0.3494
+        ],
+        "pf": 1.475,
+        "winRate": 0.593,
+        "tstat": 2.65
+      },
+      "test": {
+        "n": 218,
+        "avgR": 0.3714,
+        "ci95": [
+          0.2386,
+          0.5002
+        ],
+        "pf": 2.205,
+        "winRate": 0.702,
+        "tstat": 5.42
+      },
+      "symbolsWithTest": 64,
+      "testSymbolPositive": 59,
+      "all": {
+        "n": 911,
+        "avgR": 0.0972,
+        "ci95": [
+          0.0343,
+          0.1707
+        ],
+        "pf": 1.215,
+        "winRate": 0.562,
+        "tstat": 2.75
+      }
+    },
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 24,
+      "feeName": "current-taker",
+      "human": "human-filters",
+      "pretest": {
+        "n": 569,
+        "avgR": 0.0014,
+        "ci95": [
+          -0.0801,
+          0.0919
+        ],
+        "pf": 1.003,
+        "winRate": 0.524,
+        "tstat": 0.03
+      },
+      "train": {
+        "n": 396,
+        "avgR": -0.0709,
+        "ci95": [
+          -0.1664,
+          0.0359
+        ],
+        "pf": 0.866,
+        "winRate": 0.495,
+        "tstat": -1.34
+      },
+      "val": {
+        "n": 173,
+        "avgR": 0.1667,
+        "ci95": [
+          0.0208,
+          0.3282
+        ],
+        "pf": 1.387,
+        "winRate": 0.59,
+        "tstat": 2.02
+      },
+      "test": {
+        "n": 184,
+        "avgR": 0.3187,
+        "ci95": [
+          0.1696,
+          0.4706
+        ],
+        "pf": 1.976,
+        "winRate": 0.69,
+        "tstat": 4.26
+      },
+      "symbolsWithTest": 62,
+      "testSymbolPositive": 54,
+      "all": {
+        "n": 753,
+        "avgR": 0.0789,
+        "ci95": [
+          0.0028,
+          0.1554
+        ],
+        "pf": 1.173,
+        "winRate": 0.564,
+        "tstat": 2.04
+      }
+    },
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 48,
+      "feeName": "vip0-maker-bnb",
+      "human": "human-filters",
+      "pretest": {
+        "n": 693,
+        "avgR": 0.0325,
+        "ci95": [
+          -0.0411,
+          0.1114
+        ],
+        "pf": 1.066,
+        "winRate": 0.517,
+        "tstat": 0.79
+      },
+      "train": {
+        "n": 484,
+        "avgR": -0.0536,
+        "ci95": [
+          -0.1494,
+          0.033
+        ],
+        "pf": 0.899,
+        "winRate": 0.481,
+        "tstat": -1.11
+      },
+      "val": {
+        "n": 209,
+        "avgR": 0.2319,
+        "ci95": [
+          0.0928,
+          0.3815
+        ],
+        "pf": 1.562,
+        "winRate": 0.598,
+        "tstat": 3.04
+      },
+      "test": {
+        "n": 221,
+        "avgR": 0.3791,
+        "ci95": [
+          0.2512,
+          0.5156
+        ],
+        "pf": 2.232,
+        "winRate": 0.697,
+        "tstat": 5.56
+      },
+      "symbolsWithTest": 67,
+      "testSymbolPositive": 60,
+      "all": {
+        "n": 914,
+        "avgR": 0.1163,
+        "ci95": [
+          0.0445,
+          0.1831
+        ],
+        "pf": 1.259,
+        "winRate": 0.56,
+        "tstat": 3.27
+      }
+    },
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 48,
+      "feeName": "vip0-maker",
+      "human": "human-filters",
+      "pretest": {
+        "n": 693,
+        "avgR": 0.0295,
+        "ci95": [
+          -0.0441,
+          0.1084
+        ],
+        "pf": 1.06,
+        "winRate": 0.517,
+        "tstat": 0.72
+      },
+      "train": {
+        "n": 484,
+        "avgR": -0.0566,
+        "ci95": [
+          -0.1524,
+          0.0301
+        ],
+        "pf": 0.893,
+        "winRate": 0.481,
+        "tstat": -1.17
+      },
+      "val": {
+        "n": 209,
+        "avgR": 0.2288,
+        "ci95": [
+          0.0898,
+          0.3783
+        ],
+        "pf": 1.553,
+        "winRate": 0.598,
+        "tstat": 3.01
+      },
+      "test": {
+        "n": 221,
+        "avgR": 0.3761,
+        "ci95": [
+          0.2482,
+          0.5126
+        ],
+        "pf": 2.219,
+        "winRate": 0.697,
+        "tstat": 5.52
+      },
+      "symbolsWithTest": 67,
+      "testSymbolPositive": 60,
+      "all": {
+        "n": 914,
+        "avgR": 0.1133,
+        "ci95": [
+          0.0415,
+          0.1801
+        ],
+        "pf": 1.252,
+        "winRate": 0.56,
+        "tstat": 3.18
+      }
+    },
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 48,
+      "feeName": "vip0-mixed-bnb",
+      "human": "human-filters",
+      "pretest": {
+        "n": 693,
+        "avgR": 0.0123,
+        "ci95": [
+          -0.0613,
+          0.0913
+        ],
+        "pf": 1.025,
+        "winRate": 0.517,
+        "tstat": 0.3
+      },
+      "train": {
+        "n": 484,
+        "avgR": -0.0736,
+        "ci95": [
+          -0.1696,
+          0.0132
+        ],
+        "pf": 0.863,
+        "winRate": 0.481,
+        "tstat": -1.52
+      },
+      "val": {
+        "n": 209,
+        "avgR": 0.2114,
+        "ci95": [
+          0.0726,
+          0.3602
+        ],
+        "pf": 1.502,
+        "winRate": 0.598,
+        "tstat": 2.78
+      },
+      "test": {
+        "n": 221,
+        "avgR": 0.3589,
+        "ci95": [
+          0.2309,
+          0.4951
+        ],
+        "pf": 2.144,
+        "winRate": 0.697,
+        "tstat": 5.27
+      },
+      "symbolsWithTest": 67,
+      "testSymbolPositive": 60,
+      "all": {
+        "n": 914,
+        "avgR": 0.0961,
+        "ci95": [
+          0.0245,
+          0.163
+        ],
+        "pf": 1.21,
+        "winRate": 0.56,
+        "tstat": 2.7
+      }
+    },
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 48,
+      "feeName": "current-taker",
+      "human": "human-filters",
+      "pretest": {
+        "n": 569,
+        "avgR": 0.003,
+        "ci95": [
+          -0.0827,
+          0.0946
+        ],
+        "pf": 1.006,
+        "winRate": 0.522,
+        "tstat": 0.07
+      },
+      "train": {
+        "n": 396,
+        "avgR": -0.0748,
+        "ci95": [
+          -0.1724,
+          0.0315
+        ],
+        "pf": 0.861,
+        "winRate": 0.49,
+        "tstat": -1.4
+      },
+      "val": {
+        "n": 173,
+        "avgR": 0.1813,
+        "ci95": [
+          0.0293,
+          0.3398
+        ],
+        "pf": 1.419,
+        "winRate": 0.595,
+        "tstat": 2.17
+      },
+      "test": {
+        "n": 187,
+        "avgR": 0.3046,
+        "ci95": [
+          0.1512,
+          0.4481
+        ],
+        "pf": 1.915,
+        "winRate": 0.684,
+        "tstat": 4.1
+      },
+      "symbolsWithTest": 65,
+      "testSymbolPositive": 55,
+      "all": {
+        "n": 756,
+        "avgR": 0.0776,
+        "ci95": [
+          0.0021,
+          0.1532
+        ],
+        "pf": 1.167,
+        "winRate": 0.562,
+        "tstat": 1.99
+      }
+    },
+    {
+      "playbook": "MOMENTUM_BREAK",
+      "hours": 24,
+      "feeName": "vip0-maker-bnb",
+      "human": "human-filters",
+      "pretest": {
+        "n": 782,
+        "avgR": 0.0049,
+        "ci95": [
+          -0.0686,
+          0.0779
+        ],
+        "pf": 1.01,
+        "winRate": 0.51,
+        "tstat": 0.13
+      },
+      "train": {
+        "n": 566,
+        "avgR": -0.1153,
+        "ci95": [
+          -0.2017,
+          -0.0306
+        ],
+        "pf": 0.793,
+        "winRate": 0.456,
+        "tstat": -2.61
+      },
+      "val": {
+        "n": 216,
+        "avgR": 0.32,
+        "ci95": [
+          0.1848,
+          0.4612
+        ],
+        "pf": 1.905,
+        "winRate": 0.653,
+        "tstat": 4.44
+      },
+      "test": {
+        "n": 249,
+        "avgR": 0.3025,
+        "ci95": [
+          0.1729,
+          0.44
+        ],
+        "pf": 1.844,
+        "winRate": 0.651,
+        "tstat": 4.52
+      },
+      "symbolsWithTest": 66,
+      "testSymbolPositive": 57,
+      "all": {
+        "n": 1031,
+        "avgR": 0.0768,
+        "ci95": [
+          0.0066,
+          0.141
+        ],
+        "pf": 1.165,
+        "winRate": 0.544,
+        "tstat": 2.3
+      }
+    },
+    {
+      "playbook": "MOMENTUM_BREAK",
+      "hours": 24,
+      "feeName": "vip0-maker",
+      "human": "human-filters",
+      "pretest": {
+        "n": 782,
+        "avgR": 0.0018,
+        "ci95": [
+          -0.0717,
+          0.0748
+        ],
+        "pf": 1.004,
+        "winRate": 0.51,
+        "tstat": 0.05
+      },
+      "train": {
+        "n": 566,
+        "avgR": -0.1184,
+        "ci95": [
+          -0.2048,
+          -0.0337
+        ],
+        "pf": 0.788,
+        "winRate": 0.456,
+        "tstat": -2.69
+      },
+      "val": {
+        "n": 216,
+        "avgR": 0.3169,
+        "ci95": [
+          0.1817,
+          0.4581
+        ],
+        "pf": 1.894,
+        "winRate": 0.653,
+        "tstat": 4.4
+      },
+      "test": {
+        "n": 249,
+        "avgR": 0.2997,
+        "ci95": [
+          0.1702,
+          0.4373
+        ],
+        "pf": 1.834,
+        "winRate": 0.651,
+        "tstat": 4.48
+      },
+      "symbolsWithTest": 66,
+      "testSymbolPositive": 57,
+      "all": {
+        "n": 1031,
+        "avgR": 0.0737,
+        "ci95": [
+          0.0035,
+          0.1379
+        ],
+        "pf": 1.158,
+        "winRate": 0.544,
+        "tstat": 2.21
+      }
+    },
+    {
+      "playbook": "MOMENTUM_BREAK",
+      "hours": 48,
+      "feeName": "vip0-maker-bnb",
+      "human": "human-filters",
+      "pretest": {
+        "n": 782,
+        "avgR": 0.0061,
+        "ci95": [
+          -0.0689,
+          0.0796
+        ],
+        "pf": 1.012,
+        "winRate": 0.51,
+        "tstat": 0.16
+      },
+      "train": {
+        "n": 566,
+        "avgR": -0.1145,
+        "ci95": [
+          -0.201,
+          -0.0299
+        ],
+        "pf": 0.794,
+        "winRate": 0.456,
+        "tstat": -2.59
+      },
+      "val": {
+        "n": 216,
+        "avgR": 0.3224,
+        "ci95": [
+          0.1863,
+          0.4641
+        ],
+        "pf": 1.904,
+        "winRate": 0.653,
+        "tstat": 4.45
+      },
+      "test": {
+        "n": 249,
+        "avgR": 0.3034,
+        "ci95": [
+          0.1738,
+          0.4409
+        ],
+        "pf": 1.847,
+        "winRate": 0.651,
+        "tstat": 4.53
+      },
+      "symbolsWithTest": 66,
+      "testSymbolPositive": 57,
+      "all": {
+        "n": 1031,
+        "avgR": 0.0779,
+        "ci95": [
+          0.0066,
+          0.1436
+        ],
+        "pf": 1.167,
+        "winRate": 0.544,
+        "tstat": 2.33
+      }
+    },
+    {
+      "playbook": "MOMENTUM_BREAK",
+      "hours": 48,
+      "feeName": "vip0-maker",
+      "human": "human-filters",
+      "pretest": {
+        "n": 782,
+        "avgR": 0.003,
+        "ci95": [
+          -0.072,
+          0.0765
+        ],
+        "pf": 1.006,
+        "winRate": 0.51,
+        "tstat": 0.08
+      },
+      "train": {
+        "n": 566,
+        "avgR": -0.1177,
+        "ci95": [
+          -0.2041,
+          -0.033
+        ],
+        "pf": 0.789,
+        "winRate": 0.456,
+        "tstat": -2.66
+      },
+      "val": {
+        "n": 216,
+        "avgR": 0.3193,
+        "ci95": [
+          0.1834,
+          0.4612
+        ],
+        "pf": 1.893,
+        "winRate": 0.653,
+        "tstat": 4.41
+      },
+      "test": {
+        "n": 249,
+        "avgR": 0.3006,
+        "ci95": [
+          0.1711,
+          0.4382
+        ],
+        "pf": 1.837,
+        "winRate": 0.651,
+        "tstat": 4.49
+      },
+      "symbolsWithTest": 66,
+      "testSymbolPositive": 57,
+      "all": {
+        "n": 1031,
+        "avgR": 0.0749,
+        "ci95": [
+          0.0035,
+          0.1406
+        ],
+        "pf": 1.16,
+        "winRate": 0.544,
+        "tstat": 2.24
+      }
+    }
+  ],
+  "rankedByPretest": [
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 48,
+      "feeName": "vip0-maker-bnb",
+      "human": "human-filters",
+      "pretest": {
+        "n": 693,
+        "avgR": 0.0325,
+        "ci95": [
+          -0.0411,
+          0.1114
+        ],
+        "pf": 1.066,
+        "winRate": 0.517,
+        "tstat": 0.79
+      },
+      "train": {
+        "n": 484,
+        "avgR": -0.0536,
+        "ci95": [
+          -0.1494,
+          0.033
+        ],
+        "pf": 0.899,
+        "winRate": 0.481,
+        "tstat": -1.11
+      },
+      "val": {
+        "n": 209,
+        "avgR": 0.2319,
+        "ci95": [
+          0.0928,
+          0.3815
+        ],
+        "pf": 1.562,
+        "winRate": 0.598,
+        "tstat": 3.04
+      },
+      "test": {
+        "n": 221,
+        "avgR": 0.3791,
+        "ci95": [
+          0.2512,
+          0.5156
+        ],
+        "pf": 2.232,
+        "winRate": 0.697,
+        "tstat": 5.56
+      },
+      "symbolsWithTest": 67,
+      "testSymbolPositive": 60,
+      "all": {
+        "n": 914,
+        "avgR": 0.1163,
+        "ci95": [
+          0.0445,
+          0.1831
+        ],
+        "pf": 1.259,
+        "winRate": 0.56,
+        "tstat": 3.27
+      }
+    },
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 24,
+      "feeName": "vip0-maker-bnb",
+      "human": "human-filters",
+      "pretest": {
+        "n": 693,
+        "avgR": 0.0311,
+        "ci95": [
+          -0.044,
+          0.1074
+        ],
+        "pf": 1.064,
+        "winRate": 0.518,
+        "tstat": 0.76
+      },
+      "train": {
+        "n": 484,
+        "avgR": -0.0503,
+        "ci95": [
+          -0.1415,
+          0.0354
+        ],
+        "pf": 0.903,
+        "winRate": 0.486,
+        "tstat": -1.05
+      },
+      "val": {
+        "n": 209,
+        "avgR": 0.2198,
+        "ci95": [
+          0.087,
+          0.3708
+        ],
+        "pf": 1.535,
+        "winRate": 0.593,
+        "tstat": 2.92
+      },
+      "test": {
+        "n": 218,
+        "avgR": 0.3917,
+        "ci95": [
+          0.2589,
+          0.5214
+        ],
+        "pf": 2.296,
+        "winRate": 0.702,
+        "tstat": 5.72
+      },
+      "symbolsWithTest": 64,
+      "testSymbolPositive": 59,
+      "all": {
+        "n": 911,
+        "avgR": 0.1174,
+        "ci95": [
+          0.055,
+          0.1907
+        ],
+        "pf": 1.265,
+        "winRate": 0.562,
+        "tstat": 3.32
+      }
+    },
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 48,
+      "feeName": "vip0-maker",
+      "human": "human-filters",
+      "pretest": {
+        "n": 693,
+        "avgR": 0.0295,
+        "ci95": [
+          -0.0441,
+          0.1084
+        ],
+        "pf": 1.06,
+        "winRate": 0.517,
+        "tstat": 0.72
+      },
+      "train": {
+        "n": 484,
+        "avgR": -0.0566,
+        "ci95": [
+          -0.1524,
+          0.0301
+        ],
+        "pf": 0.893,
+        "winRate": 0.481,
+        "tstat": -1.17
+      },
+      "val": {
+        "n": 209,
+        "avgR": 0.2288,
+        "ci95": [
+          0.0898,
+          0.3783
+        ],
+        "pf": 1.553,
+        "winRate": 0.598,
+        "tstat": 3.01
+      },
+      "test": {
+        "n": 221,
+        "avgR": 0.3761,
+        "ci95": [
+          0.2482,
+          0.5126
+        ],
+        "pf": 2.219,
+        "winRate": 0.697,
+        "tstat": 5.52
+      },
+      "symbolsWithTest": 67,
+      "testSymbolPositive": 60,
+      "all": {
+        "n": 914,
+        "avgR": 0.1133,
+        "ci95": [
+          0.0415,
+          0.1801
+        ],
+        "pf": 1.252,
+        "winRate": 0.56,
+        "tstat": 3.18
+      }
+    },
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 24,
+      "feeName": "vip0-maker",
+      "human": "human-filters",
+      "pretest": {
+        "n": 693,
+        "avgR": 0.0281,
+        "ci95": [
+          -0.0469,
+          0.1044
+        ],
+        "pf": 1.057,
+        "winRate": 0.518,
+        "tstat": 0.69
+      },
+      "train": {
+        "n": 484,
+        "avgR": -0.0533,
+        "ci95": [
+          -0.1445,
+          0.0325
+        ],
+        "pf": 0.898,
+        "winRate": 0.486,
+        "tstat": -1.11
+      },
+      "val": {
+        "n": 209,
+        "avgR": 0.2168,
+        "ci95": [
+          0.084,
+          0.3676
+        ],
+        "pf": 1.526,
+        "winRate": 0.593,
+        "tstat": 2.88
+      },
+      "test": {
+        "n": 218,
+        "avgR": 0.3887,
+        "ci95": [
+          0.2559,
+          0.5182
+        ],
+        "pf": 2.282,
+        "winRate": 0.702,
+        "tstat": 5.67
+      },
+      "symbolsWithTest": 64,
+      "testSymbolPositive": 59,
+      "all": {
+        "n": 911,
+        "avgR": 0.1144,
+        "ci95": [
+          0.052,
+          0.1878
+        ],
+        "pf": 1.257,
+        "winRate": 0.562,
+        "tstat": 3.23
+      }
+    },
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 8,
+      "feeName": "vip0-maker-bnb",
+      "human": "human-filters",
+      "pretest": {
+        "n": 578,
+        "avgR": 0.0178,
+        "ci95": [
+          -0.0701,
+          0.1061
+        ],
+        "pf": 1.038,
+        "winRate": 0.514,
+        "tstat": 0.41
+      },
+      "train": {
+        "n": 406,
+        "avgR": -0.042,
+        "ci95": [
+          -0.1361,
+          0.0596
+        ],
+        "pf": 0.916,
+        "winRate": 0.488,
+        "tstat": -0.82
+      },
+      "val": {
+        "n": 172,
+        "avgR": 0.1589,
+        "ci95": [
+          0.0087,
+          0.3016
+        ],
+        "pf": 1.384,
+        "winRate": 0.576,
+        "tstat": 1.98
+      },
+      "test": {
+        "n": 190,
+        "avgR": 0.3313,
+        "ci95": [
+          0.1887,
+          0.4778
+        ],
+        "pf": 2.039,
+        "winRate": 0.674,
+        "tstat": 4.54
+      },
+      "symbolsWithTest": 59,
+      "testSymbolPositive": 53,
+      "all": {
+        "n": 768,
+        "avgR": 0.0954,
+        "ci95": [
+          0.0165,
+          0.1718
+        ],
+        "pf": 1.219,
+        "winRate": 0.553,
+        "tstat": 2.54
+      }
+    },
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 8,
+      "feeName": "vip0-maker",
+      "human": "human-filters",
+      "pretest": {
+        "n": 578,
+        "avgR": 0.0138,
+        "ci95": [
+          -0.0742,
+          0.102
+        ],
+        "pf": 1.029,
+        "winRate": 0.514,
+        "tstat": 0.32
+      },
+      "train": {
+        "n": 406,
+        "avgR": -0.0461,
+        "ci95": [
+          -0.1402,
+          0.0554
+        ],
+        "pf": 0.908,
+        "winRate": 0.488,
+        "tstat": -0.9
+      },
+      "val": {
+        "n": 172,
+        "avgR": 0.155,
+        "ci95": [
+          0.0049,
+          0.2977
+        ],
+        "pf": 1.373,
+        "winRate": 0.576,
+        "tstat": 1.93
+      },
+      "test": {
+        "n": 190,
+        "avgR": 0.3273,
+        "ci95": [
+          0.1847,
+          0.4738
+        ],
+        "pf": 2.022,
+        "winRate": 0.674,
+        "tstat": 4.49
+      },
+      "symbolsWithTest": 59,
+      "testSymbolPositive": 53,
+      "all": {
+        "n": 768,
+        "avgR": 0.0913,
+        "ci95": [
+          0.0125,
+          0.1678
+        ],
+        "pf": 1.209,
+        "winRate": 0.553,
+        "tstat": 2.43
+      }
+    },
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 48,
+      "feeName": "vip0-mixed-bnb",
+      "human": "human-filters",
+      "pretest": {
+        "n": 693,
+        "avgR": 0.0123,
+        "ci95": [
+          -0.0613,
+          0.0913
+        ],
+        "pf": 1.025,
+        "winRate": 0.517,
+        "tstat": 0.3
+      },
+      "train": {
+        "n": 484,
+        "avgR": -0.0736,
+        "ci95": [
+          -0.1696,
+          0.0132
+        ],
+        "pf": 0.863,
+        "winRate": 0.481,
+        "tstat": -1.52
+      },
+      "val": {
+        "n": 209,
+        "avgR": 0.2114,
+        "ci95": [
+          0.0726,
+          0.3602
+        ],
+        "pf": 1.502,
+        "winRate": 0.598,
+        "tstat": 2.78
+      },
+      "test": {
+        "n": 221,
+        "avgR": 0.3589,
+        "ci95": [
+          0.2309,
+          0.4951
+        ],
+        "pf": 2.144,
+        "winRate": 0.697,
+        "tstat": 5.27
+      },
+      "symbolsWithTest": 67,
+      "testSymbolPositive": 60,
+      "all": {
+        "n": 914,
+        "avgR": 0.0961,
+        "ci95": [
+          0.0245,
+          0.163
+        ],
+        "pf": 1.21,
+        "winRate": 0.56,
+        "tstat": 2.7
+      }
+    },
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 12,
+      "feeName": "vip0-maker-bnb",
+      "human": "human-filters",
+      "pretest": {
+        "n": 693,
+        "avgR": 0.0116,
+        "ci95": [
+          -0.0596,
+          0.0893
+        ],
+        "pf": 1.024,
+        "winRate": 0.499,
+        "tstat": 0.29
+      },
+      "train": {
+        "n": 484,
+        "avgR": -0.0761,
+        "ci95": [
+          -0.1667,
+          0.0106
+        ],
+        "pf": 0.853,
+        "winRate": 0.461,
+        "tstat": -1.63
+      },
+      "val": {
+        "n": 209,
+        "avgR": 0.2147,
+        "ci95": [
+          0.0806,
+          0.3619
+        ],
+        "pf": 1.54,
+        "winRate": 0.589,
+        "tstat": 2.92
+      },
+      "test": {
+        "n": 218,
+        "avgR": 0.3955,
+        "ci95": [
+          0.265,
+          0.5213
+        ],
+        "pf": 2.313,
+        "winRate": 0.702,
+        "tstat": 5.78
+      },
+      "symbolsWithTest": 64,
+      "testSymbolPositive": 59,
+      "all": {
+        "n": 911,
+        "avgR": 0.1035,
+        "ci95": [
+          0.0388,
+          0.1755
+        ],
+        "pf": 1.236,
+        "winRate": 0.548,
+        "tstat": 2.97
+      }
+    },
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 24,
+      "feeName": "vip0-mixed-bnb",
+      "human": "human-filters",
+      "pretest": {
+        "n": 693,
+        "avgR": 0.011,
+        "ci95": [
+          -0.064,
+          0.0874
+        ],
+        "pf": 1.022,
+        "winRate": 0.518,
+        "tstat": 0.27
+      },
+      "train": {
+        "n": 484,
+        "avgR": -0.0704,
+        "ci95": [
+          -0.1613,
+          0.0158
+        ],
+        "pf": 0.868,
+        "winRate": 0.486,
+        "tstat": -1.47
+      },
+      "val": {
+        "n": 209,
+        "avgR": 0.1993,
+        "ci95": [
+          0.0666,
+          0.3494
+        ],
+        "pf": 1.475,
+        "winRate": 0.593,
+        "tstat": 2.65
+      },
+      "test": {
+        "n": 218,
+        "avgR": 0.3714,
+        "ci95": [
+          0.2386,
+          0.5002
+        ],
+        "pf": 2.205,
+        "winRate": 0.702,
+        "tstat": 5.42
+      },
+      "symbolsWithTest": 64,
+      "testSymbolPositive": 59,
+      "all": {
+        "n": 911,
+        "avgR": 0.0972,
+        "ci95": [
+          0.0343,
+          0.1707
+        ],
+        "pf": 1.215,
+        "winRate": 0.562,
+        "tstat": 2.75
+      }
+    },
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 12,
+      "feeName": "vip0-maker",
+      "human": "human-filters",
+      "pretest": {
+        "n": 693,
+        "avgR": 0.0086,
+        "ci95": [
+          -0.0626,
+          0.0863
+        ],
+        "pf": 1.018,
+        "winRate": 0.499,
+        "tstat": 0.22
+      },
+      "train": {
+        "n": 484,
+        "avgR": -0.079,
+        "ci95": [
+          -0.1696,
+          0.0077
+        ],
+        "pf": 0.848,
+        "winRate": 0.461,
+        "tstat": -1.69
+      },
+      "val": {
+        "n": 209,
+        "avgR": 0.2117,
+        "ci95": [
+          0.0775,
+          0.3589
+        ],
+        "pf": 1.53,
+        "winRate": 0.589,
+        "tstat": 2.88
+      },
+      "test": {
+        "n": 218,
+        "avgR": 0.3925,
+        "ci95": [
+          0.262,
+          0.5184
+        ],
+        "pf": 2.299,
+        "winRate": 0.702,
+        "tstat": 5.74
+      },
+      "symbolsWithTest": 64,
+      "testSymbolPositive": 59,
+      "all": {
+        "n": 911,
+        "avgR": 0.1005,
+        "ci95": [
+          0.0359,
+          0.1725
+        ],
+        "pf": 1.228,
+        "winRate": 0.548,
+        "tstat": 2.89
+      }
+    },
+    {
+      "playbook": "MOMENTUM_BREAK",
+      "hours": 48,
+      "feeName": "vip0-maker-bnb",
+      "human": "human-filters",
+      "pretest": {
+        "n": 782,
+        "avgR": 0.0061,
+        "ci95": [
+          -0.0689,
+          0.0796
+        ],
+        "pf": 1.012,
+        "winRate": 0.51,
+        "tstat": 0.16
+      },
+      "train": {
+        "n": 566,
+        "avgR": -0.1145,
+        "ci95": [
+          -0.201,
+          -0.0299
+        ],
+        "pf": 0.794,
+        "winRate": 0.456,
+        "tstat": -2.59
+      },
+      "val": {
+        "n": 216,
+        "avgR": 0.3224,
+        "ci95": [
+          0.1863,
+          0.4641
+        ],
+        "pf": 1.904,
+        "winRate": 0.653,
+        "tstat": 4.45
+      },
+      "test": {
+        "n": 249,
+        "avgR": 0.3034,
+        "ci95": [
+          0.1738,
+          0.4409
+        ],
+        "pf": 1.847,
+        "winRate": 0.651,
+        "tstat": 4.53
+      },
+      "symbolsWithTest": 66,
+      "testSymbolPositive": 57,
+      "all": {
+        "n": 1031,
+        "avgR": 0.0779,
+        "ci95": [
+          0.0066,
+          0.1436
+        ],
+        "pf": 1.167,
+        "winRate": 0.544,
+        "tstat": 2.33
+      }
+    },
+    {
+      "playbook": "MOMENTUM_BREAK",
+      "hours": 24,
+      "feeName": "vip0-maker-bnb",
+      "human": "human-filters",
+      "pretest": {
+        "n": 782,
+        "avgR": 0.0049,
+        "ci95": [
+          -0.0686,
+          0.0779
+        ],
+        "pf": 1.01,
+        "winRate": 0.51,
+        "tstat": 0.13
+      },
+      "train": {
+        "n": 566,
+        "avgR": -0.1153,
+        "ci95": [
+          -0.2017,
+          -0.0306
+        ],
+        "pf": 0.793,
+        "winRate": 0.456,
+        "tstat": -2.61
+      },
+      "val": {
+        "n": 216,
+        "avgR": 0.32,
+        "ci95": [
+          0.1848,
+          0.4612
+        ],
+        "pf": 1.905,
+        "winRate": 0.653,
+        "tstat": 4.44
+      },
+      "test": {
+        "n": 249,
+        "avgR": 0.3025,
+        "ci95": [
+          0.1729,
+          0.44
+        ],
+        "pf": 1.844,
+        "winRate": 0.651,
+        "tstat": 4.52
+      },
+      "symbolsWithTest": 66,
+      "testSymbolPositive": 57,
+      "all": {
+        "n": 1031,
+        "avgR": 0.0768,
+        "ci95": [
+          0.0066,
+          0.141
+        ],
+        "pf": 1.165,
+        "winRate": 0.544,
+        "tstat": 2.3
+      }
+    },
+    {
+      "playbook": "BREAKOUT_RETEST",
+      "hours": 48,
+      "feeName": "current-taker",
+      "human": "human-filters",
+      "pretest": {
+        "n": 569,
+        "avgR": 0.003,
+        "ci95": [
+          -0.0827,
+          0.0946
+        ],
+        "pf": 1.006,
+        "winRate": 0.522,
+        "tstat": 0.07
+      },
+      "train": {
+        "n": 396,
+        "avgR": -0.0748,
+        "ci95": [
+          -0.1724,
+          0.0315
+        ],
+        "pf": 0.861,
+        "winRate": 0.49,
+        "tstat": -1.4
+      },
+      "val": {
+        "n": 173,
+        "avgR": 0.1813,
+        "ci95": [
+          0.0293,
+          0.3398
+        ],
+        "pf": 1.419,
+        "winRate": 0.595,
+        "tstat": 2.17
+      },
+      "test": {
+        "n": 187,
+        "avgR": 0.3046,
+        "ci95": [
+          0.1512,
+          0.4481
+        ],
+        "pf": 1.915,
+        "winRate": 0.684,
+        "tstat": 4.1
+      },
+      "symbolsWithTest": 65,
+      "testSymbolPositive": 55,
+      "all": {
+        "n": 756,
+        "avgR": 0.0776,
+        "ci95": [
+          0.0021,
+          0.1532
+        ],
+        "pf": 1.167,
+        "winRate": 0.562,
+        "tstat": 1.99
+      }
+    },
+    {
+      "playbook": "MOMENTUM_BREAK",
+      "hours": 48,
+      "feeName": "vip0-maker",
+      "human": "human-filters",
+      "pretest": {
+        "n": 782,
+        "avgR": 0.003,
+        "ci95": [
+          -0.072,
+          0.0765
+        ],
+        "pf": 1.006,
+        "winRate": 0.51,
+        "tstat": 0.08
+      },
+      "train": {
+        "n": 566,
+        "avgR": -0.1177,
+        "ci95": [
+          -0.2041,
+          -0.033
+        ],
+        "pf": 0.789,
+        "winRate": 0.456,
+        "tstat": -2.66
+      },
+      "val": {
+        "n": 216,
+        "avgR": 0.3193,
+        "ci95": [
+          0.1834,
+          0.4612
+        ],
+        "pf": 1.893,
+        "winRate": 0.653,
+        "tstat": 4.41
+      },
+      "test": {
+        "n": 249,
+        "avgR": 0.3006,
+        "ci95": [
+          0.1711,
+          0.4382
+        ],
+        "pf": 1.837,
+        "winRate": 0.651,
+        "tstat": 4.49
+      },
+      "symbolsWithTest": 66,
+      "testSymbolPositive": 57,
+      "all": {
+        "n": 1031,
+        "avgR": 0.0749,
+        "ci95": [
+          0.0035,
+          0.1406
+        ],
+        "pf": 1.16,
+        "winRate": 0.544,
+        "tstat": 2.24
+      }
+    },
+    {
+      "playbook": "MOMENTUM_BREAK",
+      "hours": 24,
+      "feeName": "vip0-maker",
+      "human": "human-filters",
+      "pretest": {
+        "n": 782,
+        "avgR": 0.0018,
+        "ci95": [
+          -0.0717,
+          0.0748
+        ],
+        "pf": 1.004,
+        "winRate": 0.51,
+        "tstat": 0.05
+      },
+      "train": {
+        "n": 566,
+        "avgR": -0.1184,
+        "ci95": [
+          -0.2048,
+          -0.0337
+        ],
+        "pf": 0.788,
+        "winRate": 0.456,
+        "tstat": -2.69
+      },
+      "val": {
+        "n": 216,
+        "avgR": 0.3169,
+        "ci95": [
+          0.1817,
+          0.4581
+        ],
+        "pf": 1.894,
+        "winRate": 0.653,
+        "tstat": 4.4
+      },
+      "test": {
+        "n": 249,
+        "avgR": 0.2997,
+        "ci95": [
+          0.1702,
+          0.4373
+        ],
+        "pf": 1.834,
+        "winRate": 0.651,
+        "tstat": 4.48
+      },
+      "symbolsWithTest": 66,
+      "testSymbolPositive": 57,
+      "all": {
+        "n": 1031,
+        "avgR": 0.0737,
+        "ci95": [
+          0.0035,
+          0.1379
+        ],
+        "pf": 1.158,
+        "winRate": 0.544,
+        "tstat": 2.21
+      }
+    }
+  ],
+  "validatedTop": []
+}

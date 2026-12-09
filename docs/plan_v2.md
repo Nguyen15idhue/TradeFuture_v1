@@ -339,6 +339,13 @@ Quy tắc:
 - Không có rule set mặc định.
 - Chỉ probe 0.25% risk, tối đa 1 lệnh/ngày, ghi rõ là thử nghiệm.
 
+**Thử nghiệm 2026-12-09 (`research/backtest/short-horizon-fees.mjs`, 30 symbol / 240 ngày):**
+- Biên độ thực đo khớp bảng reach: crypto 2h P75 = 1.19% (bảng 1.16%), tradfi 2h P75 = 0.85% (bảng 0.85%).
+- Phí maker-maker (0.02%/chiều) + BNB −10% (0.018%) đưa ngưỡng stop tối thiểu của cost gate xuống **0.36% crypto / 0.30% tradfi** → cửa sổ 0.36–0.81% (crypto) và 0.30–0.60% (tradfi) **tồn tại về mặt toán học**. Phí taker-taker hiện tại (1.0%) thì không.
+- Tuy nhiên nếu tính cả slippage 0.02%/chiều, cửa sổ crypto chỉ còn **0.76–0.81% (0.05 điểm phần trăm)** và tradfi **đóng hoàn toàn** (cần ≥1.30% trong khi reach cho ≤0.60%) → spread/trượt giá không được giải quyết bởi giảm phí.
+- Mô phỏng 21.604 lệnh thỏa gate (~3 lệnh/symbol/ngày, ~90 lệnh/ngày toàn universe): expectancy **−0.15R**, PF **0.71–0.73**, OOS (−0.09R, PF 0.81). Lọc chặt trend+phiên+vol+cost-slip: OOS chỉ 93 lệnh, expectancy ~0.00…+0.04R, CI 95% băng qua 0 → **không có edge có ý nghĩa thống kê**.
+- Kết luận: 1h/2h **có thể tồn tại về mặt cơ chế** với phí maker + BNB, nhưng **không nên bật** vì kỳ vọng âm. Giới hạn 1 lệnh/ngày trong thiết kế probe là kiểm soát rủi ro, không phải giới hạn của dữ liệu; nếu sau này calibrate tìm được cell dương thì dùng giới hạn số vị thế đồng thời (≤4) + tổng risk (≤3%) thay vì cố định 1 lệnh/ngày.
+
 ### 7.6 Ma trận tình huống
 
 | Tình huống | Phát hiện | Hành vi |
@@ -591,6 +598,12 @@ Chu kỳ 15s:
 - Không có depth/CVD/OI/funding lịch sử trong backtest.
 - Chưa mô phỏng tin tức, nghỉ lễ TradFi.
 - Kết quả calibrate là phòng thủ, không phải lợi nhuận.
+
+**Thử nghiệm phí VIP0 tối thiểu 2026-12-09 (`research/backtest/horizon-profitability.mjs`, 30 symbol / 240 ngày, split IS/OOS 70/30):** thử 4h/8h/12h/24h/48h với phí maker 0.02% (±BNB −10%), taker 0.045–0.05%, và maker-in/taker-out 0.0315–0.035%. Kết quả OOS: 4h **−0.062R / PF 0.88**, 8h **−0.025R / PF 0.95**, 12–48h chỉ **+0.007R / PF 1.01** trong kịch bản maker-maker lý tưởng — nhưng CI 95% băng qua 0. Khi mô phỏng thực tế hơn (SL market → phí maker-in/taker-out), 12–24h lại âm **−0.016…−0.022R / PF 0.96–0.97**. Toàn bộ sample IS+OOS âm ở mọi horizon; TradFi âm ở mọi horizon. **Kết luận: không có khung giờ nào có edge lợi nhuận đáng tin cậy ngay cả khi tối thiểu hoá phí VIP0.**
+
+**Tìm kiếm bán tự động 2026-12-09 (`human-loop-search.mjs`, `regime-check.mjs`, `validate-multitimeframe.mjs`):** universe thực đo hôm nay chỉ **101 symbol** ≥30M. Sàng 1h trên 275 ô (5 playbook × 7 horizon × 4 phí × 3 mô hình người), walk-forward 60/20/20: 16 ô được chọn bằng dữ liệu trước test đều dương trên test (BREAKOUT_RETEST + lọc trend/phiên/vol, 8–48h, **+0.33…+0.39R, PF 2.0–2.3, 59–67 symbol**). Tuy nhiên (1) chia 5 cửa sổ thì 3 cửa sổ đầu âm, edge chỉ có ở 2 cửa sổ cuối → phụ thuộc regime; (2) validate lại bằng dữ liệu **đa khung thật 15m+1h+4h** của 30 symbol thì edge **biến mất** (8h −0.054R/PF 0.90, 12h −0.013R/PF 0.97, 24h +0.002R/PF 1.00, 48h +0.008R/PF 1.02, CI đều băng qua 0). **Kết luận: ô dương ở bước sàng 1h là artefact của khung thô + regime gần đây; không đủ cơ sở để bật.**
+
+**Portfolio đa chiến thuật (`portfolio-multistrategy.mjs`):** gộp đồng thời 5 playbook × 7 horizon, mỗi ngày chọn 4 ý tưởng tốt nhất toàn universe, giới hạn 4 vị thế / 3% risk, phí maker+BNB. Kết quả 101 symbol (1h): **−0.077R / PF 0.85 / DD 57.8%**; 30 symbol (đa khung 15m+1h+4h): **−0.163R / PF 0.70 / DD 78.9%**. Mọi cửa sổ thời gian âm trừ cửa sổ cuối của chế độ 1h. **Gộp chiến thuật không tạo lợi nhuận — nó chỉ gộp các expectancy âm lại với nhau.** Lưu ý thêm: production hiện chưa có lớp playbook (P3 chỉ có rule set class×horizon); 5 playbook ở đây nằm trong research engine, muốn chạy đa chiến thuật thật phải hiện thực hoá lớp chọn playbook.
 
 ---
 

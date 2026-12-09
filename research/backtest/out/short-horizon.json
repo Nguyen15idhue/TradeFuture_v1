@@ -1,0 +1,1467 @@
+{
+  "generatedAt": "2026-12-09T13:26:03.990Z",
+  "days": 240,
+  "symbols": 30,
+  "assumptions": {
+    "fees": {
+      "current taker-taker": 0.0005,
+      "maker-maker": 0.0002,
+      "maker-maker BNB-10%": 0.00018
+    },
+    "slip": {
+      "crypto": 0.0002,
+      "tradfi": 0.0006
+    },
+    "costLimit": {
+      "crypto": 0.1,
+      "tradfi": 0.12
+    },
+    "tp1Max": {
+      "crypto": 0.81,
+      "tradfi": 0.6
+    },
+    "note": "1h maps to the 2h bucket; reach uses 2h TP1 max. Cost gate excludes slip (as src/rules/gates.ts does); strict subset additionally requires the with-slip cost floor."
+  },
+  "movement": {
+    "crypto": {
+      "1h": {
+        "n": 103680,
+        "p50": 0.4,
+        "p75": 0.829,
+        "p90": 1.496,
+        "tp1MaxAt07": 0.58
+      },
+      "2h": {
+        "n": 51840,
+        "p50": 0.576,
+        "p75": 1.187,
+        "p90": 2.12,
+        "tp1MaxAt07": 0.831
+      }
+    },
+    "tradfi": {
+      "1h": {
+        "n": 62444,
+        "p50": 0.226,
+        "p75": 0.58,
+        "p90": 1.27,
+        "tp1MaxAt07": 0.406
+      },
+      "2h": {
+        "n": 31221,
+        "p50": 0.334,
+        "p75": 0.851,
+        "p90": 1.844,
+        "tp1MaxAt07": 0.595
+      }
+    }
+  },
+  "feasibility": {
+    "crypto": {
+      "current taker-taker": {
+        "minStopNoSlip": 1,
+        "minStopWithSlip": 1.4,
+        "reachMax": 0.81,
+        "feasibleNoSlip": false,
+        "feasibleWithSlip": false,
+        "windowNoSlip": -0.19,
+        "windowWithSlip": -0.59
+      },
+      "maker-maker": {
+        "minStopNoSlip": 0.4,
+        "minStopWithSlip": 0.8,
+        "reachMax": 0.81,
+        "feasibleNoSlip": true,
+        "feasibleWithSlip": true,
+        "windowNoSlip": 0.41,
+        "windowWithSlip": 0.01
+      },
+      "maker-maker BNB-10%": {
+        "minStopNoSlip": 0.36,
+        "minStopWithSlip": 0.76,
+        "reachMax": 0.81,
+        "feasibleNoSlip": true,
+        "feasibleWithSlip": true,
+        "windowNoSlip": 0.45,
+        "windowWithSlip": 0.05
+      }
+    },
+    "tradfi": {
+      "current taker-taker": {
+        "minStopNoSlip": 0.833,
+        "minStopWithSlip": 1.833,
+        "reachMax": 0.6,
+        "feasibleNoSlip": false,
+        "feasibleWithSlip": false,
+        "windowNoSlip": -0.233,
+        "windowWithSlip": -1.233
+      },
+      "maker-maker": {
+        "minStopNoSlip": 0.333,
+        "minStopWithSlip": 1.333,
+        "reachMax": 0.6,
+        "feasibleNoSlip": true,
+        "feasibleWithSlip": false,
+        "windowNoSlip": 0.267,
+        "windowWithSlip": -0.733
+      },
+      "maker-maker BNB-10%": {
+        "minStopNoSlip": 0.3,
+        "minStopWithSlip": 1.3,
+        "reachMax": 0.6,
+        "feasibleNoSlip": true,
+        "feasibleWithSlip": false,
+        "windowNoSlip": 0.3,
+        "windowWithSlip": -0.7
+      }
+    }
+  },
+  "results": {
+    "1h|current taker-taker": {
+      "all": {
+        "n": 0,
+        "avgR": null,
+        "ci95": [
+          null,
+          null
+        ],
+        "winRate": null,
+        "pf": null,
+        "tp1HitRate": null,
+        "slRate": null,
+        "timeRate": null,
+        "perSymbolPerDay": 0,
+        "perDayAcrossUniverse": 0
+      },
+      "oos": {
+        "n": 0,
+        "avgR": null,
+        "ci95": [
+          null,
+          null
+        ],
+        "winRate": null,
+        "pf": null,
+        "tp1HitRate": null,
+        "slRate": null,
+        "timeRate": null,
+        "perSymbolPerDay": 0,
+        "perDayAcrossUniverse": 0
+      },
+      "strict": {
+        "n": 0,
+        "avgR": null,
+        "ci95": [
+          null,
+          null
+        ],
+        "winRate": null,
+        "pf": null,
+        "tp1HitRate": null,
+        "slRate": null,
+        "timeRate": null,
+        "perSymbolPerDay": 0,
+        "perDayAcrossUniverse": 0
+      },
+      "strictOos": {
+        "n": 0,
+        "avgR": null,
+        "ci95": [
+          null,
+          null
+        ],
+        "winRate": null,
+        "pf": null,
+        "tp1HitRate": null,
+        "slRate": null,
+        "timeRate": null,
+        "perSymbolPerDay": 0,
+        "perDayAcrossUniverse": 0
+      },
+      "byPlaybook": {
+        "TREND_PULLBACK": {
+          "n": 0,
+          "avgR": null,
+          "ci95": [
+            null,
+            null
+          ],
+          "winRate": null,
+          "pf": null,
+          "tp1HitRate": null,
+          "slRate": null,
+          "timeRate": null,
+          "perSymbolPerDay": 0,
+          "perDayAcrossUniverse": 0
+        },
+        "BREAKOUT_RETEST": {
+          "n": 0,
+          "avgR": null,
+          "ci95": [
+            null,
+            null
+          ],
+          "winRate": null,
+          "pf": null,
+          "tp1HitRate": null,
+          "slRate": null,
+          "timeRate": null,
+          "perSymbolPerDay": 0,
+          "perDayAcrossUniverse": 0
+        },
+        "MOMENTUM_BREAK": {
+          "n": 0,
+          "avgR": null,
+          "ci95": [
+            null,
+            null
+          ],
+          "winRate": null,
+          "pf": null,
+          "tp1HitRate": null,
+          "slRate": null,
+          "timeRate": null,
+          "perSymbolPerDay": 0,
+          "perDayAcrossUniverse": 0
+        }
+      },
+      "byUniverse": {
+        "crypto": {
+          "n": 0,
+          "avgR": null,
+          "ci95": [
+            null,
+            null
+          ],
+          "winRate": null,
+          "pf": null,
+          "tp1HitRate": null,
+          "slRate": null,
+          "timeRate": null,
+          "perSymbolPerDay": 0,
+          "perDayAcrossUniverse": 0
+        },
+        "tradfi": {
+          "n": 0,
+          "avgR": null,
+          "ci95": [
+            null,
+            null
+          ],
+          "winRate": null,
+          "pf": null,
+          "tp1HitRate": null,
+          "slRate": null,
+          "timeRate": null,
+          "perSymbolPerDay": 0,
+          "perDayAcrossUniverse": 0
+        }
+      },
+      "byStop": {
+        "<0.5": {
+          "n": 0,
+          "avgR": null,
+          "ci95": [
+            null,
+            null
+          ],
+          "winRate": null,
+          "pf": null,
+          "tp1HitRate": null,
+          "slRate": null,
+          "timeRate": null,
+          "perSymbolPerDay": 0,
+          "perDayAcrossUniverse": 0
+        },
+        "0.5-0.7": {
+          "n": 0,
+          "avgR": null,
+          "ci95": [
+            null,
+            null
+          ],
+          "winRate": null,
+          "pf": null,
+          "tp1HitRate": null,
+          "slRate": null,
+          "timeRate": null,
+          "perSymbolPerDay": 0,
+          "perDayAcrossUniverse": 0
+        },
+        ">=0.7": {
+          "n": 0,
+          "avgR": null,
+          "ci95": [
+            null,
+            null
+          ],
+          "winRate": null,
+          "pf": null,
+          "tp1HitRate": null,
+          "slRate": null,
+          "timeRate": null,
+          "perSymbolPerDay": 0,
+          "perDayAcrossUniverse": 0
+        }
+      }
+    },
+    "1h|maker-maker": {
+      "all": {
+        "n": 19073,
+        "avgR": -0.1526,
+        "ci95": [
+          -0.1651,
+          -0.1387
+        ],
+        "winRate": 0.44,
+        "pf": 0.707,
+        "tp1HitRate": 0.294,
+        "slRate": 0.439,
+        "timeRate": 0.266,
+        "perSymbolPerDay": 2.649,
+        "perDayAcrossUniverse": 79.47
+      },
+      "oos": {
+        "n": 5270,
+        "avgR": -0.1033,
+        "ci95": [
+          -0.1316,
+          -0.0762
+        ],
+        "winRate": 0.465,
+        "pf": 0.793,
+        "tp1HitRate": 0.315,
+        "slRate": 0.425,
+        "timeRate": 0.26,
+        "perSymbolPerDay": 0.732,
+        "perDayAcrossUniverse": 21.96
+      },
+      "strict": {
+        "n": 55,
+        "avgR": -0.1701,
+        "ci95": [
+          -0.3896,
+          0.0771
+        ],
+        "winRate": 0.436,
+        "pf": 0.663,
+        "tp1HitRate": 0.255,
+        "slRate": 0.436,
+        "timeRate": 0.309,
+        "perSymbolPerDay": 0.008,
+        "perDayAcrossUniverse": 0.23
+      },
+      "strictOos": {
+        "n": 22,
+        "avgR": 0.0192,
+        "ci95": [
+          -0.4143,
+          0.4576
+        ],
+        "winRate": 0.5,
+        "pf": 1.042,
+        "tp1HitRate": 0.273,
+        "slRate": 0.409,
+        "timeRate": 0.318,
+        "perSymbolPerDay": 0.003,
+        "perDayAcrossUniverse": 0.09
+      },
+      "byPlaybook": {
+        "TREND_PULLBACK": {
+          "n": 2704,
+          "avgR": -0.0872,
+          "ci95": [
+            -0.1185,
+            -0.0573
+          ],
+          "winRate": 0.438,
+          "pf": 0.783,
+          "tp1HitRate": 0.141,
+          "slRate": 0.276,
+          "timeRate": 0.583,
+          "perSymbolPerDay": 0.376,
+          "perDayAcrossUniverse": 11.27
+        },
+        "BREAKOUT_RETEST": {
+          "n": 7882,
+          "avgR": -0.1726,
+          "ci95": [
+            -0.1935,
+            -0.1522
+          ],
+          "winRate": 0.433,
+          "pf": 0.677,
+          "tp1HitRate": 0.298,
+          "slRate": 0.453,
+          "timeRate": 0.249,
+          "perSymbolPerDay": 1.095,
+          "perDayAcrossUniverse": 32.84
+        },
+        "MOMENTUM_BREAK": {
+          "n": 8487,
+          "avgR": -0.1548,
+          "ci95": [
+            -0.1754,
+            -0.1314
+          ],
+          "winRate": 0.448,
+          "pf": 0.716,
+          "tp1HitRate": 0.34,
+          "slRate": 0.478,
+          "timeRate": 0.182,
+          "perSymbolPerDay": 1.179,
+          "perDayAcrossUniverse": 35.36
+        }
+      },
+      "byUniverse": {
+        "crypto": {
+          "n": 14913,
+          "avgR": -0.1239,
+          "ci95": [
+            -0.1379,
+            -0.1065
+          ],
+          "winRate": 0.457,
+          "pf": 0.756,
+          "tp1HitRate": 0.313,
+          "slRate": 0.436,
+          "timeRate": 0.251,
+          "perSymbolPerDay": 2.071,
+          "perDayAcrossUniverse": 62.14
+        },
+        "tradfi": {
+          "n": 4160,
+          "avgR": -0.2554,
+          "ci95": [
+            -0.2834,
+            -0.2281
+          ],
+          "winRate": 0.379,
+          "pf": 0.546,
+          "tp1HitRate": 0.227,
+          "slRate": 0.452,
+          "timeRate": 0.321,
+          "perSymbolPerDay": 0.578,
+          "perDayAcrossUniverse": 17.33
+        }
+      },
+      "byStop": {
+        "<0.5": {
+          "n": 7353,
+          "avgR": -0.1998,
+          "ci95": [
+            -0.2211,
+            -0.1786
+          ],
+          "winRate": 0.422,
+          "pf": 0.636,
+          "tp1HitRate": 0.283,
+          "slRate": 0.457,
+          "timeRate": 0.26,
+          "perSymbolPerDay": 1.021,
+          "perDayAcrossUniverse": 30.64
+        },
+        "0.5-0.7": {
+          "n": 8517,
+          "avgR": -0.1334,
+          "ci95": [
+            -0.1519,
+            -0.1123
+          ],
+          "winRate": 0.449,
+          "pf": 0.739,
+          "tp1HitRate": 0.302,
+          "slRate": 0.433,
+          "timeRate": 0.264,
+          "perSymbolPerDay": 1.183,
+          "perDayAcrossUniverse": 35.49
+        },
+        ">=0.7": {
+          "n": 3203,
+          "avgR": -0.0952,
+          "ci95": [
+            -0.1298,
+            -0.0608
+          ],
+          "winRate": 0.458,
+          "pf": 0.803,
+          "tp1HitRate": 0.299,
+          "slRate": 0.414,
+          "timeRate": 0.287,
+          "perSymbolPerDay": 0.445,
+          "perDayAcrossUniverse": 13.35
+        }
+      }
+    },
+    "1h|maker-maker BNB-10%": {
+      "all": {
+        "n": 21604,
+        "avgR": -0.1502,
+        "ci95": [
+          -0.1627,
+          -0.1366
+        ],
+        "winRate": 0.44,
+        "pf": 0.711,
+        "tp1HitRate": 0.296,
+        "slRate": 0.441,
+        "timeRate": 0.263,
+        "perSymbolPerDay": 3.001,
+        "perDayAcrossUniverse": 90.02
+      },
+      "oos": {
+        "n": 5878,
+        "avgR": -0.0943,
+        "ci95": [
+          -0.1183,
+          -0.0679
+        ],
+        "winRate": 0.467,
+        "pf": 0.809,
+        "tp1HitRate": 0.318,
+        "slRate": 0.423,
+        "timeRate": 0.258,
+        "perSymbolPerDay": 0.816,
+        "perDayAcrossUniverse": 24.49
+      },
+      "strict": {
+        "n": 249,
+        "avgR": -0.1059,
+        "ci95": [
+          -0.2328,
+          0.0274
+        ],
+        "winRate": 0.446,
+        "pf": 0.791,
+        "tp1HitRate": 0.281,
+        "slRate": 0.442,
+        "timeRate": 0.277,
+        "perSymbolPerDay": 0.035,
+        "perDayAcrossUniverse": 1.04
+      },
+      "strictOos": {
+        "n": 93,
+        "avgR": 0.0422,
+        "ci95": [
+          -0.1646,
+          0.2546
+        ],
+        "winRate": 0.516,
+        "pf": 1.095,
+        "tp1HitRate": 0.355,
+        "slRate": 0.398,
+        "timeRate": 0.247,
+        "perSymbolPerDay": 0.013,
+        "perDayAcrossUniverse": 0.39
+      },
+      "byPlaybook": {
+        "TREND_PULLBACK": {
+          "n": 3018,
+          "avgR": -0.0825,
+          "ci95": [
+            -0.1111,
+            -0.0506
+          ],
+          "winRate": 0.44,
+          "pf": 0.793,
+          "tp1HitRate": 0.143,
+          "slRate": 0.275,
+          "timeRate": 0.582,
+          "perSymbolPerDay": 0.419,
+          "perDayAcrossUniverse": 12.57
+        },
+        "BREAKOUT_RETEST": {
+          "n": 8986,
+          "avgR": -0.1674,
+          "ci95": [
+            -0.1887,
+            -0.1471
+          ],
+          "winRate": 0.434,
+          "pf": 0.687,
+          "tp1HitRate": 0.302,
+          "slRate": 0.455,
+          "timeRate": 0.243,
+          "perSymbolPerDay": 1.248,
+          "perDayAcrossUniverse": 37.44
+        },
+        "MOMENTUM_BREAK": {
+          "n": 9600,
+          "avgR": -0.1554,
+          "ci95": [
+            -0.1761,
+            -0.1346
+          ],
+          "winRate": 0.446,
+          "pf": 0.715,
+          "tp1HitRate": 0.338,
+          "slRate": 0.48,
+          "timeRate": 0.182,
+          "perSymbolPerDay": 1.333,
+          "perDayAcrossUniverse": 40
+        }
+      },
+      "byUniverse": {
+        "crypto": {
+          "n": 16644,
+          "avgR": -0.1174,
+          "ci95": [
+            -0.1314,
+            -0.1029
+          ],
+          "winRate": 0.459,
+          "pf": 0.768,
+          "tp1HitRate": 0.317,
+          "slRate": 0.437,
+          "timeRate": 0.247,
+          "perSymbolPerDay": 2.312,
+          "perDayAcrossUniverse": 69.35
+        },
+        "tradfi": {
+          "n": 4960,
+          "avgR": -0.2602,
+          "ci95": [
+            -0.2873,
+            -0.2341
+          ],
+          "winRate": 0.377,
+          "pf": 0.54,
+          "tp1HitRate": 0.225,
+          "slRate": 0.456,
+          "timeRate": 0.319,
+          "perSymbolPerDay": 0.689,
+          "perDayAcrossUniverse": 20.67
+        }
+      },
+      "byStop": {
+        "<0.5": {
+          "n": 9884,
+          "avgR": -0.1902,
+          "ci95": [
+            -0.2103,
+            -0.1706
+          ],
+          "winRate": 0.425,
+          "pf": 0.651,
+          "tp1HitRate": 0.289,
+          "slRate": 0.456,
+          "timeRate": 0.255,
+          "perSymbolPerDay": 1.373,
+          "perDayAcrossUniverse": 41.18
+        },
+        "0.5-0.7": {
+          "n": 8517,
+          "avgR": -0.1266,
+          "ci95": [
+            -0.1451,
+            -0.1054
+          ],
+          "winRate": 0.45,
+          "pf": 0.75,
+          "tp1HitRate": 0.302,
+          "slRate": 0.433,
+          "timeRate": 0.264,
+          "perSymbolPerDay": 1.183,
+          "perDayAcrossUniverse": 35.49
+        },
+        ">=0.7": {
+          "n": 3203,
+          "avgR": -0.0898,
+          "ci95": [
+            -0.1245,
+            -0.0555
+          ],
+          "winRate": 0.459,
+          "pf": 0.813,
+          "tp1HitRate": 0.299,
+          "slRate": 0.414,
+          "timeRate": 0.287,
+          "perSymbolPerDay": 0.445,
+          "perDayAcrossUniverse": 13.35
+        }
+      }
+    },
+    "2h|current taker-taker": {
+      "all": {
+        "n": 0,
+        "avgR": null,
+        "ci95": [
+          null,
+          null
+        ],
+        "winRate": null,
+        "pf": null,
+        "tp1HitRate": null,
+        "slRate": null,
+        "timeRate": null,
+        "perSymbolPerDay": 0,
+        "perDayAcrossUniverse": 0
+      },
+      "oos": {
+        "n": 0,
+        "avgR": null,
+        "ci95": [
+          null,
+          null
+        ],
+        "winRate": null,
+        "pf": null,
+        "tp1HitRate": null,
+        "slRate": null,
+        "timeRate": null,
+        "perSymbolPerDay": 0,
+        "perDayAcrossUniverse": 0
+      },
+      "strict": {
+        "n": 0,
+        "avgR": null,
+        "ci95": [
+          null,
+          null
+        ],
+        "winRate": null,
+        "pf": null,
+        "tp1HitRate": null,
+        "slRate": null,
+        "timeRate": null,
+        "perSymbolPerDay": 0,
+        "perDayAcrossUniverse": 0
+      },
+      "strictOos": {
+        "n": 0,
+        "avgR": null,
+        "ci95": [
+          null,
+          null
+        ],
+        "winRate": null,
+        "pf": null,
+        "tp1HitRate": null,
+        "slRate": null,
+        "timeRate": null,
+        "perSymbolPerDay": 0,
+        "perDayAcrossUniverse": 0
+      },
+      "byPlaybook": {
+        "TREND_PULLBACK": {
+          "n": 0,
+          "avgR": null,
+          "ci95": [
+            null,
+            null
+          ],
+          "winRate": null,
+          "pf": null,
+          "tp1HitRate": null,
+          "slRate": null,
+          "timeRate": null,
+          "perSymbolPerDay": 0,
+          "perDayAcrossUniverse": 0
+        },
+        "BREAKOUT_RETEST": {
+          "n": 0,
+          "avgR": null,
+          "ci95": [
+            null,
+            null
+          ],
+          "winRate": null,
+          "pf": null,
+          "tp1HitRate": null,
+          "slRate": null,
+          "timeRate": null,
+          "perSymbolPerDay": 0,
+          "perDayAcrossUniverse": 0
+        },
+        "MOMENTUM_BREAK": {
+          "n": 0,
+          "avgR": null,
+          "ci95": [
+            null,
+            null
+          ],
+          "winRate": null,
+          "pf": null,
+          "tp1HitRate": null,
+          "slRate": null,
+          "timeRate": null,
+          "perSymbolPerDay": 0,
+          "perDayAcrossUniverse": 0
+        }
+      },
+      "byUniverse": {
+        "crypto": {
+          "n": 0,
+          "avgR": null,
+          "ci95": [
+            null,
+            null
+          ],
+          "winRate": null,
+          "pf": null,
+          "tp1HitRate": null,
+          "slRate": null,
+          "timeRate": null,
+          "perSymbolPerDay": 0,
+          "perDayAcrossUniverse": 0
+        },
+        "tradfi": {
+          "n": 0,
+          "avgR": null,
+          "ci95": [
+            null,
+            null
+          ],
+          "winRate": null,
+          "pf": null,
+          "tp1HitRate": null,
+          "slRate": null,
+          "timeRate": null,
+          "perSymbolPerDay": 0,
+          "perDayAcrossUniverse": 0
+        }
+      },
+      "byStop": {
+        "<0.5": {
+          "n": 0,
+          "avgR": null,
+          "ci95": [
+            null,
+            null
+          ],
+          "winRate": null,
+          "pf": null,
+          "tp1HitRate": null,
+          "slRate": null,
+          "timeRate": null,
+          "perSymbolPerDay": 0,
+          "perDayAcrossUniverse": 0
+        },
+        "0.5-0.7": {
+          "n": 0,
+          "avgR": null,
+          "ci95": [
+            null,
+            null
+          ],
+          "winRate": null,
+          "pf": null,
+          "tp1HitRate": null,
+          "slRate": null,
+          "timeRate": null,
+          "perSymbolPerDay": 0,
+          "perDayAcrossUniverse": 0
+        },
+        ">=0.7": {
+          "n": 0,
+          "avgR": null,
+          "ci95": [
+            null,
+            null
+          ],
+          "winRate": null,
+          "pf": null,
+          "tp1HitRate": null,
+          "slRate": null,
+          "timeRate": null,
+          "perSymbolPerDay": 0,
+          "perDayAcrossUniverse": 0
+        }
+      }
+    },
+    "2h|maker-maker": {
+      "all": {
+        "n": 19073,
+        "avgR": -0.1476,
+        "ci95": [
+          -0.1606,
+          -0.1326
+        ],
+        "winRate": 0.453,
+        "pf": 0.733,
+        "tp1HitRate": 0.377,
+        "slRate": 0.495,
+        "timeRate": 0.128,
+        "perSymbolPerDay": 2.649,
+        "perDayAcrossUniverse": 79.47
+      },
+      "oos": {
+        "n": 5270,
+        "avgR": -0.0995,
+        "ci95": [
+          -0.1282,
+          -0.0703
+        ],
+        "winRate": 0.474,
+        "pf": 0.813,
+        "tp1HitRate": 0.401,
+        "slRate": 0.48,
+        "timeRate": 0.119,
+        "perSymbolPerDay": 0.732,
+        "perDayAcrossUniverse": 21.96
+      },
+      "strict": {
+        "n": 55,
+        "avgR": -0.1256,
+        "ci95": [
+          -0.3761,
+          0.154
+        ],
+        "winRate": 0.455,
+        "pf": 0.766,
+        "tp1HitRate": 0.382,
+        "slRate": 0.491,
+        "timeRate": 0.127,
+        "perSymbolPerDay": 0.008,
+        "perDayAcrossUniverse": 0.23
+      },
+      "strictOos": {
+        "n": 22,
+        "avgR": 0.0866,
+        "ci95": [
+          -0.4133,
+          0.564
+        ],
+        "winRate": 0.5,
+        "pf": 1.165,
+        "tp1HitRate": 0.455,
+        "slRate": 0.5,
+        "timeRate": 0.045,
+        "perSymbolPerDay": 0.003,
+        "perDayAcrossUniverse": 0.09
+      },
+      "byPlaybook": {
+        "TREND_PULLBACK": {
+          "n": 2704,
+          "avgR": -0.0774,
+          "ci95": [
+            -0.1115,
+            -0.0456
+          ],
+          "winRate": 0.467,
+          "pf": 0.833,
+          "tp1HitRate": 0.277,
+          "slRate": 0.373,
+          "timeRate": 0.35,
+          "perSymbolPerDay": 0.376,
+          "perDayAcrossUniverse": 11.27
+        },
+        "BREAKOUT_RETEST": {
+          "n": 7882,
+          "avgR": -0.1678,
+          "ci95": [
+            -0.1902,
+            -0.1469
+          ],
+          "winRate": 0.444,
+          "pf": 0.703,
+          "tp1HitRate": 0.373,
+          "slRate": 0.507,
+          "timeRate": 0.12,
+          "perSymbolPerDay": 1.095,
+          "perDayAcrossUniverse": 32.84
+        },
+        "MOMENTUM_BREAK": {
+          "n": 8487,
+          "avgR": -0.1511,
+          "ci95": [
+            -0.1728,
+            -0.1265
+          ],
+          "winRate": 0.458,
+          "pf": 0.735,
+          "tp1HitRate": 0.413,
+          "slRate": 0.523,
+          "timeRate": 0.064,
+          "perSymbolPerDay": 1.179,
+          "perDayAcrossUniverse": 35.36
+        }
+      },
+      "byUniverse": {
+        "crypto": {
+          "n": 14913,
+          "avgR": -0.1199,
+          "ci95": [
+            -0.1349,
+            -0.1025
+          ],
+          "winRate": 0.469,
+          "pf": 0.778,
+          "tp1HitRate": 0.398,
+          "slRate": 0.491,
+          "timeRate": 0.112,
+          "perSymbolPerDay": 2.071,
+          "perDayAcrossUniverse": 62.14
+        },
+        "tradfi": {
+          "n": 4160,
+          "avgR": -0.2466,
+          "ci95": [
+            -0.2757,
+            -0.2169
+          ],
+          "winRate": 0.395,
+          "pf": 0.588,
+          "tp1HitRate": 0.303,
+          "slRate": 0.512,
+          "timeRate": 0.185,
+          "perSymbolPerDay": 0.578,
+          "perDayAcrossUniverse": 17.33
+        }
+      },
+      "byStop": {
+        "<0.5": {
+          "n": 7353,
+          "avgR": -0.1902,
+          "ci95": [
+            -0.2128,
+            -0.1678
+          ],
+          "winRate": 0.434,
+          "pf": 0.672,
+          "tp1HitRate": 0.362,
+          "slRate": 0.509,
+          "timeRate": 0.128,
+          "perSymbolPerDay": 1.021,
+          "perDayAcrossUniverse": 30.64
+        },
+        "0.5-0.7": {
+          "n": 8517,
+          "avgR": -0.1321,
+          "ci95": [
+            -0.1532,
+            -0.1097
+          ],
+          "winRate": 0.461,
+          "pf": 0.757,
+          "tp1HitRate": 0.386,
+          "slRate": 0.491,
+          "timeRate": 0.123,
+          "perSymbolPerDay": 1.183,
+          "perDayAcrossUniverse": 35.49
+        },
+        ">=0.7": {
+          "n": 3203,
+          "avgR": -0.0908,
+          "ci95": [
+            -0.1266,
+            -0.0551
+          ],
+          "winRate": 0.478,
+          "pf": 0.824,
+          "tp1HitRate": 0.388,
+          "slRate": 0.474,
+          "timeRate": 0.138,
+          "perSymbolPerDay": 0.445,
+          "perDayAcrossUniverse": 13.35
+        }
+      }
+    },
+    "2h|maker-maker BNB-10%": {
+      "all": {
+        "n": 21604,
+        "avgR": -0.1482,
+        "ci95": [
+          -0.1612,
+          -0.1342
+        ],
+        "winRate": 0.45,
+        "pf": 0.733,
+        "tp1HitRate": 0.377,
+        "slRate": 0.498,
+        "timeRate": 0.125,
+        "perSymbolPerDay": 3.001,
+        "perDayAcrossUniverse": 90.02
+      },
+      "oos": {
+        "n": 5878,
+        "avgR": -0.0919,
+        "ci95": [
+          -0.1178,
+          -0.0638
+        ],
+        "winRate": 0.475,
+        "pf": 0.827,
+        "tp1HitRate": 0.404,
+        "slRate": 0.479,
+        "timeRate": 0.117,
+        "perSymbolPerDay": 0.816,
+        "perDayAcrossUniverse": 24.49
+      },
+      "strict": {
+        "n": 249,
+        "avgR": -0.1276,
+        "ci95": [
+          -0.2588,
+          0.009
+        ],
+        "winRate": 0.446,
+        "pf": 0.768,
+        "tp1HitRate": 0.39,
+        "slRate": 0.506,
+        "timeRate": 0.104,
+        "perSymbolPerDay": 0.035,
+        "perDayAcrossUniverse": 1.04
+      },
+      "strictOos": {
+        "n": 93,
+        "avgR": -0.001,
+        "ci95": [
+          -0.2105,
+          0.2278
+        ],
+        "winRate": 0.505,
+        "pf": 0.998,
+        "tp1HitRate": 0.473,
+        "slRate": 0.462,
+        "timeRate": 0.065,
+        "perSymbolPerDay": 0.013,
+        "perDayAcrossUniverse": 0.39
+      },
+      "byPlaybook": {
+        "TREND_PULLBACK": {
+          "n": 3018,
+          "avgR": -0.0784,
+          "ci95": [
+            -0.1133,
+            -0.0436
+          ],
+          "winRate": 0.465,
+          "pf": 0.831,
+          "tp1HitRate": 0.278,
+          "slRate": 0.373,
+          "timeRate": 0.348,
+          "perSymbolPerDay": 0.419,
+          "perDayAcrossUniverse": 12.57
+        },
+        "BREAKOUT_RETEST": {
+          "n": 8986,
+          "avgR": -0.1645,
+          "ci95": [
+            -0.1866,
+            -0.1422
+          ],
+          "winRate": 0.443,
+          "pf": 0.709,
+          "tp1HitRate": 0.374,
+          "slRate": 0.509,
+          "timeRate": 0.118,
+          "perSymbolPerDay": 1.248,
+          "perDayAcrossUniverse": 37.44
+        },
+        "MOMENTUM_BREAK": {
+          "n": 9600,
+          "avgR": -0.1548,
+          "ci95": [
+            -0.1768,
+            -0.1332
+          ],
+          "winRate": 0.453,
+          "pf": 0.73,
+          "tp1HitRate": 0.41,
+          "slRate": 0.527,
+          "timeRate": 0.063,
+          "perSymbolPerDay": 1.333,
+          "perDayAcrossUniverse": 40
+        }
+      },
+      "byUniverse": {
+        "crypto": {
+          "n": 16644,
+          "avgR": -0.1159,
+          "ci95": [
+            -0.1318,
+            -0.1002
+          ],
+          "winRate": 0.469,
+          "pf": 0.785,
+          "tp1HitRate": 0.4,
+          "slRate": 0.491,
+          "timeRate": 0.109,
+          "perSymbolPerDay": 2.312,
+          "perDayAcrossUniverse": 69.35
+        },
+        "tradfi": {
+          "n": 4960,
+          "avgR": -0.2563,
+          "ci95": [
+            -0.2851,
+            -0.2288
+          ],
+          "winRate": 0.389,
+          "pf": 0.575,
+          "tp1HitRate": 0.3,
+          "slRate": 0.519,
+          "timeRate": 0.181,
+          "perSymbolPerDay": 0.689,
+          "perDayAcrossUniverse": 20.67
+        }
+      },
+      "byStop": {
+        "<0.5": {
+          "n": 9884,
+          "avgR": -0.1882,
+          "ci95": [
+            -0.2096,
+            -0.1687
+          ],
+          "winRate": 0.432,
+          "pf": 0.675,
+          "tp1HitRate": 0.365,
+          "slRate": 0.511,
+          "timeRate": 0.123,
+          "perSymbolPerDay": 1.373,
+          "perDayAcrossUniverse": 41.18
+        },
+        "0.5-0.7": {
+          "n": 8517,
+          "avgR": -0.1253,
+          "ci95": [
+            -0.1464,
+            -0.1029
+          ],
+          "winRate": 0.461,
+          "pf": 0.768,
+          "tp1HitRate": 0.386,
+          "slRate": 0.491,
+          "timeRate": 0.123,
+          "perSymbolPerDay": 1.183,
+          "perDayAcrossUniverse": 35.49
+        },
+        ">=0.7": {
+          "n": 3203,
+          "avgR": -0.0855,
+          "ci95": [
+            -0.1213,
+            -0.0498
+          ],
+          "winRate": 0.478,
+          "pf": 0.834,
+          "tp1HitRate": 0.388,
+          "slRate": 0.474,
+          "timeRate": 0.138,
+          "perSymbolPerDay": 0.445,
+          "perDayAcrossUniverse": 13.35
+        }
+      }
+    }
+  },
+  "topCandidates": [
+    {
+      "horizon": "2h",
+      "dim": "playbook",
+      "value": "TREND_PULLBACK",
+      "n": 3018,
+      "avgR": -0.0784,
+      "ci95": [
+        -0.1133,
+        -0.0436
+      ],
+      "winRate": 0.465,
+      "pf": 0.831,
+      "tp1HitRate": 0.278,
+      "slRate": 0.373,
+      "timeRate": 0.348,
+      "perSymbolPerDay": 0.419,
+      "perDayAcrossUniverse": 12.57
+    },
+    {
+      "horizon": "1h",
+      "dim": "playbook",
+      "value": "TREND_PULLBACK",
+      "n": 3018,
+      "avgR": -0.0825,
+      "ci95": [
+        -0.1111,
+        -0.0506
+      ],
+      "winRate": 0.44,
+      "pf": 0.793,
+      "tp1HitRate": 0.143,
+      "slRate": 0.275,
+      "timeRate": 0.582,
+      "perSymbolPerDay": 0.419,
+      "perDayAcrossUniverse": 12.57
+    },
+    {
+      "horizon": "2h",
+      "dim": "stop",
+      "value": ">=0.7",
+      "n": 3203,
+      "avgR": -0.0855,
+      "ci95": [
+        -0.1213,
+        -0.0498
+      ],
+      "winRate": 0.478,
+      "pf": 0.834,
+      "tp1HitRate": 0.388,
+      "slRate": 0.474,
+      "timeRate": 0.138,
+      "perSymbolPerDay": 0.445,
+      "perDayAcrossUniverse": 13.35
+    },
+    {
+      "horizon": "1h",
+      "dim": "stop",
+      "value": ">=0.7",
+      "n": 3203,
+      "avgR": -0.0898,
+      "ci95": [
+        -0.1245,
+        -0.0555
+      ],
+      "winRate": 0.459,
+      "pf": 0.813,
+      "tp1HitRate": 0.299,
+      "slRate": 0.414,
+      "timeRate": 0.287,
+      "perSymbolPerDay": 0.445,
+      "perDayAcrossUniverse": 13.35
+    },
+    {
+      "horizon": "2h",
+      "dim": "universe",
+      "value": "crypto",
+      "n": 16644,
+      "avgR": -0.1159,
+      "ci95": [
+        -0.1318,
+        -0.1002
+      ],
+      "winRate": 0.469,
+      "pf": 0.785,
+      "tp1HitRate": 0.4,
+      "slRate": 0.491,
+      "timeRate": 0.109,
+      "perSymbolPerDay": 2.312,
+      "perDayAcrossUniverse": 69.35
+    },
+    {
+      "horizon": "1h",
+      "dim": "universe",
+      "value": "crypto",
+      "n": 16644,
+      "avgR": -0.1174,
+      "ci95": [
+        -0.1314,
+        -0.1029
+      ],
+      "winRate": 0.459,
+      "pf": 0.768,
+      "tp1HitRate": 0.317,
+      "slRate": 0.437,
+      "timeRate": 0.247,
+      "perSymbolPerDay": 2.312,
+      "perDayAcrossUniverse": 69.35
+    },
+    {
+      "horizon": "2h",
+      "dim": "stop",
+      "value": "0.5-0.7",
+      "n": 8517,
+      "avgR": -0.1253,
+      "ci95": [
+        -0.1464,
+        -0.1029
+      ],
+      "winRate": 0.461,
+      "pf": 0.768,
+      "tp1HitRate": 0.386,
+      "slRate": 0.491,
+      "timeRate": 0.123,
+      "perSymbolPerDay": 1.183,
+      "perDayAcrossUniverse": 35.49
+    },
+    {
+      "horizon": "1h",
+      "dim": "stop",
+      "value": "0.5-0.7",
+      "n": 8517,
+      "avgR": -0.1266,
+      "ci95": [
+        -0.1451,
+        -0.1054
+      ],
+      "winRate": 0.45,
+      "pf": 0.75,
+      "tp1HitRate": 0.302,
+      "slRate": 0.433,
+      "timeRate": 0.264,
+      "perSymbolPerDay": 1.183,
+      "perDayAcrossUniverse": 35.49
+    },
+    {
+      "horizon": "2h",
+      "dim": "playbook",
+      "value": "MOMENTUM_BREAK",
+      "n": 9600,
+      "avgR": -0.1548,
+      "ci95": [
+        -0.1768,
+        -0.1332
+      ],
+      "winRate": 0.453,
+      "pf": 0.73,
+      "tp1HitRate": 0.41,
+      "slRate": 0.527,
+      "timeRate": 0.063,
+      "perSymbolPerDay": 1.333,
+      "perDayAcrossUniverse": 40
+    },
+    {
+      "horizon": "1h",
+      "dim": "playbook",
+      "value": "MOMENTUM_BREAK",
+      "n": 9600,
+      "avgR": -0.1554,
+      "ci95": [
+        -0.1761,
+        -0.1346
+      ],
+      "winRate": 0.446,
+      "pf": 0.715,
+      "tp1HitRate": 0.338,
+      "slRate": 0.48,
+      "timeRate": 0.182,
+      "perSymbolPerDay": 1.333,
+      "perDayAcrossUniverse": 40
+    },
+    {
+      "horizon": "2h",
+      "dim": "playbook",
+      "value": "BREAKOUT_RETEST",
+      "n": 8986,
+      "avgR": -0.1645,
+      "ci95": [
+        -0.1866,
+        -0.1422
+      ],
+      "winRate": 0.443,
+      "pf": 0.709,
+      "tp1HitRate": 0.374,
+      "slRate": 0.509,
+      "timeRate": 0.118,
+      "perSymbolPerDay": 1.248,
+      "perDayAcrossUniverse": 37.44
+    },
+    {
+      "horizon": "1h",
+      "dim": "playbook",
+      "value": "BREAKOUT_RETEST",
+      "n": 8986,
+      "avgR": -0.1674,
+      "ci95": [
+        -0.1887,
+        -0.1471
+      ],
+      "winRate": 0.434,
+      "pf": 0.687,
+      "tp1HitRate": 0.302,
+      "slRate": 0.455,
+      "timeRate": 0.243,
+      "perSymbolPerDay": 1.248,
+      "perDayAcrossUniverse": 37.44
+    }
+  ]
+}

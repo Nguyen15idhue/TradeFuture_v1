@@ -1,0 +1,236 @@
+{
+  "generatedAt": "2026-12-09T15:07:32.755Z",
+  "mode": "15m",
+  "symbols": 30,
+  "assumptions": {
+    "fee": 0.00018,
+    "slip": {
+      "crypto": 0.0002,
+      "tradfi": 0.0006
+    },
+    "riskPerTrade": 0.5,
+    "maxPositions": 4,
+    "topPerDay": 4
+  },
+  "signalsAll": 20364,
+  "dailyPicks": 921,
+  "accepted": 915,
+  "portfolio": {
+    "n": 915,
+    "avgR": -0.1628,
+    "ci95": [
+      -0.2275,
+      -0.0964
+    ],
+    "pf": 0.702,
+    "winRate": 0.445,
+    "returnPct": -74.48,
+    "maxDdPct": 78.87,
+    "symbols": 29,
+    "playbooks": [
+      "BREAKOUT_RETEST",
+      "TREND_PULLBACK",
+      "MOMENTUM_BREAK",
+      "RANGE_REVERSION",
+      "LIQUIDATION_RECLAIM"
+    ]
+  },
+  "byWindow": [
+    {
+      "n": 158,
+      "avgR": -0.2243,
+      "ci95": [
+        -0.3689,
+        -0.0628
+      ],
+      "pf": 0.607,
+      "winRate": 0.411,
+      "returnPct": -17.72,
+      "maxDdPct": 26.56,
+      "symbols": 19,
+      "playbooks": [
+        "BREAKOUT_RETEST",
+        "TREND_PULLBACK",
+        "MOMENTUM_BREAK",
+        "RANGE_REVERSION"
+      ]
+    },
+    {
+      "n": 191,
+      "avgR": -0.1924,
+      "ci95": [
+        -0.3312,
+        -0.0421
+      ],
+      "pf": 0.656,
+      "winRate": 0.461,
+      "returnPct": -18.37,
+      "maxDdPct": 22.25,
+      "symbols": 18,
+      "playbooks": [
+        "BREAKOUT_RETEST",
+        "MOMENTUM_BREAK",
+        "TREND_PULLBACK",
+        "RANGE_REVERSION"
+      ]
+    },
+    {
+      "n": 193,
+      "avgR": -0.1779,
+      "ci95": [
+        -0.3064,
+        -0.0407
+      ],
+      "pf": 0.676,
+      "winRate": 0.446,
+      "returnPct": -17.17,
+      "maxDdPct": 20.97,
+      "symbols": 17,
+      "playbooks": [
+        "TREND_PULLBACK",
+        "BREAKOUT_RETEST",
+        "MOMENTUM_BREAK",
+        "LIQUIDATION_RECLAIM"
+      ]
+    },
+    {
+      "n": 185,
+      "avgR": -0.0427,
+      "ci95": [
+        -0.1767,
+        0.0996
+      ],
+      "pf": 0.911,
+      "winRate": 0.497,
+      "returnPct": -3.95,
+      "maxDdPct": 9.05,
+      "symbols": 18,
+      "playbooks": [
+        "TREND_PULLBACK",
+        "MOMENTUM_BREAK",
+        "BREAKOUT_RETEST"
+      ]
+    },
+    {
+      "n": 188,
+      "avgR": -0.1837,
+      "ci95": [
+        -0.3371,
+        -0.0427
+      ],
+      "pf": 0.684,
+      "winRate": 0.404,
+      "returnPct": -17.26,
+      "maxDdPct": 22.51,
+      "symbols": 15,
+      "playbooks": [
+        "BREAKOUT_RETEST",
+        "MOMENTUM_BREAK",
+        "TREND_PULLBACK",
+        "RANGE_REVERSION"
+      ]
+    }
+  ],
+  "byPlaybook": {
+    "TREND_PULLBACK": {
+      "n": 447,
+      "avgR": -0.1351,
+      "ci95": [
+        -0.2279,
+        -0.0453
+      ],
+      "pf": 0.744,
+      "winRate": 0.447,
+      "returnPct": -30.19,
+      "maxDdPct": 42.68,
+      "symbols": 26,
+      "playbooks": [
+        "TREND_PULLBACK"
+      ]
+    },
+    "BREAKOUT_RETEST": {
+      "n": 353,
+      "avgR": -0.2029,
+      "ci95": [
+        -0.2995,
+        -0.1018
+      ],
+      "pf": 0.65,
+      "winRate": 0.431,
+      "returnPct": -35.81,
+      "maxDdPct": 40.27,
+      "symbols": 22,
+      "playbooks": [
+        "BREAKOUT_RETEST"
+      ]
+    },
+    "MOMENTUM_BREAK": {
+      "n": 82,
+      "avgR": -0.2238,
+      "ci95": [
+        -0.4264,
+        -0.0103
+      ],
+      "pf": 0.617,
+      "winRate": 0.415,
+      "returnPct": -9.17,
+      "maxDdPct": 13.67,
+      "symbols": 17,
+      "playbooks": [
+        "MOMENTUM_BREAK"
+      ]
+    },
+    "RANGE_REVERSION": {
+      "n": 29,
+      "avgR": 0.1947,
+      "ci95": [
+        -0.1113,
+        0.4883
+      ],
+      "pf": 1.706,
+      "winRate": 0.724,
+      "returnPct": 2.82,
+      "maxDdPct": 4,
+      "symbols": 6,
+      "playbooks": [
+        "RANGE_REVERSION"
+      ]
+    },
+    "LIQUIDATION_RECLAIM": {
+      "n": 4,
+      "avgR": -1.0582,
+      "ci95": [
+        null,
+        null
+      ],
+      "pf": 0,
+      "winRate": 0,
+      "returnPct": -2.12,
+      "maxDdPct": 2.12,
+      "symbols": 1,
+      "playbooks": [
+        "LIQUIDATION_RECLAIM"
+      ]
+    }
+  },
+  "noCaps": {
+    "n": 921,
+    "avgR": -0.1653,
+    "ci95": [
+      -0.2289,
+      -0.1026
+    ],
+    "pf": 0.698,
+    "winRate": 0.444,
+    "returnPct": -76.14,
+    "maxDdPct": 80.53,
+    "symbols": 29,
+    "playbooks": [
+      "BREAKOUT_RETEST",
+      "TREND_PULLBACK",
+      "MOMENTUM_BREAK",
+      "RANGE_REVERSION",
+      "LIQUIDATION_RECLAIM"
+    ]
+  }
+}

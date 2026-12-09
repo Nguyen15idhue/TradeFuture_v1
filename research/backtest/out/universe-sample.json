@@ -1,0 +1,512 @@
+{
+  "generatedAt": "2026-12-09T14:51:38.594Z",
+  "totalUniverse": 101,
+  "sampleSize": 101,
+  "symbols": [
+    {
+      "symbol": "BTCUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 16744820125.93
+    },
+    {
+      "symbol": "ETHUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 7262661690.73
+    },
+    {
+      "symbol": "SOXLUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 3363043315.8592
+    },
+    {
+      "symbol": "XAUUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 2145649795.43
+    },
+    {
+      "symbol": "NVDAUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 1694805212.5529
+    },
+    {
+      "symbol": "SOLUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 1460456810.3946
+    },
+    {
+      "symbol": "SNDKUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 1337910514.1091
+    },
+    {
+      "symbol": "SOXSUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 1204661702.0166
+    },
+    {
+      "symbol": "ZECUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 1182815312.91
+    },
+    {
+      "symbol": "EDENUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 982714620.49305
+    },
+    {
+      "symbol": "SKHYNIXUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 908121825.7954
+    },
+    {
+      "symbol": "ZETAUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 815756915.60837
+    },
+    {
+      "symbol": "XAGUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 756993025.9279
+    },
+    {
+      "symbol": "MUUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 633835972.6713
+    },
+    {
+      "symbol": "HYPEUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 582948033.57016
+    },
+    {
+      "symbol": "XRPUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 535152615.8358
+    },
+    {
+      "symbol": "KORUUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 490693560.37276
+    },
+    {
+      "symbol": "ENAUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 411346650.80208
+    },
+    {
+      "symbol": "QQQUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 395611985.8421
+    },
+    {
+      "symbol": "SPCXUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 384486082.1072
+    },
+    {
+      "symbol": "SKHYUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 315346511.2506
+    },
+    {
+      "symbol": "NEARUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 304960847.712
+    },
+    {
+      "symbol": "BZUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 283536160.8527
+    },
+    {
+      "symbol": "MSTRUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 274637607.0034
+    },
+    {
+      "symbol": "CLUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 254399742.4158
+    },
+    {
+      "symbol": "STRKUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 238432171.348173
+    },
+    {
+      "symbol": "BNBUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 238403465.207
+    },
+    {
+      "symbol": "1000PEPEUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 214640151.3157462
+    },
+    {
+      "symbol": "SNXXUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 212066089.61219
+    },
+    {
+      "symbol": "IOTXUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 208259340.429808
+    },
+    {
+      "symbol": "DOGEUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 196208618.37744
+    },
+    {
+      "symbol": "TRUSTUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 175843024.62992
+    },
+    {
+      "symbol": "GOOGLUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 143698576.9871
+    },
+    {
+      "symbol": "TQQQUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 137983824.0306
+    },
+    {
+      "symbol": "SAMSUNGUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 127446190.8497
+    },
+    {
+      "symbol": "NATGASUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 125512914.8916
+    },
+    {
+      "symbol": "CRCLUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 125117692.2415
+    },
+    {
+      "symbol": "BTWUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 122247016.5811
+    },
+    {
+      "symbol": "TSLAUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 121084825.0094
+    },
+    {
+      "symbol": "SPYUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 119347103.143
+    },
+    {
+      "symbol": "INTCUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 116538677.8247
+    },
+    {
+      "symbol": "EWYUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 111770660.4555
+    },
+    {
+      "symbol": "MUUUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 110651310.2928
+    },
+    {
+      "symbol": "RIVERUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 110614199.1881
+    },
+    {
+      "symbol": "FIGHTUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 110026516.488392
+    },
+    {
+      "symbol": "POWERUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 106085795.39964
+    },
+    {
+      "symbol": "AMDUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 103973822.2252
+    },
+    {
+      "symbol": "LINKUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 96374222.438
+    },
+    {
+      "symbol": "DRAMUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 90693047.765
+    },
+    {
+      "symbol": "ADAUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 87885367.3591
+    },
+    {
+      "symbol": "NBISUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 86671514.172
+    },
+    {
+      "symbol": "SUIUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 86212618.84838
+    },
+    {
+      "symbol": "PORTALUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 84811206.533578
+    },
+    {
+      "symbol": "INITUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 84677922.0728
+    },
+    {
+      "symbol": "AAVEUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 81032116.876
+    },
+    {
+      "symbol": "UNIUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 79735672.568
+    },
+    {
+      "symbol": "SQQQUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 70601999.785
+    },
+    {
+      "symbol": "ALGOUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 69708393.482326
+    },
+    {
+      "symbol": "METAUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 68031912.0465
+    },
+    {
+      "symbol": "NMRUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 67855361.9745
+    },
+    {
+      "symbol": "KATUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 67750071.044372
+    },
+    {
+      "symbol": "FFUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 66441989.12559
+    },
+    {
+      "symbol": "FETUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 62191499.3997
+    },
+    {
+      "symbol": "EVAAUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 61951285.01889
+    },
+    {
+      "symbol": "MINIMAXUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 60947730.115
+    },
+    {
+      "symbol": "AAPLUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 59885603.2205
+    },
+    {
+      "symbol": "MRVLUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 57263468.7441
+    },
+    {
+      "symbol": "ONDOUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 56788593.0177
+    },
+    {
+      "symbol": "PUMPUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 55777993.327798
+    },
+    {
+      "symbol": "AVAXUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 55316616.711
+    },
+    {
+      "symbol": "COINUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 54847821.3012
+    },
+    {
+      "symbol": "BCHUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 54334077.46
+    },
+    {
+      "symbol": "PAXGUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 54140159.3908
+    },
+    {
+      "symbol": "WLDUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 53696541.3194
+    },
+    {
+      "symbol": "BLESSUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 53601037.637077
+    },
+    {
+      "symbol": "TAOUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 51590258.78
+    },
+    {
+      "symbol": "TRUMPUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 51343575.47954
+    },
+    {
+      "symbol": "AGTUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 51126705.385251
+    },
+    {
+      "symbol": "XMRUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 49540373.35
+    },
+    {
+      "symbol": "HEIUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 46748098.476014
+    },
+    {
+      "symbol": "LTCUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 45505476.03
+    },
+    {
+      "symbol": "CRWVUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 44730509.9731
+    },
+    {
+      "symbol": "FILUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 44605724.8224
+    },
+    {
+      "symbol": "PIEVERSEUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 42613483.6981
+    },
+    {
+      "symbol": "ZHIPUUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 41999032.0132
+    },
+    {
+      "symbol": "AVGOUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 40246476.6709
+    },
+    {
+      "symbol": "MSFTUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 36809459.3449
+    },
+    {
+      "symbol": "INJUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 36427689.5249
+    },
+    {
+      "symbol": "BANUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 35664594.15887
+    },
+    {
+      "symbol": "TSMUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 35470758.3978
+    },
+    {
+      "symbol": "HOODUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 34676305.0895
+    },
+    {
+      "symbol": "STARUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 34644488.86697
+    },
+    {
+      "symbol": "SKYAIUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 33699061.15116
+    },
+    {
+      "symbol": "CKBUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 33362754.9285283
+    },
+    {
+      "symbol": "ORCLUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 32777276.3545
+    },
+    {
+      "symbol": "BEUSDT",
+      "contractType": "TRADIFI_PERPETUAL",
+      "qv24h": 32753007.6985
+    },
+    {
+      "symbol": "ARBUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 32699769.755718
+    },
+    {
+      "symbol": "LITUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 32216799.19325
+    },
+    {
+      "symbol": "XLMUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 31983048.21524
+    },
+    {
+      "symbol": "ZROUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 30685535.14181
+    },
+    {
+      "symbol": "PONSUSDT",
+      "contractType": "PERPETUAL",
+      "qv24h": 30110192.9702
+    }
+  ]
+}
