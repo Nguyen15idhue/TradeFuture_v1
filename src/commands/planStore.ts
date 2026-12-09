@@ -1,0 +1,98 @@
+import { randomUUID } from 'node:crypto';
+import type { TradePlan } from '../rules/plan.js';
+import { pool } from '../db.js';
+import { config } from '../config.js';
+import { logger } from '../util/logger.js';
+
+export type PlanStatus = 'NEW' | 'ENTERED_PAPER' | 'ENTERED_LIVE' | 'EXPIRED' | 'CANCELLED';
+
+export interface StoredPlan {
+  id: string;
+  plan: TradePlan;
+  createdAt: number;
+  expiresAt: number;
+  status: PlanStatus;
+  enteredAt?: number;
+  entryPrice?: number;
+  result?: string;
+}
+
+export interface EnterResult {
+  ok: boolean;
+  code?: string;
+  already?: boolean;
+  stored?: StoredPlan;
+}
+
+export class PlanStore {
+  private readonly plans = new Map<string, StoredPlan>();
+
+  constructor(
+    private readonly persist = true,
+    private readonly now: () => number = Date.now
+  ) {}
+
+  create(plan: TradePlan, ttlMs = 5 * 60_000): StoredPlan {
+    const now = this.now();
+    const stored: StoredPlan = {
+      id: `pln_${randomUUID().replace(/-/g, '').slice(0, 12)}`,
+      plan,
+      createdAt: now,
+      expiresAt: Math.min(now + ttlMs, plan.expiresAt || now + ttlMs),
+      status: 'NEW'
+    };
+    this.plans.set(stored.id, stored);
+    if (this.persist) void this.save(stored);
+    return stored;
+  }
+
+  get(id: string): StoredPlan | null {
+    return this.plans.get(id) ?? null;
+  }
+
+  list(): StoredPlan[] {
+    return [...this.plans.values()];
+  }
+
+  /** Idempotent enter: repeated calls return the first result, never a duplicate order. */
+  enter(id: string, currentPrice: number): EnterResult {
+    const stored = this.plans.get(id);
+    if (!stored) return { ok: false, code: 'PLAN_NOT_FOUND' };
+    if (stored.status === 'ENTERED_PAPER' || stored.status === 'ENTERED_LIVE') {
+      return { ok: true, already: true, stored };
+    }
+    if (this.now() > stored.expiresAt) {
+      stored.status = 'EXPIRED';
+      return { ok: false, code: 'PLAN_EXPIRED', stored };
+    }
+    const drift = Math.abs(currentPrice - stored.plan.entry) / stored.plan.entry;
+    if (!Number.isFinite(currentPrice) || drift > 0.003) {
+      return { ok: false, code: 'PLAN_DRIFT', stored };
+    }
+    stored.status = 'ENTERED_PAPER';
+    stored.enteredAt = this.now();
+    stored.entryPrice = currentPrice;
+    stored.result = 'PAPER';
+    if (this.persist) void this.save(stored);
+    return { ok: true, stored };
+  }
+
+  private async save(stored: StoredPlan): Promise<void> {
+    try {
+      await pool.execute(
+        `INSERT INTO plans (id, env, symbol, side, horizon, entry, sl, tp1, tp2, qty, risk_pct, fee_r, status, created_at, expires_at, payload)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE status=VALUES(status), payload=VALUES(payload)`,
+        [
+          stored.id, config.execEnv, stored.plan.symbol,
+          stored.plan.side === 1 ? 'LONG' : 'SHORT', stored.plan.bucket,
+          stored.plan.entry, stored.plan.sl, stored.plan.tp1, stored.plan.tp2,
+          stored.plan.qty, stored.plan.riskPct, stored.plan.feeR,
+          stored.status, stored.createdAt, stored.expiresAt, JSON.stringify(stored)
+        ]
+      );
+    } catch (error) {
+      logger.warn('plan_store_save_failed', { id: stored.id, error });
+    }
+  }
+}

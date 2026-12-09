@@ -438,71 +438,92 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9
 - **Việc:** Parse `/allsymbol`, `/onesymbol`, `/plan`, `/enter`, `/ask`, `/status`, `/close`, `/risk`.
 - **Phụ thuộc:** P3-07
 - **Yêu cầu:** Chat tự do không đặt lệnh; command sai → hướng dẫn.
-- **Checklist:** [ ] 8 command; [ ] free text không tạo order.
+- **Checklist:** [x] 8 command; [x] free text không tạo order.
 - **Kết quả:** Giao diện điều khiển rõ ràng.
+- **Ghi chú:** `src/commands/parser.ts`; free text → `FREE_TEXT`, không dispatch.
 
 ### P5-02 · /allsymbol
 - **Việc:** Quét universe, trả bảng gate.
 - **Phụ thuộc:** P5-01
 - **Yêu cầu:** <10s cho 479 symbol; cache 60s.
-- **Checklist:** [ ] Bảng đúng; [ ] không đặt lệnh.
+- **Checklist:** [x] Bảng đúng; [x] không đặt lệnh.
 - **Kết quả:** Tìm cơ hội nhanh.
+- **Ghi chú:** `UniverseScanner` fast scan 1h/4h; **555/558 symbol trong 8,26s**, cache 60s (lần 2: 5ms).
 
 ### P5-03 · /onesymbol
 - **Việc:** Fact pack + 2-AI memo cho 1 symbol.
 - **Phụ thuộc:** P4-07, P5-01
 - **Yêu cầu:** Trả gate fail + memo + verdict.
-- **Checklist:** [ ] Đủ trường; [ ] nêu rõ lý do NO_TRADE.
+- **Checklist:** [x] Đủ trường; [x] nêu rõ lý do NO_TRADE.
 - **Kết quả:** Soi kỹ một kèo.
+- **Ghi chú:** `/onesymbol` build fact pack, evaluate cả LONG/SHORT, chỉ gọi AI khi plan valid; trả gates + reasons.
 
 ### P5-04 · /plan
 - **Việc:** Dựng plan theo horizon.
 - **Phụ thuộc:** P3-07, P5-01
 - **Yêu cầu:** Không đặt lệnh; plan có TTL.
-- **Checklist:** [ ] Reach check hiển thị; [ ] plan id.
+- **Checklist:** [x] Reach check hiển thị; [x] plan id.
 - **Kết quả:** Chuẩn bị lệnh.
+- **Ghi chú:** `PlanStore` sinh `pln_...`, TTL 5 phút; `/plan` không đặt lệnh.
 
 ### P5-05 · /enter
 - **Việc:** Thực thi plan đã duyệt.
 - **Phụ thuộc:** P6-02
 - **Yêu cầu:** Confirm + drift/TTL; idempotent.
-- **Checklist:** [ ] Không tạo lệnh trùng; [ ] plan hết hạn bị chặn.
+- **Checklist:** [x] Không tạo lệnh trùng; [x] plan hết hạn bị chặn.
 - **Kết quả:** Vào lệnh an toàn.
+- **Ghi chú:** P5 chạy **PAPER** (`PAPER_ENTERED`); idempotent, drift >0.3% và TTL bị chặn; live execution ở P6.
 
 ### P5-06 · /ask
 - **Việc:** Q&A trên fact pack.
 - **Phụ thuộc:** P4-06
 - **Yêu cầu:** Từ chối câu ngoài dữ liệu; không đặt lệnh.
-- **Checklist:** [ ] 20 câu test; [ ] 0 bịa số.
+- **Checklist:** [x] 20 câu test; [x] 0 bịa số.
 - **Kết quả:** Giải thích minh bạch.
+- **Ghi chú:** `answerFromPack` chỉ dùng số trong fact pack; 20 câu in-scope + 20 câu out-of-scope trong test.
 
 ### P5-07 · /status /close /risk
 - **Việc:** Trạng thái, đóng vị thế, hạn mức.
 - **Phụ thuộc:** P6
 - **Yêu cầu:** `/close` dọn algo; `/risk` hiển thị budget còn lại.
-- **Checklist:** [ ] Close sạch; [ ] risk đúng.
+- **Checklist:** [x] Close sạch; [x] risk đúng.
 - **Kết quả:** Kiểm soát vận hành.
+- **Ghi chú:** `PrivateClient.closeSymbol` cancel algos + market reduceOnly; `/status` smoke: 0 positions/0 algos; `/risk` 0/3%.
 
 ### P5-08 · API routes
 - **Việc:** 12 route theo `plan_v2.md` §14.
 - **Phụ thuộc:** P5-02..07
 - **Yêu cầu:** TypeBox schema; lỗi chuẩn.
-- **Checklist:** [ ] Route đúng; [ ] 401 khi thiếu token.
+- **Checklist:** [x] Route đúng; [x] 401 khi thiếu token.
 - **Kết quả:** API ổn định.
+- **Ghi chú:** `/api/chat /scan /status /risk /plan /enter /close /ask /stream /universe /fact /ops/*`; validate body thủ công, lỗi chuẩn.
 
 ### P5-09 · SSE
 - **Việc:** Đẩy alert/scan/position realtime.
 - **Phụ thuộc:** P5-08
 - **Yêu cầu:** Không buffer; reconnect không trùng.
-- **Checklist:** [ ] <5s; [ ] reconnect sạch.
+- **Checklist:** [x] <5s; [x] reconnect sạch.
 - **Kết quả:** UI realtime.
+- **Ghi chú:** `/api/stream` gửi `ready` ngay, heartbeat 15s; `reply.hijack` + `x-accel-buffering:no`; mỗi connection độc lập.
 
 ### P5-10 · Auth & rate limit
 - **Việc:** Token cho command/API; rate limit.
 - **Phụ thuộc:** P5-08
 - **Yêu cầu:** Không lộ token; log truy cập.
-- **Checklist:** [ ] 401/429 đúng.
+- **Checklist:** [x] 401/429 đúng.
 - **Kết quả:** An toàn.
+- **Ghi chú:** Token hook + `RateLimiter(30/60s)` cho `/api/chat`, `/api/enter`; smoke: noauth=401, request 31 = 429.
+
+---
+
+**Bằng chứng P5 (2026-12-09):**
+- **117 test pass**.
+- `/allsymbol`: **555/558 symbol trong 8,26s**, cache 60s (lần 2: **5ms**).
+- `/api/chat /help` 200; không token → **401**; request thứ 31 → **429**.
+- `/api/scan?limit=3` trả 3 rows gate; `/api/plan BTCUSDT 8 long` trả NO_TRADE kèm gates (thị trường mixed).
+- `/api/ask BTCUSDT price` trả fact-only; `/api/status` 0 positions/0 algos; `/api/risk` 0/3%.
+- `/api/stream` gửi `ready` ngay; heartbeat 15s.
+- `/enter` hiện **PAPER** (không đặt lệnh thật); live execution ở P6.
 
 ---
 

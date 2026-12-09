@@ -14,6 +14,13 @@ import { FactPackService } from './factpack.js';
 import { CorrelationService } from './features/correlation.js';
 import { saveFactPack } from './store/factpacks.js';
 import { aiMetrics } from './ai/metrics.js';
+import { runAiReview } from './ai/index.js';
+import { providerFromEnv } from './ai/provider.js';
+import { PlanStore } from './commands/planStore.js';
+import { UniverseScanner } from './commands/scan.js';
+import { CommandService } from './commands/service.js';
+import { privateClientFromEnv } from './exchange/private.js';
+import { RateLimiter } from './util/rateLimit.js';
 import type { EnvName } from './config.js';
 
 assertConfig();
@@ -39,6 +46,25 @@ const factPackService = new FactPackService({
   universe: universeService,
   correlation: new CorrelationService(clients[config.dataEnv])
 });
+
+const plans = new PlanStore(true);
+const scanner = new UniverseScanner(clients[config.dataEnv]);
+const privateClient = privateClientFromEnv();
+const commandService = new CommandService({
+  universe: universeService,
+  factPack: factPackService,
+  plans,
+  scanner,
+  privateClient,
+  equity: 4855,
+  aiReview: async (pack, planResult) => runAiReview({
+    pack,
+    planResult,
+    analystProvider: providerFromEnv('analyst'),
+    criticProvider: providerFromEnv('critic')
+  })
+});
+const chatLimiter = new RateLimiter(30, 60_000);
 
 const summarize = (snapshot: UniverseSnapshot) => ({
   env: snapshot.env,
@@ -86,6 +112,11 @@ app.addHook('onSend', async (_request, reply) => {
 
 app.addHook('onRequest', async (request, reply) => {
   const url = request.raw.url ?? '';
+  if (url.startsWith('/api/chat') || url.startsWith('/api/enter')) {
+    if (!chatLimiter.allow(request.ip)) {
+      return reply.code(429).send({ error: 'rate_limited' });
+    }
+  }
   if (!config.controlToken) return;
   // Match only the exact health path; a prefix check would leave /api/health* unprotected.
   const pathname = (url.split('?')[0] ?? '').replace(/\/+$/, '');
@@ -172,6 +203,83 @@ app.get('/api/ops/ai-metrics', async () => {
     overBudget: summary.dailyCostUsd > config.ai.dailyBudgetUsd,
     samples: aiMetrics.snapshot().slice(-20)
   };
+});
+
+const cleanSymbol = (value: unknown): string => String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const cleanId = (value: unknown): string => String(value ?? '').replace(/[^A-Za-z0-9_]/g, '');
+
+app.post('/api/chat', async (request, reply) => {
+  const body = (request.body ?? {}) as { message?: unknown };
+  if (typeof body.message !== 'string' || !body.message.trim()) {
+    reply.code(400);
+    return { ok: false, code: 'BAD_REQUEST', reply: 'thiếu message' };
+  }
+  return commandService.execute(body.message);
+});
+
+app.get('/api/scan', async (request) => {
+  const query = request.query as { limit?: string };
+  const limit = Math.max(1, Math.min(300, Number(query.limit ?? 120) || 120));
+  return commandService.execute(`/allsymbol --limit=${limit}`);
+});
+
+app.get('/api/status', async () => commandService.execute('/status'));
+app.get('/api/risk', async () => commandService.execute('/risk'));
+
+app.post('/api/plan', async (request, reply) => {
+  const body = (request.body ?? {}) as { symbol?: unknown; horizonHours?: unknown; side?: unknown };
+  const symbol = cleanSymbol(body.symbol);
+  const hours = Number(body.horizonHours ?? 8);
+  const side = String(body.side ?? '').toLowerCase();
+  if (!symbol || !Number.isFinite(hours) || hours <= 0 || hours > 48) {
+    reply.code(400);
+    return { ok: false, code: 'BAD_REQUEST', reply: 'symbol/horizonHours không hợp lệ' };
+  }
+  const suffix = side === 'long' || side === 'short' ? ` ${side}` : '';
+  return commandService.execute(`/plan ${symbol} ${hours}${suffix}`);
+});
+
+app.post('/api/enter', async (request, reply) => {
+  const body = (request.body ?? {}) as { planId?: unknown };
+  const planId = cleanId(body.planId);
+  if (!planId) { reply.code(400); return { ok: false, code: 'BAD_REQUEST', reply: 'thiếu planId' }; }
+  return commandService.execute(`/enter ${planId}`);
+});
+
+app.post('/api/close', async (request, reply) => {
+  const body = (request.body ?? {}) as { symbol?: unknown };
+  const symbol = cleanSymbol(body.symbol);
+  if (!symbol) { reply.code(400); return { ok: false, code: 'BAD_REQUEST', reply: 'thiếu symbol' }; }
+  return commandService.execute(`/close ${symbol}`);
+});
+
+app.post('/api/ask', async (request, reply) => {
+  const body = (request.body ?? {}) as { question?: unknown };
+  if (typeof body.question !== 'string' || !body.question.trim()) {
+    reply.code(400);
+    return { ok: false, code: 'BAD_REQUEST', reply: 'thiếu question' };
+  }
+  return commandService.execute(`/ask ${body.question}`);
+});
+
+app.get('/api/stream', async (request, reply) => {
+  reply.hijack();
+  const raw = reply.raw;
+  raw.writeHead(200, {
+    'content-type': 'text/event-stream; charset=utf-8',
+    'cache-control': 'no-cache, no-transform',
+    connection: 'keep-alive',
+    'x-accel-buffering': 'no'
+  });
+  const send = (event: string, data: unknown): void => {
+    raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
+  send('ready', { ts: Date.now(), dataEnv: config.dataEnv, execEnv: config.execEnv });
+  const timer = setInterval(() => send('heartbeat', { ts: Date.now() }), 15_000);
+  request.raw.on('close', () => {
+    clearInterval(timer);
+    raw.end();
+  });
 });
 
 const publicDir = path.resolve(process.cwd(), 'public');

@@ -70,15 +70,20 @@
     })();
   });
 
-  function send(): void {
+  async function send(): Promise<void> {
     const text = draft.trim();
     if (!text) return;
     messages = [...messages, { role: 'user', text }];
     draft = '';
-    messages = [
-      ...messages,
-      { role: 'assistant', text: 'Chat streaming sẽ được nối ở P4b. Đây là khung UI.' }
-    ];
+    try {
+      const response = await api<{ ok: boolean; reply: string; code?: string }>('/api/chat', {
+        method: 'POST',
+        body: JSON.stringify({ message: text })
+      });
+      messages = [...messages, { role: 'assistant', text: response.reply }];
+    } catch (error) {
+      messages = [...messages, { role: 'assistant', text: `Lỗi API: ${String(error)}` }];
+    }
   }
 </script>
 
@@ -168,10 +173,10 @@
           class="composer"
           onsubmit={(event) => {
             event.preventDefault();
-            send();
+            void send();
           }}
         >
-          <input bind:value={draft} placeholder="Hỏi: kèo tốt nhất bây giờ?" aria-label="Tin nhắn" />
+          <input bind:value={draft} placeholder="/help hoặc /onesymbol BTCUSDT 8" aria-label="Tin nhắn" />
           <button type="submit">Gửi</button>
         </form>
       </section>
