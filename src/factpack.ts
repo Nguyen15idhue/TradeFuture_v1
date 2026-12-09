@@ -24,6 +24,8 @@ export interface FactPackStructure {
   ema200_4h: number | null;
   atr1h: number | null;
   atr1hPct: number | null;
+  atr4h: number | null;
+  atr4hPct: number | null;
   adx1h: number | null;
   donchian20High: number | null;
   donchian20Low: number | null;
@@ -69,7 +71,7 @@ export interface FactPack {
     session: SessionInfo;
     newsRisk: boolean;
   };
-  contract: { tickSize: number; stepSize: number; minNotional: number; maxLeverage: number | null } | null;
+  contract: { tickSize: number; stepSize: number; minQty?: number; minNotional: number; maxLeverage: number | null } | null;
   hash: string;
   valid: boolean;
   missing: string[];
@@ -151,6 +153,7 @@ export function buildFactPack(input: FactPackInput): FactPack {
   const ema50_4h = last(ema(closes4, 50));
   const ema200_4h = last(ema(closes4, 200));
   const atr1h = last(atr(h1, 14));
+  const atr4h = last(atr(h4, 14));
   const adx1h = last(adx(h1, 14));
   const d20 = donchian(h1, 20);
   const d55 = donchian(h1, 55);
@@ -187,6 +190,8 @@ export function buildFactPack(input: FactPackInput): FactPack {
       ema200_4h,
       atr1h,
       atr1hPct: atr1h !== null && price > 0 ? (atr1h / price) * 100 : null,
+      atr4h,
+      atr4hPct: atr4h !== null && price > 0 ? (atr4h / price) * 100 : null,
       adx1h,
       donchian20High: last(d20.upper),
       donchian20Low: last(d20.lower),
@@ -196,7 +201,7 @@ export function buildFactPack(input: FactPackInput): FactPack {
       range55,
       swing6,
       swing20,
-      distEma4hAtr: distanceAtr(price, ema20_4h, last(atr(h4, 14))),
+      distEma4hAtr: distanceAtr(price, ema20_4h, atr4h),
       vwapSession: vwapSession(h1, now)
     },
     flow: {
@@ -303,6 +308,7 @@ export class FactPackService {
         ? {
             tickSize: meta.filters.tickSize,
             stepSize: meta.filters.stepSize,
+            minQty: meta.filters.minQty,
             minNotional: meta.filters.minNotional,
             maxLeverage: meta.maxLeverage
           }

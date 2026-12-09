@@ -1,0 +1,78 @@
+import raw from './rules.v2.json' with { type: 'json' };
+
+export type AssetClass = 'crypto' | 'tradfi';
+export type HorizonBucket = '2h' | '1-4h' | '4-8h' | '8-24h' | '24-48h';
+export type Side = 1 | -1;
+
+export interface ReachRow {
+  p50: number;
+  p75: number;
+  p90: number;
+  tp1Max: number;
+  tp2Max: number;
+}
+
+export interface RulesConfig {
+  version: string;
+  fees: Record<AssetClass, number>;
+  slip: Record<AssetClass, number>;
+  costGate: Record<AssetClass, number>;
+  flow: { minBuy: number; maxBuy: number };
+  vol: { minPct: number; maxPct: number };
+  corr: { thresholdPct: number };
+  sessions: { cryptoStartHour: number; cryptoEndHour: number };
+  risk: {
+    minPct: number;
+    maxPct: number;
+    maxPortfolioPct: number;
+    maxPositions: number;
+    notionalCapPct: number;
+    marginCapPct: number;
+    leverage: number;
+    consecutiveLossMultiplier: number;
+    drawdownHalfPct: number;
+    drawdownStopPct: number;
+  };
+  rr: Record<HorizonBucket, [number, number]>;
+  reach: Record<AssetClass, Record<'2h' | '4h' | '8h' | '24h' | '48h', ReachRow>>;
+  rulesets: Record<AssetClass, Record<Exclude<HorizonBucket, '2h'>, string[]>>;
+  probe2h: { riskPct: number; maxPerDay: number };
+  scenarios: {
+    lowVolAtrPct: number;
+    highVolAtrPct: number;
+    maxSpreadPct: number;
+    blockSpreadPct: number;
+    minDepthUsd: number;
+    fundingBlockMinutes: number;
+  };
+}
+
+export const RULES = raw as unknown as RulesConfig;
+
+export function bucketFor(hours: number): HorizonBucket {
+  if (hours <= 2) return '2h';
+  if (hours <= 4) return '1-4h';
+  if (hours <= 8) return '4-8h';
+  if (hours <= 24) return '8-24h';
+  return '24-48h';
+}
+
+export function horizonHours(bucket: HorizonBucket): number {
+  return { '2h': 2, '1-4h': 4, '4-8h': 8, '8-24h': 24, '24-48h': 48 }[bucket];
+}
+
+export function reachKey(bucket: HorizonBucket): '2h' | '4h' | '8h' | '24h' | '48h' {
+  const map: Record<HorizonBucket, '2h' | '4h' | '8h' | '24h' | '48h'> = {
+    '2h': '2h', '1-4h': '4h', '4-8h': '8h', '8-24h': '24h', '24-48h': '48h'
+  };
+  return map[bucket];
+}
+
+export function reachFor(assetClass: AssetClass, bucket: HorizonBucket): ReachRow {
+  return RULES.reach[assetClass][reachKey(bucket)];
+}
+
+export function rulesetFor(assetClass: AssetClass, bucket: HorizonBucket): string[] {
+  if (bucket === '2h') return ['trend4', 'flow3', 'cost', 'sess'];
+  return RULES.rulesets[assetClass][bucket];
+}

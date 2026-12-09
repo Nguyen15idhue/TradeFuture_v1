@@ -262,57 +262,65 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9
 - **Việc:** Framework gate config-driven, trả pass/fail + lý do.
 - **Phụ thuộc:** P2-06
 - **Yêu cầu:** Gate thuần hàm; không I/O; log từng gate.
-- **Checklist:** [ ] Thêm gate không sửa core; [ ] fail có mã lý do.
+- **Checklist:** [x] Thêm gate không sửa core; [x] fail có mã lý do.
 - **Kết quả:** Rule minh bạch.
+- **Ghi chú:** `src/rules/gates.ts`; mỗi gate trả `{id, pass, reason, value}`, thuần hàm.
 
 ### P3-02 · Cost gate
 - **Việc:** `feeR = 2×fee/stopPct`; ngưỡng crypto 0.10, tradfi 0.12.
 - **Phụ thuộc:** P3-01
 - **Yêu cầu:** Fee theo loại lệnh (maker/taker); slip theo class.
-- **Checklist:** [ ] Stop 0.3% → fail; [ ] stop 1% → pass.
+- **Checklist:** [x] Stop 0.3% → fail; [x] stop 1% → pass.
 - **Kết quả:** Không vào kèo phí ăn hết edge.
+- **Ghi chú:** `feeR = 2×fee/(stopPct/100)`; ngưỡng inclusive (`≤`); test stop 0.3 fail, 1.0 pass.
 
 ### P3-03 · Reachability gate
 - **Việc:** TP1 ≤0.7×P75(h), TP2 ≤P90(h), SL ≤1.5×P75(h).
 - **Phụ thuộc:** P3-01
 - **Yêu cầu:** Bảng P50/P75/P90 theo class×horizon, cập nhật tháng.
-- **Checklist:** [ ] Crypto 2h, 1R 1% → reject; [ ] tradfi 4h, 1R 1% → reject; [ ] crypto 4h, 1R 1% → pass.
+- **Checklist:** [x] Crypto 2h, 1R 1% → reject; [x] tradfi 4h, 1R 1% → reject; [x] crypto 4h, 1R 1% → pass.
 - **Kết quả:** Không còn TP bất khả thi.
+- **Ghi chú:** Bảng `rules.v2.json` từ 240 ngày; test đúng 3 case checklist. **2h không thể pass đồng thời cost + reach** (1R 1% > 0.81%; stop 0.8% → feeR 0.125 > 0.10) → 2h thực tế NO_TRADE.
 
 ### P3-04 · Risk engine
 - **Việc:** `riskPct = clamp(min(1.0, 2.0×stopPct)×q×v×d, 0.15, 1.0)`.
 - **Phụ thuộc:** P3-01
 - **Yêu cầu:** q theo gate pass; v theo ATR; d theo DD; cap notional 200%, margin 50%.
-- **Checklist:** [ ] Stop 0.3% không bao giờ risk 1%; [ ] DD>10% → risk 0; [ ] tổng risk ≤3%.
+- **Checklist:** [x] Stop 0.3% không bao giờ risk 1%; [x] DD>10% → risk 0; [x] tổng risk ≤3%.
 - **Kết quả:** Size linh động theo thực tế.
+- **Ghi chú:** `src/rules/risk.ts`; test stop 0.3 → ≤0.6%, DD 6% → ×0.5, DD 12% → 0, 4 lệnh → block, portfolio 2.9% → còn 0.1% < sàn.
 
 ### P3-05 · Rule sets theo class×horizon
 - **Việc:** `rules.v2.json` cho crypto/tradfi × 1-4h/4-8h/8-24h/24-48h; 2h probe.
 - **Phụ thuộc:** P3-02..04
 - **Yêu cầu:** Gate set như bảng trong `plan_v2.md`; version + hash.
-- **Checklist:** [ ] Đổi horizon → đổi rule; [ ] 2h không dùng rule mặc định.
+- **Checklist:** [x] Đổi horizon → đổi rule; [x] 2h không dùng rule mặc định.
 - **Kết quả:** Rule đúng ngữ cảnh.
+- **Ghi chú:** `src/rules/config.ts` + `rules.v2.json`; test `bucketFor`/`rulesetFor` cho 5 bucket và 2 class.
 
 ### P3-06 · Scenario matrix
 - **Việc:** Xử lý vol thấp/cao, spread rộng, depth mỏng, off-hours, gap, news, funding, DD.
 - **Phụ thuộc:** P3-05
 - **Yêu cầu:** Mỗi tình huống có hành vi rõ (skip / size×k / horizon+).
-- **Checklist:** [ ] Bảng scenario phủ 10 case; [ ] test từng case.
+- **Checklist:** [x] Bảng scenario phủ 10 case; [x] test từng case.
 - **Kết quả:** Linh động mọi tình huống.
+- **Ghi chú:** `checkScenarios`: off-hours, news, funding<10m, gap, vol thấp/cao, spread, depth; test trong 30 golden case.
 
 ### P3-07 · Plan builder
 - **Việc:** Sinh entry/SL/TP1/TP2/qty/timeStop/expires.
 - **Phụ thuộc:** P3-04..06
 - **Yêu cầu:** Entry maker; SL ngoài cấu trúc; TP theo reach; qty theo risk.
-- **Checklist:** [ ] Plan qua reach; [ ] plan fail → không tạo id.
+- **Checklist:** [x] Plan qua reach; [x] plan fail → không tạo id.
 - **Kết quả:** Plan chuẩn hoá.
+- **Ghi chú:** `evaluatePlan` trả `plan` kèm `gates`, `corePass`, `risk`, `scenario`; `planId` sẽ tạo ở P5 khi có API `/plan`.
 
 ### P3-08 · Golden tests
 - **Việc:** Bộ case cố định cho gate/risk/reach/plan.
 - **Phụ thuộc:** P3-07
 - **Yêu cầu:** Tối thiểu 30 case, gồm case biên.
-- **Checklist:** [ ] 30/30 pass; [ ] case BNB 2026-12-09 bị chặn.
+- **Checklist:** [x] 30/30 pass; [x] case BNB 2026-12-09 bị chặn.
 - **Kết quả:** Không regression.
+- **Ghi chú:** Bảng 30 case trong `test/rules.test.ts`; BNB bị chặn bởi `corr` (BTC/ETH tăng). Crypto ruleset không dùng magnet theo calibrate; TradFi dùng `mag0/mag03`.
 
 ---
 
@@ -322,6 +330,15 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9
 - **Yêu cầu:** Trả `SYMBOL_NOT_TRADEABLE` / `FILTER_STALE` / `UNCALIBRATED`; gợi ý symbol tương đương nếu có.
 - **Checklist:** [ ] BZUSDT trên demo bị chặn; [ ] filter cũ >15 phút bị chặn; [ ] symbol `uncalibrated` chỉ probe 0.25%.
 - **Kết quả:** Không đặt lệnh vào symbol không tồn tại.
+
+---
+
+**Bằng chứng P3 (2026-12-09):**
+- **81 test pass**, gồm **30 golden case** (base, trend, flow, cost, reach, rr, corr, session, vol, magnet, off-hours, news, funding, gap, spread, depth, DD, losses, positions, probe, tradfi, notional, contract).
+- `job:evaluate BTCUSDT long 8`: **invalid** — trend4=0, taker3 54,2%, stop 4,52% vượt reach/rr, corr fail.
+- `job:evaluate BNBUSDT short 8`: **invalid** — trend4=0, taker3 55,4%, stop 0,31% (rr fail), feeR 0,328 (cost fail).
+- Risk: stop 0,3% → risk ≤0,6%; DD 6% → ×0,5; DD 12% → 0; 4 lệnh → block.
+- **Phát hiện quan trọng:** 2h không thể pass đồng thời `cost` và `reach`; do đó 2h mặc định NO_TRADE, không phải probe.
 
 ---
 

@@ -1,0 +1,222 @@
+import type { FactPack } from '../factpack.js';
+import { RULES, bucketFor, horizonHours, rulesetFor, type HorizonBucket, type Side } from './config.js';
+import {
+  gateCorr, gateCost, gateData, gateFlow, gateMagnet, gateRR, gateReach, gateSession, gateTrend, gateVol,
+  type GateResult
+} from './gates.js';
+import { computeRisk, type RiskResult } from './risk.js';
+
+export interface ScenarioResult {
+  blocked: boolean;
+  reasons: string[];
+  sizeMultiplier: number;
+}
+
+export function checkScenarios(pack: FactPack, options: { fundingMinutes?: number; gap?: boolean } = {}): ScenarioResult {
+  const reasons: string[] = [];
+  let sizeMultiplier = 1;
+  const { scenarios } = RULES;
+
+  if (pack.class === 'tradfi' && !pack.context.session.tradfiOpen) {
+    return { blocked: true, reasons: ['TradFi ngoài giờ'], sizeMultiplier: 0 };
+  }
+  if (pack.context.newsRisk) return { blocked: true, reasons: ['tin lớn ±15 phút'], sizeMultiplier: 0 };
+  if (options.fundingMinutes !== undefined && options.fundingMinutes < scenarios.fundingBlockMinutes) {
+    return { blocked: true, reasons: [`sát funding ${options.fundingMinutes} phút`], sizeMultiplier: 0 };
+  }
+  if (options.gap) return { blocked: true, reasons: ['gap dữ liệu'], sizeMultiplier: 0 };
+
+  const atr = pack.structure.atr1hPct;
+  if (atr === null) return { blocked: true, reasons: ['thiếu ATR1h'], sizeMultiplier: 0 };
+  if (atr < scenarios.lowVolAtrPct) return { blocked: true, reasons: [`vol thấp ATR ${atr.toFixed(2)}%`], sizeMultiplier: 0 };
+  if (atr > scenarios.highVolAtrPct) { sizeMultiplier *= 0.8; reasons.push('vol cao → size ×0.8'); }
+
+  const spread = pack.liquidity?.spreadPct ?? 100;
+  if (spread > scenarios.blockSpreadPct) return { blocked: true, reasons: [`spread ${spread.toFixed(3)}% quá rộng`], sizeMultiplier: 0 };
+  if (spread > scenarios.maxSpreadPct) { sizeMultiplier *= 0.6; reasons.push('spread rộng → size ×0.6'); }
+
+  if (!pack.liquidity || pack.liquidity.thin) {
+    sizeMultiplier *= 0.5;
+    reasons.push('depth mỏng → size ×0.5');
+  }
+
+  return { blocked: false, reasons, sizeMultiplier };
+}
+
+export interface PlanRequest {
+  pack: FactPack;
+  side: Side;
+  horizonHours: number;
+  equity: number;
+  portfolioRiskPct?: number;
+  openPositions?: number;
+  drawdownPct?: number;
+  consecutiveLosses?: number;
+  fundingMinutes?: number;
+  gap?: boolean;
+  probeCountToday?: number;
+}
+
+export interface TradePlan {
+  symbol: string;
+  side: Side;
+  bucket: HorizonBucket;
+  ruleset: string[];
+  entry: number;
+  sl: number;
+  tp1: number;
+  tp2: number;
+  qty: number;
+  stopPct: number;
+  feeR: number;
+  riskPct: number;
+  riskUsdt: number;
+  notional: number;
+  margin: number;
+  timeStop: number;
+  expiresAt: number;
+  probe: boolean;
+}
+
+export interface PlanResult {
+  valid: boolean;
+  plan: TradePlan | null;
+  gates: GateResult[];
+  corePass: number;
+  scenario: ScenarioResult;
+  risk: RiskResult;
+  reasons: string[];
+}
+
+const roundPrice = (value: number, tick: number): number => (tick > 0 ? Number((Math.round(value / tick) * tick).toFixed(10)) : value);
+const roundDown = (value: number, step: number): number => (step > 0 ? Number((Math.floor(value / step) * step).toFixed(10)) : value);
+const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
+
+export function evaluatePlan(request: PlanRequest): PlanResult {
+  const { pack, side, equity } = request;
+  const bucket = bucketFor(request.horizonHours);
+  const ruleset = rulesetFor(pack.class, bucket);
+  const reasons: string[] = [];
+  const emptyRisk: RiskResult = { riskPct: 0, riskUsdt: 0, components: { base: 0, q: 0, v: 0, d: 0 }, blocked: true, reasons: [] };
+
+  const atr = pack.structure.atr1h;
+  const swing = pack.structure.swing6 ?? pack.structure.swing20;
+  if (!atr || !swing) {
+    return { valid: false, plan: null, gates: [], corePass: 0, scenario: { blocked: true, reasons: ['thiếu ATR/swing'], sizeMultiplier: 0 }, risk: emptyRisk, reasons: ['thiếu ATR/swing'] };
+  }
+
+  const tick = pack.contract?.tickSize ?? 0;
+  const step = pack.contract?.stepSize ?? 0;
+  let entry = side === 1 ? pack.price.ask : pack.price.bid;
+  if (!(entry > 0)) entry = pack.price.last;
+  entry = roundPrice(entry, tick);
+
+  let sl = side === 1 ? swing.low - 0.3 * atr : swing.high + 0.3 * atr;
+  sl = roundPrice(sl, tick);
+  if (side === 1 ? sl >= entry : sl <= entry) {
+    const fallback = pack.structure.swing20;
+    if (fallback) {
+      sl = side === 1 ? fallback.low - 0.3 * atr : fallback.high + 0.3 * atr;
+      sl = roundPrice(sl, tick);
+    }
+  }
+  if (side === 1 ? sl >= entry : sl <= entry) {
+    return { valid: false, plan: null, gates: [], corePass: 0, scenario: { blocked: true, reasons: ['SL sai phía'], sizeMultiplier: 0 }, risk: emptyRisk, reasons: ['SL sai phía'] };
+  }
+
+  const stopDist = Math.abs(entry - sl);
+  const stopPct = (stopDist / entry) * 100;
+
+  const contextGate = pack.class === 'crypto' ? gateSession(pack) : gateVol(pack);
+  const coreGates = [
+    gateData(pack),
+    gateTrend(pack, side),
+    gateFlow(pack, side),
+    gateCost(pack, stopPct),
+    gateReach(pack, stopPct, bucket),
+    gateRR(stopPct, bucket),
+    gateCorr(pack, side),
+    contextGate
+  ];
+  const extras: GateResult[] = [];
+  if (ruleset.includes('mag0')) extras.push(gateMagnet(pack, side, sl, 0));
+  if (ruleset.includes('mag03')) extras.push(gateMagnet(pack, side, sl, 0.3));
+
+  const gates = [...coreGates, ...extras];
+  const corePass = coreGates.filter((gate) => gate.pass).length;
+  const scenario = checkScenarios(pack, { fundingMinutes: request.fundingMinutes, gap: request.gap });
+
+  const risk = computeRisk({
+    stopPct,
+    atr1hPct: pack.structure.atr1hPct ?? 0.1,
+    corePass,
+    equity,
+    drawdownPct: request.drawdownPct,
+    consecutiveLosses: request.consecutiveLosses,
+    portfolioRiskPct: request.portfolioRiskPct,
+    openPositions: request.openPositions
+  });
+
+  const probe = bucket === '2h';
+  let riskPct = risk.riskPct;
+  if (probe) {
+    if ((request.probeCountToday ?? 0) >= RULES.probe2h.maxPerDay) {
+      scenario.blocked = true;
+      scenario.reasons.push(`2h probe đã dùng ${request.probeCountToday}/${RULES.probe2h.maxPerDay} hôm nay`);
+    }
+    riskPct = Math.min(riskPct, RULES.probe2h.riskPct);
+  }
+  riskPct = riskPct * scenario.sizeMultiplier;
+  if (riskPct < RULES.risk.minPct) {
+    scenario.blocked = true;
+    scenario.reasons.push(`risk sau điều chỉnh ${riskPct.toFixed(2)}% dưới sàn`);
+  }
+
+  const tp1 = roundPrice(entry + side * stopDist, tick);
+  const tp2 = roundPrice(entry + side * 2 * stopDist, tick);
+  const riskUsdt = (equity * riskPct) / 100;
+  let qty = roundDown(riskUsdt / stopDist, step);
+  if (!(qty > 0) && step === 0) qty = riskUsdt / stopDist;
+  const notional = qty * entry;
+  const margin = notional / RULES.risk.leverage;
+  const minQty = pack.contract?.minQty ?? 0;
+  const minNotional = pack.contract?.minNotional ?? 0;
+  const notionalCap = (equity * RULES.risk.notionalCapPct) / 100;
+  const marginCap = (equity * RULES.risk.marginCapPct) / 100;
+
+  for (const gate of gates) if (!gate.pass) reasons.push(`${gate.id}: ${gate.reason ?? 'fail'}`);
+  reasons.push(...scenario.reasons, ...risk.reasons);
+  if (qty < minQty) reasons.push(`qty ${qty} < minQty ${minQty}`);
+  if (notional < minNotional) reasons.push(`notional ${notional.toFixed(0)} < minNotional ${minNotional}`);
+  if (notional > notionalCap) reasons.push(`notional ${notional.toFixed(0)} > cap ${notionalCap.toFixed(0)}`);
+  if (margin > marginCap) reasons.push(`margin ${margin.toFixed(0)} > cap ${marginCap.toFixed(0)}`);
+  if (!pack.contract) reasons.push('thiếu contract metadata');
+
+  const valid = gates.every((gate) => gate.pass) && !scenario.blocked && riskPct > 0 && pack.contract !== null
+    && qty >= minQty && notional >= minNotional && notional <= notionalCap && margin <= marginCap;
+
+  const plan: TradePlan = {
+    symbol: pack.symbol,
+    side,
+    bucket,
+    ruleset,
+    entry,
+    sl,
+    tp1,
+    tp2,
+    qty,
+    stopPct,
+    feeR: gateCost(pack, stopPct).value ?? Infinity,
+    riskPct,
+    riskUsdt,
+    notional,
+    margin,
+    timeStop: pack.ts + request.horizonHours * 3_600_000,
+    expiresAt: pack.ts + 5 * 60_000,
+    probe
+  };
+
+  return { valid, plan, gates, corePass, scenario, risk, reasons };
+}
+
+export { clamp };

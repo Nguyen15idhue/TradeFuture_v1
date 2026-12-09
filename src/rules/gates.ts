@@ -1,0 +1,90 @@
+import type { FactPack } from '../factpack.js';
+import { RULES, reachFor, type HorizonBucket, type Side } from './config.js';
+
+export interface GateResult {
+  id: string;
+  pass: boolean;
+  reason?: string;
+  value?: number;
+}
+
+const ok = (id: string, value?: number): GateResult => ({ id, pass: true, value });
+const fail = (id: string, reason: string, value?: number): GateResult => ({ id, pass: false, reason, value });
+
+export function feeR(pack: FactPack, stopPct: number): number {
+  const fee = RULES.fees[pack.class];
+  return stopPct > 0 ? (2 * fee) / (stopPct / 100) : Infinity;
+}
+
+export function gateData(pack: FactPack): GateResult {
+  return pack.valid ? ok('data') : fail('data', `fact pack thiếu: ${pack.missing.join(', ')}`);
+}
+
+export function gateTrend(pack: FactPack, side: Side): GateResult {
+  const price = pack.price.last;
+  const ema20 = pack.structure.ema20_4h;
+  const ema50 = pack.structure.ema50_4h;
+  if (ema20 === null || ema50 === null) return fail('trend4', 'thiếu EMA 4h');
+  const trend = price > ema20 && ema20 > ema50 ? 1 : price < ema20 && ema20 < ema50 ? -1 : 0;
+  return trend === side ? ok('trend4', trend) : fail('trend4', `4h không cùng hướng (trend=${trend}, side=${side})`, trend);
+}
+
+export function gateFlow(pack: FactPack, side: Side): GateResult {
+  const ratio = pack.flow.taker3;
+  if (ratio === null) return fail('flow3', 'thiếu taker3');
+  const pass = side === 1 ? ratio >= RULES.flow.minBuy : ratio <= RULES.flow.maxBuy;
+  return pass ? ok('flow3', ratio) : fail('flow3', `taker3 ${(ratio * 100).toFixed(1)}% không thuận`, ratio);
+}
+
+export function gateCost(pack: FactPack, stopPct: number): GateResult {
+  const value = feeR(pack, stopPct);
+  const limit = RULES.costGate[pack.class];
+  return value <= limit ? ok('cost', value) : fail('cost', `feeR ${value.toFixed(3)} > ${limit}`, value);
+}
+
+export function gateReach(pack: FactPack, stopPct: number, bucket: HorizonBucket): GateResult {
+  const row = reachFor(pack.class, bucket);
+  const tp1Pct = stopPct;
+  const tp2Pct = stopPct * 2;
+  const pass = stopPct <= row.p75 * 1.5 && tp1Pct <= row.tp1Max && tp2Pct <= row.p90;
+  return pass
+    ? ok('reach', tp1Pct)
+    : fail('reach', `TP1 ${tp1Pct.toFixed(2)}% > ${row.tp1Max}% hoặc TP2 ${tp2Pct.toFixed(2)}% > ${row.p90}%`, tp1Pct);
+}
+
+export function gateRR(stopPct: number, bucket: HorizonBucket): GateResult {
+  const [min, max] = RULES.rr[bucket];
+  return stopPct >= min && stopPct <= max ? ok('rr', stopPct) : fail('rr', `stop ${stopPct.toFixed(2)}% ngoài ${min}-${max}%`, stopPct);
+}
+
+export function gateCorr(pack: FactPack, side: Side): GateResult {
+  const threshold = RULES.corr.thresholdPct;
+  const btc = pack.context.btcChg1h;
+  const eth = pack.context.ethChg1h;
+  const pass = side === 1 ? btc > -threshold && eth > -threshold : btc < threshold && eth < threshold;
+  return pass ? ok('corr') : fail('corr', `BTC ${btc.toFixed(2)}% / ETH ${eth.toFixed(2)}% ngược hướng`, btc);
+}
+
+export function gateSession(pack: FactPack): GateResult {
+  if (pack.class === 'tradfi') {
+    return pack.context.session.tradfiOpen ? ok('sess') : fail('sess', 'TradFi ngoài giờ');
+  }
+  const hour = pack.context.session.utcHour;
+  const pass = hour >= RULES.sessions.cryptoStartHour && hour < RULES.sessions.cryptoEndHour;
+  return pass ? ok('sess', hour) : fail('sess', `giờ ${hour.toFixed(1)} UTC ngoài phiên crypto`, hour);
+}
+
+export function gateVol(pack: FactPack): GateResult {
+  const atr = pack.structure.atr1hPct;
+  if (atr === null) return fail('vol', 'thiếu ATR1h');
+  return atr >= RULES.vol.minPct && atr <= RULES.vol.maxPct ? ok('vol', atr) : fail('vol', `ATR1h ${atr.toFixed(2)}% ngoài ${RULES.vol.minPct}-${RULES.vol.maxPct}%`, atr);
+}
+
+export function gateMagnet(pack: FactPack, side: Side, sl: number, bufferAtr = 0): GateResult {
+  const ema = pack.structure.ema20_4h;
+  const atr4h = pack.structure.atr4h;
+  if (ema === null || atr4h === null) return fail('mag', 'thiếu EMA20/ATR 4h');
+  const buffer = bufferAtr * atr4h;
+  const pass = side === 1 ? sl < ema - buffer : sl > ema + buffer;
+  return pass ? ok(bufferAtr > 0 ? 'mag03' : 'mag0') : fail(bufferAtr > 0 ? 'mag03' : 'mag0', 'SL nằm trong nam châm EMA20 4h', ema);
+}

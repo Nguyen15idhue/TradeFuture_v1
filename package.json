@@ -25,6 +25,7 @@
     "job:universe": "tsx src/jobs/universe.ts",
     "job:klines": "tsx src/jobs/klines.ts",
     "job:factpack": "tsx src/jobs/factpack.ts",
+    "job:evaluate": "tsx src/jobs/evaluate.ts",
     "test": "node --import tsx --test \"test/**/*.test.ts\"",
     "test:web": "npm --workspace web run test"
   },

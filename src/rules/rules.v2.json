@@ -1,0 +1,68 @@
+{
+  "version": "2.0.0",
+  "fees": { "crypto": 0.0005, "tradfi": 0.0006 },
+  "slip": { "crypto": 0.0002, "tradfi": 0.0006 },
+  "costGate": { "crypto": 0.1, "tradfi": 0.12 },
+  "flow": { "minBuy": 0.55, "maxBuy": 0.45 },
+  "vol": { "minPct": 0.4, "maxPct": 2.5 },
+  "corr": { "thresholdPct": 0.3 },
+  "sessions": { "cryptoStartHour": 7, "cryptoEndHour": 16 },
+  "risk": {
+    "minPct": 0.15,
+    "maxPct": 1.0,
+    "maxPortfolioPct": 3.0,
+    "maxPositions": 4,
+    "notionalCapPct": 200,
+    "marginCapPct": 50,
+    "leverage": 5,
+    "consecutiveLossMultiplier": 0.5,
+    "drawdownHalfPct": 5,
+    "drawdownStopPct": 10
+  },
+  "rr": {
+    "2h": [0.4, 1.5],
+    "1-4h": [0.4, 2.0],
+    "4-8h": [0.6, 2.5],
+    "8-24h": [0.8, 3.0],
+    "24-48h": [0.8, 3.0]
+  },
+  "reach": {
+    "crypto": {
+      "2h": { "p50": 0.56, "p75": 1.16, "p90": 2.1, "tp1Max": 0.81, "tp2Max": 2.1 },
+      "4h": { "p50": 0.8, "p75": 1.66, "p90": 3.02, "tp1Max": 1.16, "tp2Max": 3.02 },
+      "8h": { "p50": 1.17, "p75": 2.38, "p90": 4.24, "tp1Max": 1.66, "tp2Max": 4.24 },
+      "24h": { "p50": 2.14, "p75": 4.27, "p90": 7.48, "tp1Max": 2.99, "tp2Max": 7.48 },
+      "48h": { "p50": 3.05, "p75": 6.11, "p90": 10.76, "tp1Max": 4.28, "tp2Max": 10.76 }
+    },
+    "tradfi": {
+      "2h": { "p50": 0.33, "p75": 0.85, "p90": 1.85, "tp1Max": 0.6, "tp2Max": 1.85 },
+      "4h": { "p50": 0.5, "p75": 1.27, "p90": 2.74, "tp1Max": 0.89, "tp2Max": 2.74 },
+      "8h": { "p50": 0.76, "p75": 1.93, "p90": 4.03, "tp1Max": 1.35, "tp2Max": 4.03 },
+      "24h": { "p50": 1.59, "p75": 3.78, "p90": 7.47, "tp1Max": 2.65, "tp2Max": 7.47 },
+      "48h": { "p50": 2.56, "p75": 5.67, "p90": 10.78, "tp1Max": 3.97, "tp2Max": 10.78 }
+    }
+  },
+  "rulesets": {
+    "crypto": {
+      "1-4h": ["trend4", "flow3", "cost", "sess"],
+      "4-8h": ["trend4", "flow3", "cost"],
+      "8-24h": ["trend4", "flow3", "cost", "sess"],
+      "24-48h": ["trend4", "flow3", "cost"]
+    },
+    "tradfi": {
+      "1-4h": ["trend4", "cost", "vol", "mag03"],
+      "4-8h": ["trend4", "cost", "vol", "mag0"],
+      "8-24h": ["trend4", "cost", "vol", "mag0"],
+      "24-48h": ["trend4", "cost", "vol", "mag03"]
+    }
+  },
+  "probe2h": { "riskPct": 0.25, "maxPerDay": 1 },
+  "scenarios": {
+    "lowVolAtrPct": 0.4,
+    "highVolAtrPct": 2.5,
+    "maxSpreadPct": 0.05,
+    "blockSpreadPct": 0.15,
+    "minDepthUsd": 2000000,
+    "fundingBlockMinutes": 10
+  }
+}
