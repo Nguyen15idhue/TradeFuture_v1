@@ -45,37 +45,41 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9
 - **Việc:** Khởi tạo Node 22 + Fastify + TypeBox + Svelte 5 + Vite + TypeScript + MySQL 8.4 + Docker Compose.
 - **Phụ thuộc:** —
 - **Yêu cầu:** `npm run build`, `npm run typecheck`, `npm test` chạy được; `.gitignore` chặn `.env`, `dist`, cache dữ liệu.
-- **Checklist:** [ ] Build xanh; [ ] Docker up; [ ] CI local script.
+- **Checklist:** [x] Build xanh; [x] Docker up; [x] CI local script (`scripts/ps/verify.ps1`).
 - **Kết quả:** Repo chạy được từ clone sạch.
-- **Ghi chú:** Không commit secret.
+- **Ghi chú:** Đã chạy `npm run build`, `docker compose up -d db`, verify.ps1 ngày 2026-12-09.
 
 ### P0-02 · Config & secrets
 - **Việc:** Load `.env`, validate schema, tách key đọc/trade nếu có.
 - **Phụ thuộc:** P0-01
 - **Yêu cầu:** Thiếu biến bắt buộc → fail fast; không log secret; mask key trong log.
-- **Checklist:** [ ] Startup fail khi thiếu key; [ ] log không chứa secret.
+- **Checklist:** [x] Startup fail khi thiếu key; [x] log không chứa secret.
 - **Kết quả:** Cấu hình an toàn.
+- **Ghi chú:** `validateConfig()`, `assertConfig()`, `maskSecret()`; test trong `test/config.test.ts`.
 
 ### P0-03 · DB schema & migrations
 - **Việc:** Tạo bảng `symbols`, `fact_packs`, `scans`, `plans`, `orders`, `fills`, `positions`, `algos`, `alerts`, `journal`, `chat_messages`, `calibrations`, `audit`.
 - **Phụ thuộc:** P0-01
 - **Yêu cầu:** Migration idempotent; index theo `symbol, created_at`; append-only cho `journal`.
-- **Checklist:** [ ] Migrate DB trống; [ ] chạy lại không lỗi; [ ] rollback script.
+- **Checklist:** [x] Migrate DB trống; [x] chạy lại không lỗi; [x] rollback script.
 - **Kết quả:** Schema ổn định.
+- **Ghi chú:** `db/migrations/001_init.sql`, `002_chat_scan.sql`; rollback `db/rollback/*` + `npm run migrate:down`; đã test migrate → down → migrate.
 
 ### P0-04 · Logging & audit
 - **Việc:** Structured log (JSON), request id, audit trail.
 - **Phụ thuộc:** P0-03
 - **Yêu cầu:** Mỗi scan/plan/order/alert có id; không log secret.
-- **Checklist:** [ ] Trace được 1 lệnh từ scan → fill; [ ] log rotate.
+- **Checklist:** [x] Request id + audit event; [x] log rotate; [x] redaction.
 - **Kết quả:** Audit đầy đủ.
+- **Ghi chú:** `src/util/logger.ts`, `src/audit.ts`, hook request/response; `maskUrl` che token. Trace scan→fill sẽ nối ở P6 khi có order flow.
 
 ### P0-05 · Error handling & retry
 - **Việc:** Chuẩn hoá lỗi Binance, retry có backoff, circuit breaker.
 - **Phụ thuộc:** P0-01
 - **Yêu cầu:** Phân biệt lỗi tạm thời / vĩnh viễn; retry không tạo lệnh trùng.
-- **Checklist:** [ ] 429/418 backoff; [ ] `-4120` map đúng; [ ] timeout xử lý.
+- **Checklist:** [x] 429/418 backoff; [x] `-4120` map đúng; [x] timeout xử lý.
 - **Kết quả:** Hệ thống chịu lỗi mạng.
+- **Ghi chú:** `src/util/http.ts` + `CircuitBreaker`; test `test/http.test.ts` (retry 429, không retry lỗi vĩnh viễn, map -4120/-1102).
 
 ---
 

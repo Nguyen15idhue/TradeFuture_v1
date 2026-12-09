@@ -85,7 +85,7 @@ shared/           Type dùng chung server <-> web
 web/              Svelte 5 + Vite
 db/migrations/    SQL migration
 scripts/          backup, restore, shadow report
-docs/             PLAN.md, task.md, API contract, runbook
+docs/             plan_v2.md, task_v2.md, API contract, runbook
 ```
 
 ## Bảo mật
@@ -97,7 +97,9 @@ docs/             PLAN.md, task.md, API contract, runbook
 
 ## Tài liệu
 
-- `docs/PLAN.md` — kế hoạch tổng thể
-- `docs/task.md` — breakdown task/phase
+- `docs/plan_v2.md` — kế hoạch hiện hành (risk động, reachability, rule theo horizon)
+- `docs/task_v2.md` — breakdown task/phase hiện hành (P0–P9)
+- `docs/system-v2.md` — tóm tắt kiến trúc v2
 - `docs/api-contract.md` — hợp đồng API
 - `docs/runbook.md` — vận hành
+- `docs/PLAN.md`, `docs/task.md` — bản cũ, chỉ để tham khảo lịch sử

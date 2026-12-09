@@ -5,6 +5,9 @@ if (existsSync('.env')) {
   process.loadEnvFile('.env');
 }
 
+export type EnvName = 'demo' | 'prod';
+export type UniverseMode = 'exec' | 'intersection' | 'data';
+
 const text = (key: string, fallback = ''): string => {
   const value = process.env[key];
   return value && value.trim() ? value.trim() : fallback;
@@ -20,16 +23,30 @@ const decimal = (key: string, fallback: number): number => {
   return Number.isFinite(value) && value >= 0 ? value : fallback;
 };
 
-const env = text('NODE_ENV', 'development');
+const oneOf = <T extends string>(key: string, allowed: readonly T[], fallback: T): T => {
+  const value = text(key, fallback) as T;
+  return allowed.includes(value) ? value : fallback;
+};
+
+const nodeEnv = oneOf('NODE_ENV', ['development', 'production', 'test'] as const, 'development');
 
 export const config = {
-  env,
-  isProd: env === 'production',
+  env: nodeEnv,
+  isProd: nodeEnv === 'production',
   host: text('HOST', '127.0.0.1'),
   port: integer('PORT', 8787),
   controlToken: text('CONTROL_TOKEN'),
   logLevel: text('LOG_LEVEL', 'info'),
   dataFreshnessMs: integer('DATA_FRESHNESS_MS', 60_000),
+
+  dataEnv: oneOf<EnvName>('DATA_ENV', ['demo', 'prod'], 'prod'),
+  execEnv: oneOf<EnvName>('EXEC_ENV', ['demo', 'prod'], 'demo'),
+  universeMode: oneOf<UniverseMode>('UNIVERSE_MODE', ['exec', 'intersection', 'data'], 'exec'),
+  minQuoteVolume: decimal('MIN_QUOTE_VOLUME', 30_000_000),
+  universeMinAgeDays: integer('UNIVERSE_MIN_AGE_DAYS', 30),
+  universeRefreshMs: integer('UNIVERSE_REFRESH_MS', 900_000),
+  metadataTtlMs: integer('METADATA_TTL_MS', 900_000),
+
   db: {
     host: text('DB_HOST', '127.0.0.1'),
     port: integer('DB_PORT', 3306),
@@ -38,7 +55,8 @@ export const config = {
     password: text('DB_PASSWORD')
   },
   binance: {
-    baseUrl: text('BINANCE_DEMO_BASE_URL', 'https://demo-fapi.binance.com'),
+    prodBaseUrl: text('BINANCE_PROD_BASE_URL', 'https://fapi.binance.com').replace(/\/+$/, ''),
+    demoBaseUrl: text('BINANCE_DEMO_BASE_URL', 'https://demo-fapi.binance.com').replace(/\/+$/, ''),
     apiKey: text('BINANCE_API_KEY'),
     apiSecret: text('BINANCE_API_SECRET')
   },
@@ -51,3 +69,41 @@ export const config = {
     dailyBudgetUsd: decimal('AI_DAILY_BUDGET_USD', 5)
   }
 } as const;
+
+export function baseUrl(env: EnvName): string {
+  return env === 'prod' ? config.binance.prodBaseUrl : config.binance.demoBaseUrl;
+}
+
+/** Pure validator so it can be unit-tested without touching process.env. */
+export function validateConfig(env: NodeJS.ProcessEnv): string[] {
+  const errors: string[] = [];
+  const required = ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'];
+  for (const key of required) {
+    if (!env[key]?.trim()) errors.push(`thiếu ${key}`);
+  }
+  const nodeEnv = env.NODE_ENV?.trim() || 'development';
+  if (nodeEnv === 'production') {
+    for (const key of ['CONTROL_TOKEN', 'BINANCE_API_KEY', 'BINANCE_API_SECRET']) {
+      if (!env[key]?.trim()) errors.push(`production cần ${key}`);
+    }
+  }
+  const dataEnv = env.DATA_ENV?.trim() || 'prod';
+  const execEnv = env.EXEC_ENV?.trim() || 'demo';
+  if (!['demo', 'prod'].includes(dataEnv)) errors.push('DATA_ENV phải là demo|prod');
+  if (!['demo', 'prod'].includes(execEnv)) errors.push('EXEC_ENV phải là demo|prod');
+  if (dataEnv === 'demo' && execEnv === 'prod') errors.push('DATA_ENV=demo với EXEC_ENV=prod không hợp lệ');
+  const mode = env.UNIVERSE_MODE?.trim() || 'exec';
+  if (!['exec', 'intersection', 'data'].includes(mode)) errors.push('UNIVERSE_MODE phải là exec|intersection|data');
+  return errors;
+}
+
+export function assertConfig(): void {
+  const errors = validateConfig(process.env);
+  if (errors.length) throw new Error(`config không hợp lệ: ${errors.join('; ')}`);
+}
+
+/** Never log a raw secret; keep only the last 4 chars. */
+export function maskSecret(value: string): string {
+  if (!value) return '';
+  return value.length <= 4 ? '****' : `****${value.slice(-4)}`;
+}

@@ -21,6 +21,7 @@
     "start": "node dist/src/server.js",
     "migrate": "tsx src/migrate.ts",
     "migrate:prod": "node dist/src/migrate.js",
+    "migrate:down": "tsx src/rollback.ts",
     "test": "node --import tsx --test \"test/**/*.test.ts\"",
     "test:web": "npm --workspace web run test"
   },
