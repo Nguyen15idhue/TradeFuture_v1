@@ -42,6 +42,7 @@ export function buildAnalystPrompt(pack: FactPack, planResult: PlanResult): { sy
     ruleHash: planResult.plan?.ruleHash ?? null,
     gates: planResult.gates.map((gate) => ({ id: gate.id, pass: gate.pass, reason: gate.reason ?? null })),
     scenario: planResult.scenario,
+    env: planResult.env,
     factPack: pack
   };
   return {

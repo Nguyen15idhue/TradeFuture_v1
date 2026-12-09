@@ -7,7 +7,7 @@ import { decide, type AiDecision } from './decision.js';
 import { aiMetrics, type AiMetrics, type AiMetricsSummary } from './metrics.js';
 import { modelFor, type AiProvider } from './provider.js';
 import { audit } from '../audit.js';
-import type { AnalystMemo, CriticMemo } from './schema.js';
+import { vetoMemo, type AnalystMemo, type CriticMemo } from './schema.js';
 
 export interface AiReviewInput {
   pack: FactPack;
@@ -56,6 +56,19 @@ export async function runAiReview(input: AiReviewInput): Promise<AiReviewResult>
       const result: AiReviewResult = { decision, analyst, numeric, metrics: metrics.summary() };
       if (input.persistAudit !== false) {
         await audit('ai_review', { symbol: input.pack.symbol, verdict: decision.verdict, numericIssues: numeric.numericIssues.length, citationIssues: numeric.citationIssues.length });
+      }
+      return result;
+    }
+
+    // No point paying for a critic when confidence already fails the hard floor.
+    if (analyst.confidence < 50) {
+      const decision = decide({
+        planResult: input.planResult, analyst, numeric,
+        critic: vetoMemo(`confidence ${analyst.confidence} < 50`)
+      });
+      const result: AiReviewResult = { decision, analyst, numeric, metrics: metrics.summary() };
+      if (input.persistAudit !== false) {
+        await audit('ai_review', { symbol: input.pack.symbol, verdict: decision.verdict, confidence: analyst.confidence, skippedCritic: true });
       }
       return result;
     }

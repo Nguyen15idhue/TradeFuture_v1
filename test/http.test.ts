@@ -82,6 +82,11 @@ test('redact hides secret-looking keys', () => {
   assert.equal((safe.nested as Record<string, unknown>).password, '****');
   assert.equal((safe.nested as Record<string, unknown>).ok, 1);
   assert.equal(((safe.list as Array<Record<string, unknown>>)[0]).token, '****');
+  // Numeric token counters are metrics, not secrets.
+  const counters = redact({ tokensIn: 1234, tokensOut: 56, apiKey: 'secret' }) as Record<string, unknown>;
+  assert.equal(counters.tokensIn, 1234);
+  assert.equal(counters.tokensOut, 56);
+  assert.equal(counters.apiKey, '****');
 });
 
 test('maskUrl hides token query values', () => {

@@ -139,6 +139,61 @@ test('decision blocks when a gate fails', () => {
   assert.equal(decide({ planResult: broken, analyst: analyst(), critic: critic(), numeric }).verdict, 'NO_TRADE');
 });
 
+test('analyst memo with a different horizon cannot authorize a trade', () => {
+  const planResult = validPlan(basePack());
+  const numeric = { ok: true, numericIssues: [], citationIssues: [] };
+  assert.equal(planResult.plan?.bucket, '4-8h');
+  const result = decide({ planResult, analyst: analyst({ horizon: '2h' }), critic: critic(), numeric });
+  assert.equal(result.verdict, 'NO_TRADE');
+  assert.ok(result.reasons.some((reason) => reason.includes('horizon')));
+});
+
+test('daily AI cost only counts samples from today', () => {
+  const metrics = new AiMetrics(500, 0.01);
+  const yesterday = Date.now() - 86_400_000;
+  metrics.record({ role: 'analyst', model: 'm', latencyMs: 1, tokensIn: 1000, tokensOut: 0, ok: true, ts: yesterday });
+  metrics.record({ role: 'critic', model: 'm', latencyMs: 1, tokensIn: 1000, tokensOut: 0, ok: true, ts: Date.now() });
+  const summary = metrics.summary();
+  assert.ok(Math.abs(summary.costUsd - 0.02) < 1e-9);
+  assert.ok(Math.abs(summary.dailyCostUsd - 0.01) < 1e-9);
+});
+
+test('critic PASS with conflicts or numeric issues is not a clean pass', () => {
+  const planResult = validPlan(basePack());
+  const numeric = { ok: true, numericIssues: [], citationIssues: [] };
+  assert.equal(decide({ planResult, analyst: analyst(), critic: critic({ numericIssues: ['sai số'] }), numeric }).verdict, 'NO_TRADE');
+  assert.equal(decide({ planResult, analyst: analyst(), critic: critic({ gateConflicts: ['reach'] }), numeric }).verdict, 'NO_TRADE');
+});
+
+test('low confidence skips the critic call', async () => {
+  let criticCalls = 0;
+  const metrics = new AiMetrics();
+  const pack = basePack();
+  const result = await runAiReview({
+    pack,
+    planResult: validPlan(pack),
+    analystProvider: fake(JSON.stringify(analyst({ confidence: 40 }))),
+    criticProvider: { name: 'fake', complete: async () => { criticCalls += 1; return { text: JSON.stringify(critic()), model: 'm', latencyMs: 1, tokensIn: 1, tokensOut: 1 }; } },
+    metrics,
+    persistAudit: false
+  });
+  assert.equal(result.decision.verdict, 'NO_TRADE');
+  assert.equal(criticCalls, 0);
+  assert.equal(metrics.summary().count, 1);
+});
+
+test('analyst prompt includes env guard context', () => {
+  const pack = basePack();
+  const planResult = validPlan(pack);
+  planResult.env = {
+    code: 'UNCALIBRATED', calibrated: false, probeOnly: true, suggestion: null,
+    reasons: ['chưa Calibrated ở prod']
+  };
+  const prompt = buildAnalystPrompt(pack, planResult);
+  assert.ok(prompt.user.includes('"env"'));
+  assert.ok(prompt.user.includes('UNCALIBRATED'));
+});
+
 test('schema validators reject malformed memos', () => {
   assert.equal(validateAnalyst(analyst()).ok, true);
   assert.equal(validateAnalyst({ ...analyst(), risks: ['a'] }).ok, false);

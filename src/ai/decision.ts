@@ -41,6 +41,9 @@ export function decide(input: DecisionInput): AiDecision {
   if (analyst.side !== expectedSide) {
     return { verdict: 'NO_TRADE', reasons: [`analyst side ${analyst.side} ≠ plan ${expectedSide}`], requiresConfirm: false };
   }
+  if (analyst.horizon !== plan.bucket) {
+    return { verdict: 'NO_TRADE', reasons: [`analyst horizon ${analyst.horizon} ≠ plan ${plan.bucket}`], requiresConfirm: false };
+  }
 
   if (!numeric.ok) {
     return {
@@ -50,10 +53,16 @@ export function decide(input: DecisionInput): AiDecision {
     };
   }
 
-  if (critic.verdict !== 'PASS') {
+  // A PASS that still lists conflicts/numeric issues is not a clean pass: fail safe.
+  if (critic.verdict !== 'PASS' || critic.gateConflicts.length > 0 || critic.numericIssues.length > 0) {
     return {
       verdict: 'NO_TRADE',
-      reasons: ['critic VETO', ...critic.counter.slice(0, 3), ...critic.gateConflicts.slice(0, 3)],
+      reasons: [
+        ...(critic.verdict !== 'PASS' ? ['critic VETO'] : ['critic PASS có conflicts/issues']),
+        ...critic.gateConflicts.slice(0, 3),
+        ...critic.numericIssues.slice(0, 3),
+        ...critic.counter.slice(0, 3)
+      ].slice(0, 6),
       requiresConfirm: false
     };
   }

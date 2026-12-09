@@ -428,6 +428,8 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9
 - `AiMetrics`: p50/p95, tokens, cost, fallbackRate; endpoint `/api/ops/ai-metrics`.
 - AI thật cần `AI_BASE_URL` + `AI_API_KEY`; thiếu → `AI_UNAVAILABLE` → NO_TRADE (fail-safe).
 
+**Review 2026-12-09:** Critic `PASS` nhưng còn `numericIssues`/`gateConflicts` → coi như không pass (NO_TRADE); log `tokensIn/tokensOut` không bị redact; Analyst prompt có thêm `env` (env guard); bỏ qua Critic khi confidence <50 để tiết kiệm chi phí; `dailyCostUsd` chỉ tính mẫu trong ngày (trước đó `overBudget` cộng dồn từ lúc start); Analyst khai sai `horizon` → NO_TRADE. **109 test pass.**
+
 ---
 
 # P5. Command & API

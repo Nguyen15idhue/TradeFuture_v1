@@ -13,7 +13,11 @@ export function redact(value: unknown, depth = 0): unknown {
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {};
     for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
-      out[key] = SECRET.test(key) ? '****' : redact(item, depth + 1);
+      // API keys/secrets/tokens are strings; numeric counters such as
+      // tokensIn/tokensOut are metrics and must stay visible in logs.
+      out[key] = SECRET.test(key) && typeof item === 'string'
+        ? '****'
+        : redact(item, depth + 1);
     }
     return out;
   }

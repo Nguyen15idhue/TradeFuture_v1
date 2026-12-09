@@ -169,7 +169,7 @@ app.get('/api/ops/ai-metrics', async () => {
   return {
     at: Date.now(),
     summary,
-    overBudget: summary.costUsd > config.ai.dailyBudgetUsd,
+    overBudget: summary.dailyCostUsd > config.ai.dailyBudgetUsd,
     samples: aiMetrics.snapshot().slice(-20)
   };
 });

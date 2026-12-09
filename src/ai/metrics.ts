@@ -21,6 +21,7 @@ export interface AiMetricsSummary {
   tokensIn: number;
   tokensOut: number;
   costUsd: number;
+  dailyCostUsd: number;
 }
 
 export class AiMetrics {
@@ -59,6 +60,10 @@ export class AiMetrics {
     const errors = rows.filter((row) => !row.ok).length;
     const latencies = rows.map((row) => row.latencyMs).sort((a, b) => a - b);
     const at = (p: number): number => (latencies.length ? latencies[Math.min(latencies.length - 1, Math.floor(p * (latencies.length - 1)))]! : 0);
+    const today = new Date().toISOString().slice(0, 10);
+    const dailyCostUsd = rows
+      .filter((row) => new Date(row.ts).toISOString().slice(0, 10) === today)
+      .reduce((sum, row) => sum + row.costUsd, 0);
     return {
       count: rows.length,
       errors,
@@ -67,7 +72,8 @@ export class AiMetrics {
       p95Ms: at(0.95),
       tokensIn: rows.reduce((sum, row) => sum + row.tokensIn, 0),
       tokensOut: rows.reduce((sum, row) => sum + row.tokensOut, 0),
-      costUsd: rows.reduce((sum, row) => sum + row.costUsd, 0)
+      costUsd: rows.reduce((sum, row) => sum + row.costUsd, 0),
+      dailyCostUsd
     };
   }
 }
