@@ -11,10 +11,12 @@ if ($LASTEXITCODE -ne 0) {
   exit 0
 }
 
-git push origin main 2>&1 | Select-Object -Last 2
+$push = git push origin main 2>&1
 if ($LASTEXITCODE -ne 0) {
+  $push | Select-Object -Last 10
   Write-Host "✗ Push thất bại (kiểm tra quyền/remote)"
   exit 1
 }
 
 Write-Host "✓ Đã commit & push: $ThongDiep"
+exit 0
