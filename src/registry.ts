@@ -84,6 +84,17 @@ export async function loadPresence(env: EnvName): Promise<PresenceRow[]> {
   }));
 }
 
+/**
+ * Rows are never deleted, so a plain SELECT keeps symbols that vanished from
+ * the latest sync. Keep only the most recent batch before diffing.
+ */
+export function latestPresenceBatch(rows: PresenceRow[]): PresenceRow[] {
+  let latest = -Infinity;
+  for (const row of rows) if (row.lastSeen > latest) latest = row.lastSeen;
+  if (!Number.isFinite(latest)) return [];
+  return rows.filter((row) => row.lastSeen === latest);
+}
+
 export function diffPresence(data: PresenceRow[], exec: PresenceRow[]): EnvDiff {
   const dataMap = new Map(data.map((row) => [row.symbol, row]));
   const execMap = new Map(exec.map((row) => [row.symbol, row]));
@@ -138,8 +149,8 @@ export async function writeEnvDiffAlerts(env: EnvName, diff: EnvDiff, now = Date
 }
 
 export async function runEnvDiff(dataEnv: EnvName, execEnv: EnvName): Promise<{ diff: EnvDiff; alerts: number }> {
-  const [data, exec] = await Promise.all([loadPresence(dataEnv), loadPresence(execEnv)]);
-  const diff = diffPresence(data, exec);
+  const [dataRows, execRows] = await Promise.all([loadPresence(dataEnv), loadPresence(execEnv)]);
+  const diff = diffPresence(latestPresenceBatch(dataRows), latestPresenceBatch(execRows));
   const alerts = await writeEnvDiffAlerts(execEnv, diff);
   return { diff, alerts };
 }

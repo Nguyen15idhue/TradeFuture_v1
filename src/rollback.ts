@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import mysql from 'mysql2/promise';
-import { config } from './config.js';
+import { assertConfig, config } from './config.js';
 
 const ROLLBACK_DIR = path.resolve(process.cwd(), 'db', 'rollback');
 
@@ -34,6 +34,7 @@ export async function runRollback(): Promise<void> {
 
 const isMain = process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
+  assertConfig();
   runRollback()
     .then(() => console.log('[rollback] done'))
     .catch((error: unknown) => {

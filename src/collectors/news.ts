@@ -23,13 +23,15 @@ const tag = (block: string, name: string): string => {
   return match?.[1] ? decode(match[1]) : '';
 };
 
-export function parseRss(xml: string, source: string, now = Date.now()): NewsItem[] {  const items: NewsItem[] = [];
+export function parseRss(xml: string, source: string, _now = Date.now()): NewsItem[] {
+  const items: NewsItem[] = [];
   for (const match of xml.matchAll(/<item[^>]*>([\s\S]*?)<\/item>/gi)) {
     const block = match[1] ?? '';
     const title = tag(block, 'title');
     if (!title) continue;
-    const published = Date.parse(tag(block, 'pubDate'));
-    const ts = Number.isFinite(published) ? published : now;
+    // Never invent a timestamp: an undated headline must not create a fake ±15m risk window.
+    const ts = Date.parse(tag(block, 'pubDate'));
+    if (!Number.isFinite(ts)) continue;
     const url = tag(block, 'link') || undefined;
     const id = createHash('sha256').update(`${title}|${ts}`).digest('hex').slice(0, 24);
     items.push({ id, title, ts, source, url });

@@ -8,6 +8,7 @@ export interface FetchJsonOptions {
   fetchImpl?: typeof fetch;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
+  breaker?: CircuitBreaker;
 }
 
 export class BinanceApiError extends Error {
@@ -47,8 +48,13 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
     method = 'GET',
     body,
     fetchImpl = fetch,
-    sleep = defaultSleep
+    sleep = defaultSleep,
+    breaker
   } = options;
+
+  if (breaker && !breaker.canPass()) {
+    throw new BinanceApiError('circuit breaker đang mở', -1008, 0, false);
+  }
 
   let lastError: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -84,6 +90,7 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
         throw new BinanceApiError(message, code, response.status, false);
       }
 
+      breaker?.recordSuccess();
       return parsed as T;
     } catch (error) {
       lastError = error;
@@ -92,6 +99,9 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
         await sleep(baseDelayMs * 2 ** attempt);
         continue;
       }
+      // Only exhausted transient failures trip the breaker; permanent request
+      // errors (e.g. -1102) must not block unrelated endpoints.
+      if (retriable) breaker?.recordFailure();
       throw error;
     }
   }

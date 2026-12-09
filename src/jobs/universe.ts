@@ -1,4 +1,4 @@
-import { config, type EnvName } from '../config.js';
+import { assertConfig, config, type EnvName } from '../config.js';
 import { clientFor } from '../binance.js';
 import { UniverseService, type EnvDiff } from '../universe.js';
 import { upsertPresence, writeEnvDiffAlerts } from '../registry.js';
@@ -16,6 +16,7 @@ export interface UniverseSyncResult {
 }
 
 export async function syncUniverse(): Promise<UniverseSyncResult> {
+  assertConfig();
   const clients = {
     [config.dataEnv]: clientFor(config.dataEnv),
     [config.execEnv]: clientFor(config.execEnv)

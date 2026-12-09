@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import mysql from 'mysql2/promise';
-import { config } from './config.js';
+import { assertConfig, config } from './config.js';
 
 const MIGRATIONS_DIR = path.resolve(process.cwd(), 'db', 'migrations');
 
@@ -60,6 +60,7 @@ const isMain =
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isMain) {
+  assertConfig();
   runMigrations()
     .then(() => {
       console.log('[migrate] done');

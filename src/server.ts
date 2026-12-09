@@ -31,7 +31,8 @@ const universeService = new UniverseService({
 const summarize = (snapshot: UniverseSnapshot) => ({
   env: snapshot.env,
   at: snapshot.at,
-  stale: isStale(snapshot, config.dataFreshnessMs),
+  // Universe snapshots refresh on their own TTL, not the 60s price freshness rule.
+  stale: isStale(snapshot, config.universeRefreshMs),
   counts: snapshot.counts,
   universeHash: snapshot.universeHash,
   entries: snapshot.entries
@@ -74,7 +75,9 @@ app.addHook('onSend', async (_request, reply) => {
 app.addHook('onRequest', async (request, reply) => {
   const url = request.raw.url ?? '';
   if (!config.controlToken) return;
-  if (!url.startsWith('/api/') || url.startsWith('/api/health')) return;
+  // Match only the exact health path; a prefix check would leave /api/health* unprotected.
+  const pathname = (url.split('?')[0] ?? '').replace(/\/+$/, '');
+  if (!pathname.startsWith('/api/') || pathname === '/api/health') return;
 
   const header = request.headers['x-control-token'];
   const queryToken = (request.query as { token?: string } | undefined)?.token;

@@ -1,5 +1,5 @@
 import { baseUrl, type EnvName } from './config.js';
-import { fetchJson } from './util/http.js';
+import { CircuitBreaker, fetchJson } from './util/http.js';
 
 export interface SymbolFilter {
   filterType: string;
@@ -10,6 +10,8 @@ export interface SymbolFilter {
   minPrice?: string;
   maxPrice?: string;
   notional?: string;
+  // Binance uses `notional` on MIN_NOTIONAL and `minNotional` on NOTIONAL.
+  minNotional?: string;
 }
 
 export interface SymbolInfo {
@@ -101,8 +103,9 @@ const qs = (query: Record<string, string | number | undefined>): string => {
 
 export function createBinanceClient(options: BinanceClientOptions = {}) {
   const root = (options.baseUrl ?? baseUrl('prod')).replace(/\/+$/, '');
+  const breaker = new CircuitBreaker();
   const get = <T>(path: string, query: Record<string, string | number | undefined> = {}): Promise<T> =>
-    fetchJson<T>(`${root}${path}${qs(query)}`, { fetchImpl: options.fetchImpl });
+    fetchJson<T>(`${root}${path}${qs(query)}`, { fetchImpl: options.fetchImpl, breaker });
 
   return {
     baseUrl: root,

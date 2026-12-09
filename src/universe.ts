@@ -70,7 +70,7 @@ export function parseSymbolMeta(info: SymbolInfo): SymbolMeta {
   const find = (type: string) => info.filters.find((filter) => filter.filterType === type);
   const price = find('PRICE_FILTER');
   const lot = find('LOT_SIZE');
-  const notional = find('MIN_NOTIONAL');
+  const notional = find('MIN_NOTIONAL') ?? find('NOTIONAL');
   const filters: SymbolFilters = {
     tickSize: num(price?.tickSize),
     stepSize: num(lot?.stepSize),
@@ -78,7 +78,7 @@ export function parseSymbolMeta(info: SymbolInfo): SymbolMeta {
     maxQty: num(lot?.maxQty),
     minPrice: num(price?.minPrice),
     maxPrice: num(price?.maxPrice),
-    minNotional: num(notional?.notional)
+    minNotional: num(notional?.notional ?? notional?.minNotional)
   };
   return {
     symbol: info.symbol,
@@ -91,6 +91,11 @@ export function parseSymbolMeta(info: SymbolInfo): SymbolMeta {
     filtersHash: sha256(JSON.stringify(filters)),
     maxLeverage: null
   };
+}
+
+/** Missing tick/step/notional would produce silently invalid orders (e.g. step=0). */
+export function hasValidFilters(filters: SymbolFilters): boolean {
+  return filters.tickSize > 0 && filters.stepSize > 0 && filters.minNotional > 0;
 }
 
 export function filterUniverse(exchangeInfo: ExchangeInfo, tickers: Ticker24h[], options: UniverseFilterOptions): UniverseEntry[] {
@@ -109,6 +114,7 @@ export function filterUniverse(exchangeInfo: ExchangeInfo, tickers: Ticker24h[],
       return { ...parseSymbolMeta(info), qv24h, lastPrice: Number(ticker?.lastPrice ?? 0), changePct: Number(ticker?.priceChangePercent ?? 0) };
     })
     .filter((entry) => entry.qv24h >= options.minQuoteVolume)
+    .filter((entry) => hasValidFilters(entry.filters))
     .sort((a, b) => b.qv24h - a.qv24h);
 }
 
