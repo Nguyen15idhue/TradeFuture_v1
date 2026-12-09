@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import type { FactPack } from '../src/factpack.js';
 import { evaluatePlan, checkScenarios } from '../src/rules/plan.js';
 import { computeRisk } from '../src/rules/risk.js';
-import { feeR, gateCost, gateMagnet, gateReach, gateRR, gateSession, gateVol } from '../src/rules/gates.js';
+import { feeR, gateCost, gateMagnet, gateReach, gateRR, gateSession, gateVol, gateTrend } from '../src/rules/gates.js';
 import { bucketFor, reachFor, rulesetFor } from '../src/rules/config.js';
+import { checkEnvGuard, FILTER_TTL_MS } from '../src/rules/envguard.js';
 import { sessionAt } from '../src/sessions.js';
+import type { UniverseEntry } from '../src/universe.js';
 
 const NOW = Date.parse('2026-12-09T15:00:00Z');
 const EQUITY = 4855;
@@ -51,6 +53,12 @@ const pack = (patch?: (p: FactPack) => void): FactPack => {
 const plan = (p: FactPack, hours = 8, side: 1 | -1 = 1, extra: Partial<Parameters<typeof evaluatePlan>[0]> = {}) =>
   evaluatePlan({ pack: p, side, horizonHours: hours, equity: EQUITY, ...extra });
 
+const execEntry = (symbol: string, baseAsset: string, contractType: 'PERPETUAL' | 'TRADIFI_PERPETUAL' = 'PERPETUAL'): UniverseEntry => ({
+  symbol, baseAsset, contractType, status: 'TRADING', quoteAsset: 'USDT', onboardDate: NOW - 100 * 86_400_000,
+  filters: { tickSize: 0.01, stepSize: 0.001, minQty: 0.001, maxQty: 1000, minPrice: 0.01, maxPrice: 1e9, minNotional: 5 },
+  filtersHash: 'h', maxLeverage: null, qv24h: 100_000_000, lastPrice: 100, changePct: 1
+});
+
 test('feeR and cost gate', () => {
   const p = pack();
   assert.ok(Math.abs(feeR(p, 1) - 0.1) < 1e-9);
@@ -88,6 +96,79 @@ test('session, vol and magnet gates', () => {
   assert.equal(gateMagnet(pack(), 1, 96, 0).pass, false);
 });
 
+test('trend4 requires 4h and 1h alignment', () => {
+  const mixed = pack((p) => { p.structure.ema20_1h = 99; p.structure.ema50_1h = 101; });
+  assert.equal(gateTrend(mixed, 1).pass, false);
+  const aligned = pack((p) => { p.structure.ema20_1h = 99.5; p.structure.ema50_1h = 98.5; });
+  assert.equal(gateTrend(aligned, 1).pass, true);
+});
+
+test('maker entry uses bid for long and ask for short', () => {
+  const long = plan(pack()).plan;
+  assert.equal(long?.entry, 99.99);
+  const shortPack = pack((p) => {
+    p.structure.ema20_4h = 105; p.structure.ema50_4h = 110;
+    p.structure.ema20_1h = 101; p.structure.ema50_1h = 102;
+    p.flow.taker3 = 0.4; p.context.btcChg1h = -0.5; p.context.ethChg1h = -0.4;
+  });
+  assert.equal(plan(shortPack, 8, -1).plan?.entry, 100.01);
+});
+
+test('ruleset drives session gate: 4-8h crypto has no sess gate', () => {
+  const late = pack((p) => { p.context.session = sessionAt(Date.parse('2026-12-09T20:00:00Z')); });
+  const result = plan(late, 6);
+  assert.equal(result.gates.some((gate) => gate.id === 'sess'), false);
+  assert.equal(result.gates.find((gate) => gate.id === 'corr')?.pass, true);
+});
+
+test('funding within 10 minutes is blocked automatically from the fact pack', () => {
+  const soon = pack((p) => { p.derivatives.funding!.nextFundingTime = p.ts + 5 * 60_000; });
+  const result = plan(soon);
+  assert.equal(result.valid, false);
+  assert.ok(result.scenario.reasons.some((reason) => reason.includes('funding')));
+});
+
+test('invalid evaluations never return a plan', () => {
+  const result = plan(pack((p) => { p.flow.taker3 = 0.4; }));
+  assert.equal(result.valid, false);
+  assert.equal(result.plan, null);
+});
+
+test('env guard blocks non-tradeable and stale filters, probes uncalibrated symbols', () => {
+  const execEntries = [execEntry('BTCUSDT', 'BTC')];
+  const dataEntries = [execEntry('BTCUSDT', 'BTC'), execEntry('BZUSDT', 'BZ', 'TRADIFI_PERPETUAL')];
+  const baseEnv = { execEnv: 'demo' as const, dataEnv: 'prod' as const, execEntries, dataEntries, now: NOW };
+
+  const missing = checkEnvGuard({ ...baseEnv, symbol: 'BZUSDT' });
+  assert.equal(missing.code, 'SYMBOL_NOT_TRADEABLE');
+
+  const stale = checkEnvGuard({ ...baseEnv, symbol: 'BTCUSDT', filtersAt: NOW - FILTER_TTL_MS - 1 });
+  assert.equal(stale.code, 'FILTER_STALE');
+
+  const uncalibrated = checkEnvGuard({ ...baseEnv, symbol: 'BTCUSDT', dataEntries: [] });
+  assert.equal(uncalibrated.code, 'UNCALIBRATED');
+  assert.equal(uncalibrated.probeOnly, true);
+
+  const blocked = plan(pack((p) => { p.symbol = 'BZUSDT'; }), 8, 1, {
+    env: { ...baseEnv, symbol: 'BZUSDT' }
+  });
+  assert.equal(blocked.valid, false);
+  assert.equal(blocked.plan, null);
+  assert.match(blocked.reasons[0] ?? '', /SYMBOL_NOT_TRADEABLE/);
+
+  const probe = plan(pack(), 8, 1, {
+    env: { ...baseEnv, symbol: 'BTCUSDT', dataEntries: [] }
+  });
+  assert.equal(probe.probe, true);
+  assert.ok((probe.plan?.riskPct ?? 1) <= 0.25 + 1e-9);
+});
+
+test('plan carries rule version and hash for reproduction', () => {
+  const result = plan(pack(), 12);
+  assert.equal(result.plan?.ruleVersion, '2.0.0');
+  assert.equal(result.plan?.ruleHash.length, 64);
+});
+
 test('risk formula caps and drawdown', () => {
   const tight = computeRisk({ stopPct: 0.3, atr1hPct: 1, corePass: 8, equity: EQUITY });
   assert.ok(tight.riskPct <= 0.6 + 1e-9);
@@ -106,7 +187,8 @@ test('base plan is valid and sized by risk', () => {
   assert.ok(result.plan!.qty > 0);
   assert.ok(result.plan!.notional <= EQUITY * 2);
   assert.ok(result.plan!.margin <= EQUITY * 0.5);
-  assert.ok(Math.abs(result.plan!.riskPct - 1) < 1e-9);
+  // 8h falls in 4-8h: no `sess` gate → corePass 7 → q = 0.9375.
+  assert.ok(Math.abs(result.plan!.riskPct - 0.9375) < 1e-9);
 });
 
 test('BNB 2026-12-09 short is blocked by magnet and correlation', () => {
@@ -115,6 +197,8 @@ test('BNB 2026-12-09 short is blocked by magnet and correlation', () => {
     p.price = { last: 447.66, mark: 447.7, bid: 447.65, ask: 447.67, spreadPct: 0.004 };
     p.structure.ema20_4h = 453.04;
     p.structure.ema50_4h = 477.6;
+    p.structure.ema20_1h = 448.74;
+    p.structure.ema50_1h = 450;
     p.structure.atr1h = 3.03;
     p.structure.atr1hPct = 0.68;
     p.structure.atr4h = 7.94;
@@ -151,10 +235,12 @@ test('scenario matrix reduces size on wide spread and thin depth', () => {
 
 test('2h probe caps risk and daily count', () => {
   const result = plan(pack(), 2);
-  assert.equal(result.plan?.probe, true);
-  assert.ok((result.plan?.riskPct ?? 1) <= 0.25 + 1e-9);
+  assert.equal(result.probe, true);
+  // 2h cannot pass reach, so no ticket is issued at all.
+  assert.equal(result.plan, null);
   const blocked = plan(pack(), 2, 1, { probeCountToday: 1 });
   assert.equal(blocked.valid, false);
+  assert.ok(blocked.scenario.reasons.some((reason) => reason.includes('probe')));
 });
 
 test('30 golden cases', () => {
@@ -166,7 +252,7 @@ test('30 golden cases', () => {
     { name: 'reach 2h', hours: 2, valid: false, fail: 'reach' },
     { name: 'rr tight 4-8h', patch: (p) => { p.structure.swing6 = { low: 99.9, high: 101 }; }, valid: false, fail: 'rr' },
     { name: 'corr down', patch: (p) => { p.context.btcChg1h = -1; }, valid: false, fail: 'corr' },
-    { name: 'session late', patch: (p) => { p.context.session = sessionAt(Date.parse('2026-12-09T20:00:00Z')); }, valid: false, fail: 'sess' },
+    { name: 'session late', hours: 12, patch: (p) => { p.context.session = sessionAt(Date.parse('2026-12-09T20:00:00Z')); }, valid: false, fail: 'sess' },
     { name: 'low vol', patch: (p) => { p.structure.atr1hPct = 0.2; }, valid: false, scenario: true },
     { name: 'news', patch: (p) => { p.context.newsRisk = true; }, valid: false, scenario: true },
     { name: 'gap', valid: false, scenario: true },
@@ -185,8 +271,8 @@ test('30 golden cases', () => {
     { name: 'tradfi mag0', patch: (p) => { p.class = 'tradfi'; }, valid: false, fail: 'mag0' },
     { name: 'tradfi mag03', patch: (p) => { p.class = 'tradfi'; p.structure.ema20_4h = 99.5; p.structure.ema50_4h = 98; p.structure.atr4h = 1; p.structure.swing6 = { low: 99.5, high: 101 }; }, hours: 4, valid: false, fail: 'mag03' },
     { name: 'tradfi low vol', patch: (p) => { p.class = 'tradfi'; p.structure.ema20_4h = 99.5; p.structure.ema50_4h = 98; p.structure.atr4h = 1; p.structure.atr1hPct = 0.2; }, valid: false, fail: 'vol' },
-    { name: 'short base', side: -1, patch: (p) => { p.structure.ema20_4h = 105; p.structure.ema50_4h = 110; p.structure.swing6 = { low: 99, high: 101 }; p.flow.taker3 = 0.4; p.context.btcChg1h = -0.5; p.context.ethChg1h = -0.4; }, valid: true },
-    { name: 'short corr', side: -1, patch: (p) => { p.structure.ema20_4h = 105; p.structure.ema50_4h = 110; p.structure.swing6 = { low: 99, high: 101 }; p.flow.taker3 = 0.4; p.context.btcChg1h = 1; }, valid: false, fail: 'corr' },
+    { name: 'short base', side: -1, patch: (p) => { p.structure.ema20_4h = 105; p.structure.ema50_4h = 110; p.structure.ema20_1h = 101; p.structure.ema50_1h = 102; p.structure.swing6 = { low: 99, high: 101 }; p.flow.taker3 = 0.4; p.context.btcChg1h = -0.5; p.context.ethChg1h = -0.4; }, valid: true },
+    { name: 'short corr', side: -1, patch: (p) => { p.structure.ema20_4h = 105; p.structure.ema50_4h = 110; p.structure.ema20_1h = 101; p.structure.ema50_1h = 102; p.structure.swing6 = { low: 99, high: 101 }; p.flow.taker3 = 0.4; p.context.btcChg1h = 1; }, valid: false, fail: 'corr' },
     { name: 'min notional', patch: (p) => { p.contract!.minNotional = 1_000_000; }, valid: false },
     { name: 'no contract', patch: (p) => { p.contract = null; }, valid: false }
   ];
@@ -208,6 +294,6 @@ test('30 golden cases', () => {
       assert.equal(gate?.pass, false, `${item.name}: gate ${item.fail}`);
     }
     if (item.scenario) assert.equal(result.scenario.blocked || result.risk.blocked || !result.valid, true, `${item.name}: blocked`);
-    if (item.name === 'probe 2h') assert.equal(result.plan?.probe, true);
+    if (item.name === 'probe 2h') assert.equal(result.probe, true);
   }
 });

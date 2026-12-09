@@ -328,8 +328,9 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9
 - **Việc:** Chặn plan/enter nếu symbol không Tradeable ở `EXEC_ENV` hoặc filters đã cũ.
 - **Phụ thuộc:** P1-09, P3-07
 - **Yêu cầu:** Trả `SYMBOL_NOT_TRADEABLE` / `FILTER_STALE` / `UNCALIBRATED`; gợi ý symbol tương đương nếu có.
-- **Checklist:** [ ] BZUSDT trên demo bị chặn; [ ] filter cũ >15 phút bị chặn; [ ] symbol `uncalibrated` chỉ probe 0.25%.
+- **Checklist:** [x] BZUSDT trên demo bị chặn; [x] filter cũ >15 phút bị chặn; [x] symbol `uncalibrated` chỉ probe 0.25%.
 - **Kết quả:** Không đặt lệnh vào symbol không tồn tại.
+- **Ghi chú:** `src/rules/envguard.ts` + `evaluatePlan({ env })`; job:evaluate truyền snapshot demo/prod. Chạy thực tế `job:evaluate BZUSDT short 8` → `SYMBOL_NOT_TRADEABLE`, `plan=null`.
 
 ---
 
@@ -339,6 +340,7 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9
 - `job:evaluate BNBUSDT short 8`: **invalid** — trend4=0, taker3 55,4%, stop 0,31% (rr fail), feeR 0,328 (cost fail).
 - Risk: stop 0,3% → risk ≤0,6%; DD 6% → ×0,5; DD 12% → 0; 4 lệnh → block.
 - **Phát hiện quan trọng:** 2h không thể pass đồng thời `cost` và `reach`; do đó 2h mặc định NO_TRADE, không phải probe.
+- **Review 2026-12-09:** sửa entry maker (long bid/short ask), `trend4` bắt buộc 4h+1h cùng hướng, gate `sess` theo rule set (4–8h không có), funding <10m tự đọc từ fact pack, plan fail → `plan:null`, bổ sung env guard P3-09. 87 test pass.
 
 ---
 

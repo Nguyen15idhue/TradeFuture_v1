@@ -1,11 +1,13 @@
-import { config, type EnvName } from '../config.js';
+import { assertConfig, config, type EnvName } from '../config.js';
 import { clientFor } from '../binance.js';
-import { UniverseService } from '../universe.js';
+import { UniverseService, classifyUniverse } from '../universe.js';
 import { FactPackService } from '../factpack.js';
 import { evaluatePlan } from '../rules/plan.js';
+import { RULES, RULES_HASH } from '../rules/config.js';
 import { closeDb } from '../db.js';
 
 async function main(): Promise<void> {
+  assertConfig();
   const [symbolArg = 'BTCUSDT', sideArg = 'long', hoursArg = '8'] = process.argv.slice(2);
   const symbol = symbolArg.toUpperCase();
   const side = sideArg === 'short' ? -1 : 1;
@@ -25,7 +27,22 @@ async function main(): Promise<void> {
   });
   const service = new FactPackService({ client: clients[config.dataEnv], dataEnv: config.dataEnv, execEnv: config.execEnv, universe });
   const pack = await service.build(symbol);
-  const result = evaluatePlan({ pack, side, horizonHours: hours, equity: 4855 });
+  const [execSnapshot, dataSnapshot] = await Promise.all([
+    universe.get(config.execEnv),
+    universe.get(config.dataEnv)
+  ]);
+  const result = evaluatePlan({
+    pack, side, horizonHours: hours, equity: 4855,
+    env: {
+      symbol,
+      execEnv: config.execEnv,
+      dataEnv: config.dataEnv,
+      execEntries: execSnapshot.entries,
+      dataEntries: dataSnapshot.entries,
+      presence: classifyUniverse(dataSnapshot.entries, execSnapshot.entries),
+      filtersAt: execSnapshot.at
+    }
+  });
 
   console.log(JSON.stringify({
     symbol,
@@ -33,6 +50,10 @@ async function main(): Promise<void> {
     hours,
     valid: result.valid,
     corePass: result.corePass,
+    probe: result.probe,
+    env: result.env ? { code: result.env.code, suggestion: result.env.suggestion, calibrated: result.env.calibrated } : null,
+    ruleVersion: RULES.version,
+    ruleHash: RULES_HASH,
     plan: result.plan
       ? {
           entry: result.plan.entry,

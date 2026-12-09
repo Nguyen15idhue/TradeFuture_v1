@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import raw from './rules.v2.json' with { type: 'json' };
 
 export type AssetClass = 'crypto' | 'tradfi';
@@ -48,6 +49,8 @@ export interface RulesConfig {
 }
 
 export const RULES = raw as unknown as RulesConfig;
+/** Stable fingerprint of the rule set for journal/reproduction. */
+export const RULES_HASH = createHash('sha256').update(JSON.stringify(raw)).digest('hex');
 
 export function bucketFor(hours: number): HorizonBucket {
   if (hours <= 2) return '2h';

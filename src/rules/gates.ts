@@ -24,9 +24,17 @@ export function gateTrend(pack: FactPack, side: Side): GateResult {
   const price = pack.price.last;
   const ema20 = pack.structure.ema20_4h;
   const ema50 = pack.structure.ema50_4h;
-  if (ema20 === null || ema50 === null) return fail('trend4', 'thiếu EMA 4h');
-  const trend = price > ema20 && ema20 > ema50 ? 1 : price < ema20 && ema20 < ema50 ? -1 : 0;
-  return trend === side ? ok('trend4', trend) : fail('trend4', `4h không cùng hướng (trend=${trend}, side=${side})`, trend);
+  const ema20_1h = pack.structure.ema20_1h;
+  const ema50_1h = pack.structure.ema50_1h;
+  if (ema20 === null || ema50 === null || ema20_1h === null || ema50_1h === null) {
+    return fail('trend4', 'thiếu EMA 1h/4h');
+  }
+  const direction = (fast: number, slow: number): number =>
+    price > fast && fast > slow ? 1 : price < fast && fast < slow ? -1 : 0;
+  const trend4 = direction(ema20, ema50);
+  const trend1 = direction(ema20_1h, ema50_1h);
+  if (trend4 === side && trend1 === side) return ok('trend4', trend4);
+  return fail('trend4', `trend 4h=${trend4}, 1h=${trend1} không cùng side=${side}`, trend4);
 }
 
 export function gateFlow(pack: FactPack, side: Side): GateResult {

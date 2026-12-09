@@ -1,10 +1,11 @@
 import type { FactPack } from '../factpack.js';
-import { RULES, bucketFor, horizonHours, rulesetFor, type HorizonBucket, type Side } from './config.js';
+import { RULES, RULES_HASH, bucketFor, rulesetFor, type HorizonBucket, type Side } from './config.js';
 import {
   gateCorr, gateCost, gateData, gateFlow, gateMagnet, gateRR, gateReach, gateSession, gateTrend, gateVol,
   type GateResult
 } from './gates.js';
 import { computeRisk, type RiskResult } from './risk.js';
+import { checkEnvGuard, type EnvGuardInput, type EnvGuardResult } from './envguard.js';
 
 export interface ScenarioResult {
   blocked: boolean;
@@ -55,6 +56,7 @@ export interface PlanRequest {
   fundingMinutes?: number;
   gap?: boolean;
   probeCountToday?: number;
+  env?: EnvGuardInput;
 }
 
 export interface TradePlan {
@@ -62,6 +64,8 @@ export interface TradePlan {
   side: Side;
   bucket: HorizonBucket;
   ruleset: string[];
+  ruleVersion: string;
+  ruleHash: string;
   entry: number;
   sl: number;
   tp1: number;
@@ -86,7 +90,13 @@ export interface PlanResult {
   scenario: ScenarioResult;
   risk: RiskResult;
   reasons: string[];
+  probe: boolean;
+  env: EnvGuardResult | null;
 }
+
+const emptyRisk = (): RiskResult => ({
+  riskPct: 0, riskUsdt: 0, components: { base: 0, q: 0, v: 0, d: 0 }, blocked: true, reasons: []
+});
 
 const roundPrice = (value: number, tick: number): number => (tick > 0 ? Number((Math.round(value / tick) * tick).toFixed(10)) : value);
 const roundDown = (value: number, step: number): number => (step > 0 ? Number((Math.floor(value / step) * step).toFixed(10)) : value);
@@ -94,20 +104,39 @@ const clamp = (value: number, min: number, max: number): number => Math.min(max,
 
 export function evaluatePlan(request: PlanRequest): PlanResult {
   const { pack, side, equity } = request;
+  if (!Number.isFinite(request.horizonHours) || request.horizonHours <= 0 || request.horizonHours > 48) {
+    const reason = `horizon không hợp lệ: ${request.horizonHours}`;
+    return {
+      valid: false, plan: null, gates: [], corePass: 0,
+      scenario: { blocked: true, reasons: [reason], sizeMultiplier: 0 },
+      risk: emptyRisk(), reasons: [reason], probe: false, env: null
+    };
+  }
   const bucket = bucketFor(request.horizonHours);
   const ruleset = rulesetFor(pack.class, bucket);
   const reasons: string[] = [];
-  const emptyRisk: RiskResult = { riskPct: 0, riskUsdt: 0, components: { base: 0, q: 0, v: 0, d: 0 }, blocked: true, reasons: [] };
+  const env = request.env
+    ? checkEnvGuard({ ...request.env, symbol: pack.symbol, now: request.env.now ?? pack.ts })
+    : null;
+  if (env?.code === 'SYMBOL_NOT_TRADEABLE' || env?.code === 'FILTER_STALE') {
+    const reason = `${env.code}: ${env.reasons.join('; ')}`;
+    return {
+      valid: false, plan: null, gates: [], corePass: 0,
+      scenario: { blocked: true, reasons: [reason], sizeMultiplier: 0 },
+      risk: emptyRisk(), reasons: [reason], probe: false, env
+    };
+  }
 
   const atr = pack.structure.atr1h;
   const swing = pack.structure.swing6 ?? pack.structure.swing20;
   if (!atr || !swing) {
-    return { valid: false, plan: null, gates: [], corePass: 0, scenario: { blocked: true, reasons: ['thiếu ATR/swing'], sizeMultiplier: 0 }, risk: emptyRisk, reasons: ['thiếu ATR/swing'] };
+    return { valid: false, plan: null, gates: [], corePass: 0, scenario: { blocked: true, reasons: ['thiếu ATR/swing'], sizeMultiplier: 0 }, risk: emptyRisk(), reasons: ['thiếu ATR/swing'], probe: false, env };
   }
 
   const tick = pack.contract?.tickSize ?? 0;
   const step = pack.contract?.stepSize ?? 0;
-  let entry = side === 1 ? pack.price.ask : pack.price.bid;
+  // Maker entry: buy at bid, sell at ask. Crossing the spread would make this a taker order.
+  let entry = side === 1 ? pack.price.bid : pack.price.ask;
   if (!(entry > 0)) entry = pack.price.last;
   entry = roundPrice(entry, tick);
 
@@ -121,13 +150,16 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     }
   }
   if (side === 1 ? sl >= entry : sl <= entry) {
-    return { valid: false, plan: null, gates: [], corePass: 0, scenario: { blocked: true, reasons: ['SL sai phía'], sizeMultiplier: 0 }, risk: emptyRisk, reasons: ['SL sai phía'] };
+    return { valid: false, plan: null, gates: [], corePass: 0, scenario: { blocked: true, reasons: ['SL sai phía'], sizeMultiplier: 0 }, risk: emptyRisk(), reasons: ['SL sai phía'], probe: false, env };
   }
 
   const stopDist = Math.abs(entry - sl);
   const stopPct = (stopDist / entry) * 100;
 
-  const contextGate = pack.class === 'crypto' ? gateSession(pack) : gateVol(pack);
+  // Context gates come from the rule set: crypto 4-8h/24-48h intentionally have no `sess`.
+  const contextGates: GateResult[] = [];
+  if (ruleset.includes('sess')) contextGates.push(gateSession(pack));
+  if (ruleset.includes('vol')) contextGates.push(gateVol(pack));
   const coreGates = [
     gateData(pack),
     gateTrend(pack, side),
@@ -136,7 +168,7 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     gateReach(pack, stopPct, bucket),
     gateRR(stopPct, bucket),
     gateCorr(pack, side),
-    contextGate
+    ...contextGates
   ];
   const extras: GateResult[] = [];
   if (ruleset.includes('mag0')) extras.push(gateMagnet(pack, side, sl, 0));
@@ -144,7 +176,11 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
 
   const gates = [...coreGates, ...extras];
   const corePass = coreGates.filter((gate) => gate.pass).length;
-  const scenario = checkScenarios(pack, { fundingMinutes: request.fundingMinutes, gap: request.gap });
+  const funding = pack.derivatives.funding;
+  const fundingMinutes = request.fundingMinutes ?? (
+    funding ? Math.max(0, (funding.nextFundingTime - pack.ts) / 60_000) : undefined
+  );
+  const scenario = checkScenarios(pack, { fundingMinutes, gap: request.gap });
 
   const risk = computeRisk({
     stopPct,
@@ -157,14 +193,15 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     openPositions: request.openPositions
   });
 
-  const probe = bucket === '2h';
+  const probe = bucket === '2h' || env?.probeOnly === true;
   let riskPct = risk.riskPct;
   if (probe) {
-    if ((request.probeCountToday ?? 0) >= RULES.probe2h.maxPerDay) {
+    if (bucket === '2h' && (request.probeCountToday ?? 0) >= RULES.probe2h.maxPerDay) {
       scenario.blocked = true;
       scenario.reasons.push(`2h probe đã dùng ${request.probeCountToday}/${RULES.probe2h.maxPerDay} hôm nay`);
     }
     riskPct = Math.min(riskPct, RULES.probe2h.riskPct);
+    if (env?.probeOnly) reasons.push(...env.reasons);
   }
   riskPct = riskPct * scenario.sizeMultiplier;
   if (riskPct < RULES.risk.minPct) {
@@ -195,11 +232,16 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
   const valid = gates.every((gate) => gate.pass) && !scenario.blocked && riskPct > 0 && pack.contract !== null
     && qty >= minQty && notional >= minNotional && notional <= notionalCap && margin <= marginCap;
 
+  // A failed evaluation must never hand callers a usable ticket.
+  if (!valid) return { valid, plan: null, gates, corePass, scenario, risk, reasons, probe, env };
+
   const plan: TradePlan = {
     symbol: pack.symbol,
     side,
     bucket,
     ruleset,
+    ruleVersion: RULES.version,
+    ruleHash: RULES_HASH,
     entry,
     sl,
     tp1,
@@ -216,7 +258,7 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     probe
   };
 
-  return { valid, plan, gates, corePass, scenario, risk, reasons };
+  return { valid, plan, gates, corePass, scenario, risk, reasons, probe, env };
 }
 
 export { clamp };
