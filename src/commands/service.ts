@@ -37,6 +37,8 @@ export interface CommandDeps {
   paper?: boolean;
   executor?: ExecutionService | null;
   killSwitch?: KillSwitch;
+  /** Price from EXEC_ENV at order time (demo mark/last can diverge from data env). */
+  execPrice?: (symbol: string, side: 1 | -1) => Promise<number | null>;
 }
 
 const sideFrom = (value: string | undefined): 1 | -1 | 0 => {
@@ -211,9 +213,10 @@ export class CommandService {
           tickSize: pack.contract.tickSize,
           stepSize: pack.contract.stepSize,
           minQty: pack.contract.minQty ?? 0,
+          maxQty: pack.contract.maxQty ?? undefined,
           minNotional: pack.contract.minNotional
         },
-        marketPrice: price
+        marketPrice: (await this.deps.execPrice?.(stored.plan.symbol, stored.plan.side).catch(() => null)) || price
       });
       if (!execution.ok) {
         return { ok: false, code: execution.code, reply: `${execution.code}: ${execution.reasons.slice(0, 3).join('; ')}`, data: execution };

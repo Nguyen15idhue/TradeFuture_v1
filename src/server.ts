@@ -70,6 +70,13 @@ const commandService = new CommandService({
   paper: config.execMode !== 'live',
   executor,
   killSwitch,
+  execPrice: async (symbol, side) => {
+    const raw = await clients[config.execEnv].getBookTicker(symbol);
+    const row = Array.isArray(raw) ? raw[0] : raw;
+    if (!row) return null;
+    const value = side === 1 ? Number(row.askPrice) : Number(row.bidPrice);
+    return Number.isFinite(value) && value > 0 ? value : null;
+  },
   aiReview: async (pack, planResult) => runAiReview({
     pack,
     planResult,

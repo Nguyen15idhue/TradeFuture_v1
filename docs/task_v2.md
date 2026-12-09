@@ -620,6 +620,8 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9
 - **Playwright (Chrome) e2e**: `ok=true`, title `Tổng quan · Market Copilot`, placeholder `/help...`.
 - Mặc định `EXEC_MODE=paper`; live cần `EXEC_MODE=live` + API key. Monitor mặc định tắt (`MONITOR_ENABLED=false`).
 
+**Review 2026-12-09:** algo SL/TP giờ verify theo `clientAlgoId` của từng plan — algo mồ côi không còn che được thiếu SL/TP (executor + monitor); fail-safe đóng lệnh **chỉ hủy algo khi đóng thành công**, nếu đóng lỗi thì giữ nguyên SL/TP và báo `FAILSAFE_CLOSE_FAILED`/`CLOSE_FAILED`, plan vẫn `ENTERED_LIVE` để tick sau thử lại; thêm kiểm tra `maxQty` từ exec env; live fallback dùng **giá book của EXEC_ENV** (bid/ask) thay vì giá từ data env; AlertBus ghi `env=config.execEnv`; monitor interval bắt lỗi polling. **136 test pass.**
+
 ---
 
 # P7. Journal & analytics

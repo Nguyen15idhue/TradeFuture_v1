@@ -2,6 +2,7 @@ import type { PrivateClient, PositionRow, AlgoRow } from '../exchange/private.js
 import type { PlanStore, StoredPlan } from '../commands/planStore.js';
 import type { AlertBus } from '../alerts.js';
 import type { KillSwitch } from './killSwitch.js';
+import { logger } from '../util/logger.js';
 
 export interface MonitorDeps {
   client: PrivateClient;
@@ -35,7 +36,10 @@ export class Monitor {
 
   start(): void {
     if (this.timer) return;
-    this.timer = setInterval(() => { void this.tick(); }, this.intervalMs);
+    this.timer = setInterval(() => {
+      // A failed API poll must never become an unhandled rejection that kills the process.
+      this.tick().catch((error: unknown) => logger.warn('monitor_tick_failed', { error }));
+    }, this.intervalMs);
     this.timer.unref?.();
   }
 
@@ -68,7 +72,11 @@ export class Monitor {
         alerts++;
         continue;
       }
-      const planAlgos = algos.filter((algo) => algo.symbol === stored.plan.symbol);
+      const symbolAlgos = algos.filter((algo) => algo.symbol === stored.plan.symbol);
+      const expectedIds = ['sl', 'tp1', 'tp2'].map((suffix) => `${stored.id}-${suffix}`.slice(0, 32));
+      const identified = symbolAlgos.filter((algo) => algo.clientAlgoId && expectedIds.includes(algo.clientAlgoId));
+      // Older API/mocks may not expose clientAlgoId — fall back to symbol count.
+      const planAlgos = identified.length > 0 ? identified : symbolAlgos;
       if (planAlgos.length < 3) {
         await this.deps.alerts.raise({ severity: 'critical', kind: 'SLTP_MISSING', symbol: stored.plan.symbol, message: `chỉ còn ${planAlgos.length}/3 algo`, payload: { planId: stored.id } });
         alerts++;
@@ -125,7 +133,19 @@ export class Monitor {
 
   private async closePlan(stored: StoredPlan, position: PositionRow, planAlgos: AlgoRow[], reason: string): Promise<void> {
     const amount = Number(position.positionAmt);
-    try { await this.deps.client.closePosition(stored.plan.symbol, amount); } catch { /* best effort */ }
+    let closed = false;
+    try {
+      await this.deps.client.closePosition(stored.plan.symbol, amount);
+      closed = true;
+    } catch { /* keep SL/TP if the close failed */ }
+    if (!closed) {
+      await this.deps.alerts.raise({
+        severity: 'critical', kind: 'CLOSE_FAILED', symbol: stored.plan.symbol,
+        message: `đóng ${stored.plan.symbol} (${reason}) THẤT BẠI - giữ nguyên SL/TP`,
+        payload: { planId: stored.id, amount, reason }
+      });
+      return; // stay ENTERED_LIVE so the next tick retries; never strip protection
+    }
     for (const algo of planAlgos) {
       try { await this.deps.client.cancelAlgo(stored.plan.symbol, algo.algoId); } catch { /* ignore */ }
     }

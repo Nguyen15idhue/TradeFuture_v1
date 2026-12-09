@@ -71,7 +71,7 @@ export interface FactPack {
     session: SessionInfo;
     newsRisk: boolean;
   };
-  contract: { tickSize: number; stepSize: number; minQty?: number; minNotional: number; maxLeverage: number | null } | null;
+  contract: { tickSize: number; stepSize: number; minQty?: number; maxQty?: number | null; minNotional: number; maxLeverage: number | null } | null;
   hash: string;
   valid: boolean;
   missing: string[];
@@ -309,6 +309,7 @@ export class FactPackService {
             tickSize: meta.filters.tickSize,
             stepSize: meta.filters.stepSize,
             minQty: meta.filters.minQty,
+            maxQty: meta.filters.maxQty,
             minNotional: meta.filters.minNotional,
             maxLeverage: meta.maxLeverage
           }

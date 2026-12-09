@@ -104,6 +104,8 @@ const makeService = (overrides: {
   plans?: PlanStore;
   withPresence?: boolean;
   symbol?: string;
+  executor?: ConstructorParameters<typeof CommandService>[0]['executor'];
+  execPrice?: ConstructorParameters<typeof CommandService>[0]['execPrice'];
 } = {}) => {
   const pack = basePack((p) => { if (overrides.symbol) p.symbol = overrides.symbol; });
   const factPack = { build: async () => pack } as unknown as FactPackService;
@@ -116,7 +118,8 @@ const makeService = (overrides: {
   const plans = overrides.plans ?? new PlanStore(false, () => NOW);
   return new CommandService({
     universe, factPack, plans, scanner, privateClient: null,
-    equity: 4855, paper: overrides.paper, aiReview: overrides.aiReview
+    equity: 4855, paper: overrides.paper, aiReview: overrides.aiReview,
+    executor: overrides.executor, execPrice: overrides.execPrice
   });
 };
 
@@ -159,6 +162,22 @@ test('enter rejects when risk budget is exhausted and does not mutate on live mo
   const liveId = (livePlan.data as { planId: string }).planId;
   assert.equal((await live.execute(`/enter ${liveId}`)).code, 'LIVE_EXECUTION_NOT_READY');
   assert.equal(livePlans.get(liveId)?.status, 'NEW');
+});
+
+test('live enter uses exec-env price at order time, not the data-env price', async () => {
+  let seen = 0;
+  const executor = {
+    execute: async (input: { marketPrice: number }) => {
+      seen = input.marketPrice;
+      return { ok: true, filledQty: 1, avgPrice: input.marketPrice, slippagePct: 0, algos: 3, reasons: [] };
+    }
+  } as unknown as ConstructorParameters<typeof CommandService>[0]['executor'];
+  const service = makeService({ paper: false, executor, execPrice: async () => 123.45 });
+  const created = await service.execute('/plan BTCUSDT 8 long');
+  const id = (created.data as { planId: string }).planId;
+  const result = await service.execute(`/enter ${id}`);
+  assert.equal(result.ok, true);
+  assert.equal(seen, 123.45);
 });
 
 test('order writes are never retried by the private client', async () => {

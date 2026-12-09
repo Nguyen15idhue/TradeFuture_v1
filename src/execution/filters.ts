@@ -4,6 +4,7 @@ export interface ContractFilters {
   tickSize: number;
   stepSize: number;
   minQty: number;
+  maxQty?: number;
   minNotional: number;
 }
 
@@ -35,6 +36,9 @@ export function validatePlanOrder(plan: TradePlan, filters: ContractFilters): Va
   const qty = roundDown(plan.qty, filters.stepSize);
 
   if (qty < filters.minQty) reasons.push(`qty ${qty} < minQty ${filters.minQty}`);
+  if (filters.maxQty !== undefined && filters.maxQty > 0 && qty > filters.maxQty) {
+    reasons.push(`qty ${qty} > maxQty ${filters.maxQty}`);
+  }
   if (qty * entry < filters.minNotional) reasons.push(`notional ${(qty * entry).toFixed(2)} < minNotional ${filters.minNotional}`);
   if (plan.side === 1 ? !(sl < entry && tp1 > entry && tp2 > tp1) : !(sl > entry && tp1 < entry && tp2 < tp1)) {
     reasons.push('entry/SL/TP sai thứ tự');

@@ -1,5 +1,6 @@
 import type { Pool } from 'mysql2/promise';
 import { pool } from './db.js';
+import { config } from './config.js';
 import { logger } from './util/logger.js';
 
 export type AlertSeverity = 'info' | 'warn' | 'critical';
@@ -47,7 +48,7 @@ export class AlertBus {
     try {
       await this.db.execute(
         'INSERT INTO alerts (env, ts, severity, kind, symbol, message, payload) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        ['exec', alert.ts, alert.severity, alert.kind, alert.symbol ?? null, alert.message, JSON.stringify(alert.payload ?? {})]
+        [config.execEnv, alert.ts, alert.severity, alert.kind, alert.symbol ?? null, alert.message, JSON.stringify(alert.payload ?? {})]
       );
     } catch (error) {
       logger.warn('alert_db_failed', { kind: alert.kind, error });

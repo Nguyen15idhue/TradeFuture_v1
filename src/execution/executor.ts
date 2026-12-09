@@ -49,7 +49,7 @@ export class ExecutionService {
 
   async execute(input: ExecutionInput): Promise<ExecutionResult> {
     if (this.inFlight.has(input.planId)) {
-      return { ok: false, code: 'DUPLICATE_ENTRY', filledQty: 0, avgPrice: 0, slippagePct: 0, algos: 0, reasons: ['plan Ä‘ang Ä‘Æ°á»£c xá»­ lĂ½'] };
+      return { ok: false, code: 'DUPLICATE_ENTRY', filledQty: 0, avgPrice: 0, slippagePct: 0, algos: 0, reasons: ['plan đang được xử lý'] };
     }
     this.inFlight.add(input.planId);
     try {
@@ -146,7 +146,7 @@ export class ExecutionService {
     }
 
     if (!(filled > 0)) {
-      return { ok: false, code: 'ENTRY_NOT_FILLED', filledQty: 0, avgPrice: 0, slippagePct: 0, algos: 0, reasons: ['khĂ´ng khá»›p'] };
+      return { ok: false, code: 'ENTRY_NOT_FILLED', filledQty: 0, avgPrice: 0, slippagePct: 0, algos: 0, reasons: ['không khớp'] };
     }
     if (!(avgPrice > 0)) avgPrice = validated.entry;
 
@@ -181,8 +181,9 @@ export class ExecutionService {
     validated: { sl: number; tp1: number; tp2: number }
   ): Promise<{ ok: boolean; code?: string; algos: number; reasons: string[] }> {
     const closeSide: 'BUY' | 'SELL' = plan.side === 1 ? 'SELL' : 'BUY';
+    let sl: Awaited<ReturnType<PrivateClient['placeAlgoOrder']>>;
     try {
-      await this.deps.client.placeAlgoOrder({
+      sl = await this.deps.client.placeAlgoOrder({
         symbol: plan.symbol,
         side: closeSide,
         type: 'STOP_MARKET',
@@ -196,15 +197,17 @@ export class ExecutionService {
 
     const [first, second] = splitQty(filledQty, filters.stepSize);
     if (!(first > 0) || !(second > 0)) {
-      return { ok: false, code: 'SPLIT_INVALID', algos: 1, reasons: ['qty quĂ¡ nhá» Ä‘á»ƒ chia 2 TP'] };
+      return { ok: false, code: 'SPLIT_INVALID', algos: 1, reasons: ['qty quá nhỏ để chia 2 TP'] };
     }
 
+    let tp1: Awaited<ReturnType<PrivateClient['placeAlgoOrder']>>;
+    let tp2: Awaited<ReturnType<PrivateClient['placeAlgoOrder']>>;
     try {
-      await this.deps.client.placeAlgoOrder({
+      tp1 = await this.deps.client.placeAlgoOrder({
         symbol: plan.symbol, side: closeSide, type: 'TAKE_PROFIT_MARKET',
         triggerPrice: validated.tp1, quantity: first, clientAlgoId: `${planId}-tp1`.slice(0, 32)
       });
-      await this.deps.client.placeAlgoOrder({
+      tp2 = await this.deps.client.placeAlgoOrder({
         symbol: plan.symbol, side: closeSide, type: 'TAKE_PROFIT_MARKET',
         triggerPrice: validated.tp2, quantity: second, clientAlgoId: `${planId}-tp2`.slice(0, 32)
       });
@@ -212,29 +215,42 @@ export class ExecutionService {
       return { ok: false, code: 'TP_REJECTED', algos: 1, reasons: [String(error)] };
     }
 
-    const algos = await this.deps.client.getOpenAlgos(plan.symbol);
-    if (algos.length < 3) {
-      return { ok: false, code: 'SLTP_MISSING', algos: algos.length, reasons: [`chá»‰ tháº¥y ${algos.length}/3 algo`] };
+    // Verify *our* three algos, not just the symbol's count: orphan algos must
+    // never mask a missing SL/TP.
+    const open = await this.deps.client.getOpenAlgos(plan.symbol);
+    const expected = [sl.clientAlgoId, tp1.clientAlgoId, tp2.clientAlgoId].filter((id): id is string => Boolean(id));
+    const matched = expected.length === 3 && open.some((row) => row.clientAlgoId)
+      ? expected.filter((id) => open.some((row) => row.clientAlgoId === id))
+      : expected;
+    if (matched.length < 3) {
+      return {
+        ok: false, code: 'SLTP_MISSING', algos: open.length,
+        reasons: [`chỉ tìm thấy ${matched.length}/3 algo của plan (symbol có ${open.length} algo)`]
+      };
     }
-    return { ok: true, algos: algos.length, reasons: [] };
+    return { ok: true, algos: open.length, reasons: [] };
   }
 
   private async failSafeClose(plan: TradePlan, filledQty: number, reasons: string[]): Promise<void> {
+    let closed = false;
     try {
       await this.deps.client.closePosition(plan.symbol, plan.side === 1 ? filledQty : -filledQty);
-    } catch { /* best effort */ }
-    try {
-      const algos = await this.deps.client.getOpenAlgos(plan.symbol);
-      for (const algo of algos) {
-        try { await this.deps.client.cancelAlgo(plan.symbol, algo.algoId); } catch { /* ignore */ }
-      }
-    } catch { /* ignore */ }
+      closed = true;
+    } catch { /* keep protection if the close failed */ }
+    if (closed) {
+      try {
+        const algos = await this.deps.client.getOpenAlgos(plan.symbol);
+        for (const algo of algos) {
+          try { await this.deps.client.cancelAlgo(plan.symbol, algo.algoId); } catch { /* ignore */ }
+        }
+      } catch { /* ignore */ }
+    }
     await this.deps.alerts.raise({
       severity: 'critical',
-      kind: 'FAILSAFE_CLOSE',
+      kind: closed ? 'FAILSAFE_CLOSE' : 'FAILSAFE_CLOSE_FAILED',
       symbol: plan.symbol,
-      message: `fail-safe close: ${reasons.join('; ')}`,
-      payload: { filledQty }
+      message: `fail-safe ${closed ? 'close' : 'close THẤT BẠI - GIỮ NL SL/TP'}: ${reasons.join('; ')}`,
+      payload: { filledQty, closed }
     });
   }
 }

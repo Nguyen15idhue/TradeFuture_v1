@@ -26,6 +26,7 @@ export interface AlgoRow {
   triggerPrice: string;
   quantity: string;
   algoStatus: string;
+  clientAlgoId?: string;
 }
 
 export interface OrderRequest {

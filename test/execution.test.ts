@@ -27,7 +27,9 @@ class FakeClient implements PrivateClient {
   constructor(
     public fill: 'full' | 'partial' | 'zero' | 'fallback' = 'full',
     public failSl = false,
-    public failTp = false
+    public failTp = false,
+    public failClose = false,
+    public orphanOnly = false
   ) {}
 
   async getBalance() { return []; }
@@ -65,14 +67,19 @@ class FakeClient implements PrivateClient {
       orderType: request.type,
       triggerPrice: String(request.triggerPrice),
       quantity: String(request.quantity ?? 0),
-      algoStatus: 'NEW'
+      algoStatus: 'NEW',
+      clientAlgoId: request.clientAlgoId
     };
-    this.algos.push(algo);
+    if (!this.orphanOnly) this.algos.push(algo);
     return algo;
   }
   async cancelAlgo(_symbol: string, algoId: number) { this.cancelled += 1; this.algos = this.algos.filter((algo) => algo.algoId !== algoId); return {}; }
   async cancelOrder(_symbol: string, orderId: number) { this.cancelled += 1; const order = this.orders.find((row) => row.orderId === orderId); if (order) order.status = 'CANCELED'; return {}; }
-  async closePosition() { this.closed += 1; return {}; }
+  async closePosition() {
+    if (this.failClose) throw new Error('close rejected');
+    this.closed += 1;
+    return {};
+  }
   async closeSymbol() { this.closed += 1; return { closed: true, cancelledAlgos: 0, remainingAlgos: 0 }; }
 }
 
@@ -123,6 +130,34 @@ test('zero fill falls back to marketable limit', async () => {
   assert.equal(client.placed, 2);
 });
 
+test('orphan algos cannot mask a missing SL/TP', async () => {
+  const client = new FakeClient('full', false, false, false, true);
+  client.algos = [1, 2, 3].map((algoId) => ({
+    algoId, symbol: 'BTCUSDT', orderType: 'STOP_MARKET', triggerPrice: '0', quantity: '0',
+    algoStatus: 'NEW', clientAlgoId: `orphan-${algoId}`
+  }));
+  const service = new ExecutionService({ client, alerts: new AlertBus(() => NOW, 5000, fakeDb), pollMs: 1, maxWaitMs: 2, sleep: async () => {} });
+  const result = await service.execute({ plan: plan(), planId: 'pln_orphan', filters, marketPrice: 100 });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'SLTP_MISSING');
+  assert.equal(client.closed, 1);
+});
+
+test('fail-safe close keeps SL/TP when the close itself fails', async () => {
+  const client = new FakeClient('full', true, false, true);
+  const service = new ExecutionService({ client, alerts: new AlertBus(() => NOW, 5000, fakeDb), pollMs: 1, maxWaitMs: 2, sleep: async () => {} });
+  const result = await service.execute({ plan: plan(), planId: 'pln_closefail', filters, marketPrice: 100 });
+  assert.equal(result.ok, false);
+  assert.equal(client.closed, 0);
+  assert.equal(client.cancelled, 0);
+});
+
+test('filter validation enforces maxQty', () => {
+  const result = validatePlanOrder(plan(), { ...filters, maxQty: 0.001 });
+  assert.equal(result.ok, false);
+  assert.ok(result.reasons.some((reason) => reason.includes('maxQty')));
+});
+
 const livePlan = (store: PlanStore, target: TradePlan): string => {
   const stored = store.create(target, 10 * 60_000, true);
   store.markLive(stored.id, target.entry);
@@ -148,6 +183,20 @@ test('monitor closes at time stop and removes algos', async () => {
   assert.ok(result.actions.some((action) => action.startsWith('TIME_STOP')));
   assert.equal(store.get(id)?.status, 'CANCELLED');
   assert.equal(client.closed, 1);
+});
+
+test('monitor keeps position and SL/TP alive when close fails', async () => {
+  let now = NOW;
+  const store = new PlanStore(false, () => now);
+  const target = { ...plan(), timeStop: NOW - 1 };
+  const id = livePlan(store, target);
+  const client = new FakeClient('full', false, false, true);
+  client.positions = [position(target.entry, target.entry)];
+  const alerts = new AlertBus(() => now, 5000, fakeDb);
+  const monitor = new Monitor({ client, plans: store, alerts, killSwitch: new KillSwitch(), now: () => now });
+  await monitor.tick();
+  assert.equal(store.get(id)?.status, 'ENTERED_LIVE');
+  assert.equal(client.cancelled, 0);
 });
 
 test('monitor 3h checkpoint closes a losing position', async () => {
