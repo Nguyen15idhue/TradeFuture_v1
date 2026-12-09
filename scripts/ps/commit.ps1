@@ -4,8 +4,8 @@
 
 . "$PSScriptRoot/_init.ps1"
 
-git add -A
-git commit -m $ThongDiep | Out-Null
+$add = git add -A 2>&1
+$commit = git commit -m $ThongDiep 2>&1
 if ($LASTEXITCODE -ne 0) {
   Write-Host "• Không có thay đổi để commit"
   exit 0
