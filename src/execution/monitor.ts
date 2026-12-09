@@ -26,6 +26,7 @@ export interface MonitorTickResult {
 export class Monitor {
   private timer: NodeJS.Timeout | null = null;
   private lastTickAt = 0;
+  private readonly tp1Hits = new Set<string>();
   private readonly now: () => number;
   private readonly intervalMs: number;
   private readonly checkpointMs: number;
@@ -83,6 +84,14 @@ export class Monitor {
         await this.deps.alerts.raise({ severity: 'critical', kind: 'SLTP_MISSING', symbol: stored.plan.symbol, message: `chỉ còn ${planAlgos.length}/3 algo`, payload: { planId: stored.id } });
         alerts++;
       }
+
+      // TP1 may have filled between ticks: mark reached TP1 or its algo vanished.
+      const mark = Number(position.markPrice);
+      const markHit = stored.plan.side === 1 ? mark >= stored.plan.tp1 : mark <= stored.plan.tp1;
+      const hasAlgoIds = planAlgos.some((algo) => Boolean(algo.clientAlgoId));
+      const tp1Id = `${stored.id}-tp1`.slice(0, 32);
+      const tp1Gone = hasAlgoIds && !planAlgos.some((algo) => algo.clientAlgoId === tp1Id);
+      if (markHit || tp1Gone) this.tp1Hits.add(stored.id);
 
       const now = this.now();
       if (now >= stored.plan.timeStop) {
@@ -165,13 +174,14 @@ export class Monitor {
       playbook: stored.plan.ruleset.join('+'),
       horizon: stored.plan.bucket,
       r: this.rMultiple(stored, position),
-      tp1Hit: false,
+      tp1Hit: this.tp1Hits.has(stored.id),
       reason,
       slippagePct: slip,
       entry,
       exit,
       atrPct: stored.plan.atrPct ?? 0
     }, stored.id);
+    this.tp1Hits.delete(stored.id);
     await this.deps.alerts.raise({
       severity: 'warn',
       kind: reason,

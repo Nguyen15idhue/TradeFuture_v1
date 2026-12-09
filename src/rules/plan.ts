@@ -66,7 +66,7 @@ export interface TradePlan {
   ruleset: string[];
   ruleVersion: string;
   ruleHash: string;
-  assetClass?: 'crypto' | 'tradfi';
+  assetClass: 'crypto' | 'tradfi';
   atrPct?: number;
   entry: number;
   sl: number;
@@ -239,12 +239,12 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
 
   const plan: TradePlan = {
     symbol: pack.symbol,
+    assetClass: pack.class,
     side,
     bucket,
     ruleset,
     ruleVersion: RULES.version,
     ruleHash: RULES_HASH,
-    assetClass: pack.class,
     atrPct: pack.structure.atr1hPct ?? undefined,
     entry,
     sl,

@@ -22,6 +22,14 @@ test('journal is append-only, ordered and exportable', async () => {
   assert.equal(json.length, 2);
 });
 
+test('journal keeps an entry in memory when the DB write fails', async () => {
+  const failingDb = { execute: async () => { throw new Error('db down'); }, query: async () => [[]] } as any;
+  const journal = new Journal(failingDb, () => NOW);
+  const entry = await journal.append('trade_closed', { symbol: 'BTCUSDT', r: -1 });
+  assert.ok(entry.id > 0);
+  assert.equal((await journal.list({ kind: 'trade_closed' })).length, 1);
+});
+
 test('journal CSV escapes quotes', async () => {
   const journal = makeJournal();
   await journal.append('note', { text: 'he said "go"' });

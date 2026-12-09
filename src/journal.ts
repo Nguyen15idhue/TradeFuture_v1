@@ -53,7 +53,9 @@ export class Journal {
       entry.id = Number((result as { insertId?: number }).insertId ?? 0);
     } catch (error) {
       logger.warn('journal_append_failed', { kind, error });
-      entry.id = 0;
+      // Never silently lose a trade: keep it in memory for this process.
+      entry.id = this.nextId++;
+      this.memory.push(entry);
     }
     return entry;
   }
@@ -83,7 +85,7 @@ export class Journal {
       `SELECT id, ts, env, kind, ref_id AS refId, payload FROM journal WHERE ${where.join(' AND ')} ORDER BY ts DESC LIMIT ?`,
       params
     );
-    return (rows as Array<Record<string, unknown>>).map((row) => ({
+    const persisted = (rows as Array<Record<string, unknown>>).map((row) => ({
       id: Number(row.id),
       ts: Number(row.ts),
       env: String(row.env),
@@ -91,6 +93,12 @@ export class Journal {
       refId: row.refId ? String(row.refId) : undefined,
       payload: typeof row.payload === 'string' ? JSON.parse(row.payload) : (row.payload as Record<string, unknown>) ?? {}
     })).reverse();
+    // Include entries that could not be persisted (DB down) so they are not lost.
+    const remembered = this.memory.filter((entry) => (!filter.kind || entry.kind === filter.kind)
+      && (!filter.symbol || entry.payload.symbol === filter.symbol)
+      && (filter.from === undefined || entry.ts >= filter.from)
+      && (filter.to === undefined || entry.ts <= filter.to));
+    return [...persisted, ...remembered].slice(-limit);
   }
 
   exportCsv(entries: JournalEntry[]): string {

@@ -670,6 +670,10 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9
 - **Playwright (Chrome)**: `ok=true`, tab Nhật ký render 8 thẻ metrics + link CSV/JSON.
 - Bảo mật: `/api/journal` không token → **401**.
 
+**Review 2026-12-09:** `trade_closed` không còn ghi `tp1Hit:false` cứng — Monitor theo dõi mark vượt TP1 / algo TP1 biến mất để đánh dấu đúng, nếu không edge bị metric giả tạo và mọi cell ≥30 lệnh sẽ bị calibrate tắt; `TradePlan.assetClass` thành bắt buộc để metrics/calibration tách đúng crypto vs TradFi (trước đó fallback 'crypto'); journal gặp lỗi DB vẫn giữ entry trong memory và `list()` trả cả phần đó (không mất trade); bỏ field `assetClass` trùng trong `TradePlan`. **145 test pass.**
+
+**Hạn chế đã biết:** SL/TP do sàn khớp chưa được ghi thành `trade_closed` nên `slRate` vẫn 0; `PF=Infinity` khi không có lỗ được serialize thành `null` trong JSON; cell `disabled` mới chỉ là cảnh báo/chưa chặn plan (đúng thiết kế "không tự đổi rule").
+
 ---
 
 # P8. UI

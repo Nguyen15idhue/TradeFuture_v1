@@ -9,6 +9,7 @@ import { AlertBus } from '../src/alerts.js';
 import { KillSwitch } from '../src/execution/killSwitch.js';
 import { Monitor } from '../src/execution/monitor.js';
 import { PlanStore } from '../src/commands/planStore.js';
+import { Journal } from '../src/journal.js';
 import type { Pool } from 'mysql2/promise';
 
 const plan = (): TradePlan => validPlan(basePack()).plan!;
@@ -197,6 +198,26 @@ test('monitor keeps position and SL/TP alive when close fails', async () => {
   await monitor.tick();
   assert.equal(store.get(id)?.status, 'ENTERED_LIVE');
   assert.equal(client.cancelled, 0);
+});
+
+test('monitor journals real TP1 hit and asset class on close', async () => {
+  let now = NOW;
+  const store = new PlanStore(false, () => now);
+  const target = { ...plan(), timeStop: NOW - 1, assetClass: 'tradfi' as const };
+  const id = livePlan(store, target);
+  const client = new FakeClient('full');
+  client.positions = [position(target.entry, target.tp1 + 1)];
+  const journal = new Journal(null, () => now);
+  const monitor = new Monitor({
+    client, plans: store, alerts: new AlertBus(() => now, 5000, fakeDb),
+    killSwitch: new KillSwitch(), now: () => now, journal
+  });
+  await monitor.tick();
+  const closed = (await journal.list({ kind: 'trade_closed' }))[0];
+  assert.ok(closed);
+  assert.equal(closed.payload.tp1Hit, true);
+  assert.equal(closed.payload.class, 'tradfi');
+  assert.equal(store.get(id)?.status, 'CANCELLED');
 });
 
 test('monitor 3h checkpoint closes a losing position', async () => {

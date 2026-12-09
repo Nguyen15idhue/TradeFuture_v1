@@ -8,7 +8,7 @@ import type { TradePlan } from '../src/rules/plan.js';
 const NOW = 1_000_000;
 
 const plan = (entry = 100): TradePlan => ({
-  symbol: 'BTCUSDT', side: 1, bucket: '4-8h', ruleset: ['trend4'], ruleVersion: '2.0.0', ruleHash: 'h',
+  symbol: 'BTCUSDT', assetClass: 'crypto', side: 1, bucket: '4-8h', ruleset: ['trend4'], ruleVersion: '2.0.0', ruleHash: 'h',
   entry, sl: 98.7, tp1: 101.3, tp2: 102.6, qty: 1, stopPct: 1.3, feeR: 0.077, riskPct: 1, riskUsdt: 48,
   notional: 100, margin: 20, timeStop: 0, expiresAt: Date.now() + 300_000, probe: false
 });
