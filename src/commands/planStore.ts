@@ -12,6 +12,8 @@ export interface StoredPlan {
   createdAt: number;
   expiresAt: number;
   status: PlanStatus;
+  approved: boolean;
+  aiVerdict?: string;
   enteredAt?: number;
   entryPrice?: number;
   result?: string;
@@ -32,14 +34,15 @@ export class PlanStore {
     private readonly now: () => number = Date.now
   ) {}
 
-  create(plan: TradePlan, ttlMs = 5 * 60_000): StoredPlan {
+  create(plan: TradePlan, ttlMs = 5 * 60_000, approved = false): StoredPlan {
     const now = this.now();
     const stored: StoredPlan = {
       id: `pln_${randomUUID().replace(/-/g, '').slice(0, 12)}`,
       plan,
       createdAt: now,
       expiresAt: Math.min(now + ttlMs, plan.expiresAt || now + ttlMs),
-      status: 'NEW'
+      status: 'NEW',
+      approved
     };
     this.plans.set(stored.id, stored);
     if (this.persist) void this.save(stored);
@@ -58,6 +61,10 @@ export class PlanStore {
   enter(id: string, currentPrice: number): EnterResult {
     const stored = this.plans.get(id);
     if (!stored) return { ok: false, code: 'PLAN_NOT_FOUND' };
+    if (!stored.approved) return { ok: false, code: 'PLAN_NOT_APPROVED', stored };
+    if (stored.status === 'CANCELLED' || stored.status === 'EXPIRED') {
+      return { ok: false, code: `PLAN_${stored.status}`, stored };
+    }
     if (stored.status === 'ENTERED_PAPER' || stored.status === 'ENTERED_LIVE') {
       return { ok: true, already: true, stored };
     }

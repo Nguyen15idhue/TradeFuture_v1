@@ -5,7 +5,7 @@ import { answerFromPack, resolveSymbol } from '../src/commands/ask.js';
 import { UniverseScanner } from '../src/commands/scan.js';
 import { CommandService } from '../src/commands/service.js';
 import { PlanStore } from '../src/commands/planStore.js';
-import { signQuery } from '../src/exchange/private.js';
+import { createPrivateClient, signQuery } from '../src/exchange/private.js';
 import type { BinanceClient } from '../src/binance.js';
 import type { UniverseEntry } from '../src/universe.js';
 import type { FactPackService } from '../src/factpack.js';
@@ -96,6 +96,98 @@ test('free text never becomes a command', async () => {
   });
   const result = await service.execute('mua BTC ngay');
   assert.equal(result.code, 'FREE_TEXT');
+});
+
+const makeService = (overrides: {
+  aiReview?: Parameters<typeof CommandService.prototype.constructor>[0]['aiReview'];
+  paper?: boolean;
+  plans?: PlanStore;
+  withPresence?: boolean;
+  symbol?: string;
+} = {}) => {
+  const pack = basePack((p) => { if (overrides.symbol) p.symbol = overrides.symbol; });
+  const factPack = { build: async () => pack } as unknown as FactPackService;
+  const snapshot = { entries: [entry('BTCUSDT')], counts: { crypto: 1, tradfi: 0, total: 1 }, at: NOW };
+  const universe = {
+    get: async () => snapshot,
+    ...(overrides.withPresence ? { getBoth: async () => ({ data: snapshot, exec: snapshot }) } : {})
+  } as unknown as UniverseService;
+  const scanner = { scan: async () => [] } as unknown as ScannerType;
+  const plans = overrides.plans ?? new PlanStore(false, () => NOW);
+  return new CommandService({
+    universe, factPack, plans, scanner, privateClient: null,
+    equity: 4855, paper: overrides.paper, aiReview: overrides.aiReview
+  });
+};
+
+test('env guard blocks a plan for a symbol missing from the exec universe', async () => {
+  const service = makeService({ withPresence: true, symbol: 'BZUSDT' });
+  const result = await service.execute('/plan BZUSDT 8 long');
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'NO_TRADE');
+  assert.ok(JSON.stringify(result.data).includes('SYMBOL_NOT_TRADEABLE'));
+});
+
+test('AI VETO prevents plan creation; AI ENTER approves it', async () => {
+  const vetoed = makeService({ aiReview: async () => ({ decision: { verdict: 'VETO', reasons: ['critic'], requiresConfirm: false } }) });
+  const blocked = await vetoed.execute('/plan BTCUSDT 8 long');
+  assert.equal(blocked.code, 'AI_NOT_APPROVED');
+
+  const approved = makeService({ aiReview: async () => ({ decision: { verdict: 'ENTER', reasons: ['ok'], requiresConfirm: true } }) });
+  const created = await approved.execute('/plan BTCUSDT 8 long');
+  assert.equal(created.ok, true);
+  assert.equal((created.data as { aiVerdict?: string }).aiVerdict, 'ENTER');
+  const entered = await approved.execute(`/enter ${(created.data as { planId: string }).planId}`);
+  assert.ok(entered.reply.includes('PAPER_ENTERED'));
+});
+
+test('enter rejects when risk budget is exhausted and does not mutate on live mode', async () => {
+  const plans = new PlanStore(false, () => NOW);
+  const service = makeService({ plans });
+  for (let i = 0; i < 3; i++) {
+    const created = await service.execute('/plan BTCUSDT 8 long');
+    const id = (created.data as { planId: string }).planId;
+    assert.equal((await service.execute(`/enter ${id}`)).ok, true);
+  }
+  const extra = await service.execute('/plan BTCUSDT 8 long');
+  const extraId = (extra.data as { planId: string }).planId;
+  assert.equal((await service.execute(`/enter ${extraId}`)).code, 'RISK_BUDGET');
+
+  const livePlans = new PlanStore(false, () => NOW);
+  const live = makeService({ plans: livePlans, paper: false });
+  const livePlan = await live.execute('/plan BTCUSDT 8 long');
+  const liveId = (livePlan.data as { planId: string }).planId;
+  assert.equal((await live.execute(`/enter ${liveId}`)).code, 'LIVE_EXECUTION_NOT_READY');
+  assert.equal(livePlans.get(liveId)?.status, 'NEW');
+});
+
+test('order writes are never retried by the private client', async () => {
+  let calls = 0;
+  const fetchImpl = (async () => { calls++; return new Response('{"msg":"down"}', { status: 500 }); }) as unknown as typeof fetch;
+  const client = createPrivateClient({ baseUrl: 'https://example.test', apiKey: 'k', apiSecret: 's', fetchImpl });
+  await assert.rejects(() => client.closePosition('BTCUSDT', 1));
+  assert.equal(calls, 1);
+});
+
+test('closeSymbol closes the position before cancelling algos', async () => {
+  const calls: string[] = [];
+  const fetchImpl = (async (url: string) => {
+    if (url.includes('positionRisk')) {
+      calls.push('positions');
+      return new Response(JSON.stringify([{ symbol: 'BTCUSDT', positionAmt: '1', entryPrice: '100', markPrice: '100', unRealizedProfit: '0', leverage: '5', marginType: 'isolated', liquidationPrice: '0' }]), { status: 200 });
+    }
+    if (url.includes('openAlgoOrders')) {
+      calls.push('algos');
+      return new Response(JSON.stringify([{ algoId: 1, symbol: 'BTCUSDT', orderType: 'STOP_MARKET', triggerPrice: '99', quantity: '1', algoStatus: 'NEW' }]), { status: 200 });
+    }
+    calls.push(url.includes('algoOrder') ? 'cancel' : 'close');
+    return new Response('{}', { status: 200 });
+  }) as unknown as typeof fetch;
+  const client = createPrivateClient({ baseUrl: 'https://example.test', apiKey: 'k', apiSecret: 's', fetchImpl });
+  const result = await client.closeSymbol('BTCUSDT');
+  assert.equal(result.closed, true);
+  assert.equal(result.cancelledAlgos, 1);
+  assert.equal(calls.indexOf('close') < calls.indexOf('cancel'), true);
 });
 
 test('signQuery is deterministic and signed', () => {

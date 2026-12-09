@@ -5,7 +5,7 @@ import { evaluatePlan, type PlanResult } from '../rules/plan.js';
 import { parseCommand, type ParsedCommand } from './parser.js';
 import type { PlanStore } from './planStore.js';
 import type { UniverseScanner } from './scan.js';
-import type { UniverseService } from '../universe.js';
+import { classifyUniverse, type UniverseService } from '../universe.js';
 import type { FactPackService } from '../factpack.js';
 import { answerFromPack, resolveSymbol } from './ask.js';
 
@@ -77,6 +77,22 @@ export class CommandService {
     }
   }
 
+  /** Feed P1 presence into P3 env guard so a plan cannot target a non-tradeable symbol. */
+  private async envFor(symbol: string) {
+    const universe = this.deps.universe as UniverseService & { getBoth?: () => Promise<{ data: { entries: import('../universe.js').UniverseEntry[]; at: number }; exec: { entries: import('../universe.js').UniverseEntry[]; at: number } }> };
+    if (typeof universe.getBoth !== 'function') return undefined;
+    const { data, exec } = await universe.getBoth();
+    return {
+      symbol,
+      dataEnv: config.dataEnv,
+      execEnv: config.execEnv,
+      execEntries: exec.entries,
+      dataEntries: data.entries,
+      presence: classifyUniverse(data.entries, exec.entries),
+      filtersAt: exec.at
+    };
+  }
+
   private async allSymbol(args: string[]): Promise<CommandResult> {
     const limitArg = args.find((arg) => arg.startsWith('--limit='));
     const snapshot = await this.deps.universe.get(config.execEnv);
@@ -103,9 +119,10 @@ export class CommandService {
     const hours = Number(args[1] ?? 8);
     if (!symbol) return { ok: false, code: 'SYMBOL_REQUIRED', reply: 'Dùng /onesymbol <SYMBOL> [giờ].' };
     const pack = await this.deps.factPack.build(symbol);
+    const env = await this.envFor(symbol);
     const results = [
-      evaluatePlan({ pack, side: 1, horizonHours: hours, equity: this.deps.equity ?? 4855 }),
-      evaluatePlan({ pack, side: -1, horizonHours: hours, equity: this.deps.equity ?? 4855 })
+      evaluatePlan({ pack, side: 1, horizonHours: hours, equity: this.deps.equity ?? 4855, env }),
+      evaluatePlan({ pack, side: -1, horizonHours: hours, equity: this.deps.equity ?? 4855, env })
     ];
     const valid = results.find((result) => result.valid);
     const chosen = valid ?? [...results].sort((a, b) => b.corePass - a.corePass)[0]!;
@@ -126,21 +143,37 @@ export class CommandService {
     const side = sideFrom(args[2]);
     if (!symbol || !Number.isFinite(hours)) return { ok: false, code: 'BAD_ARGS', reply: 'Dùng /plan <SYMBOL> <giờ> [long|short].' };
     const pack = await this.deps.factPack.build(symbol);
+    const env = await this.envFor(symbol);
     let result: PlanResult;
     if (side !== 0) {
-      result = evaluatePlan({ pack, side, horizonHours: hours, equity: this.deps.equity ?? 4855 });
+      result = evaluatePlan({ pack, side, horizonHours: hours, equity: this.deps.equity ?? 4855, env });
     } else {
-      const both = [1, -1].map((s) => evaluatePlan({ pack, side: s as 1 | -1, horizonHours: hours, equity: this.deps.equity ?? 4855 }));
+      const both = [1, -1].map((s) => evaluatePlan({ pack, side: s as 1 | -1, horizonHours: hours, equity: this.deps.equity ?? 4855, env }));
       result = both.find((item) => item.valid) ?? both.sort((a, b) => b.corePass - a.corePass)[0]!;
     }
     if (!result.valid || !result.plan) {
       return { ok: false, code: 'NO_TRADE', reply: planLine(result), data: { gates: result.gates, reasons: result.reasons } };
     }
-    const stored = this.deps.plans.create(result.plan);
+    // A plan is not enterable until AI has reviewed it (P4-07 requiresConfirm).
+    let aiVerdict: string | undefined;
+    if (this.deps.aiReview) {
+      const review = await this.deps.aiReview(pack, result);
+      aiVerdict = review.decision.verdict;
+      if (review.decision.verdict !== 'ENTER') {
+        return {
+          ok: false,
+          code: 'AI_NOT_APPROVED',
+          reply: `AI ${review.decision.verdict}: ${review.decision.reasons.slice(0, 3).join('; ')}`,
+          data: { gates: result.gates, reasons: review.decision.reasons, ai: review.decision }
+        };
+      }
+    }
+    const stored = this.deps.plans.create(result.plan, 5 * 60_000, true);
+    stored.aiVerdict = aiVerdict;
     return {
       ok: true,
-      reply: `${planLine(result)}\nplanId ${stored.id} (TTL 5 phút)`,
-      data: { planId: stored.id, plan: stored.plan, expiresAt: stored.expiresAt }
+      reply: `${planLine(result)}\nplanId ${stored.id} (TTL 5 phút)${aiVerdict ? ` | AI ${aiVerdict}` : ''}`,
+      data: { planId: stored.id, plan: stored.plan, expiresAt: stored.expiresAt, aiVerdict }
     };
   }
 
@@ -148,6 +181,14 @@ export class CommandService {
     const planId = args[0] ?? '';
     const stored = this.deps.plans.get(planId);
     if (!stored) return { ok: false, code: 'PLAN_NOT_FOUND', reply: `Không có plan ${planId}.` };
+    if (this.deps.paper === false) {
+      return { ok: false, code: 'LIVE_EXECUTION_NOT_READY', reply: 'Live execution thuộc P6; hiện chỉ paper.' };
+    }
+    const entered = this.deps.plans.list().filter((p) => p.status === 'ENTERED_PAPER' || p.status === 'ENTERED_LIVE');
+    const used = entered.reduce((sum, p) => sum + p.plan.riskPct, 0);
+    if (entered.length >= 4 || used + stored.plan.riskPct > 3) {
+      return { ok: false, code: 'RISK_BUDGET', reply: `risk đã dùng ${used.toFixed(2)}% / 3%, ${entered.length} lệnh` };
+    }
     let price = stored.plan.entry;
     try {
       const pack = await this.deps.factPack.build(stored.plan.symbol);
@@ -155,9 +196,6 @@ export class CommandService {
     } catch { /* use plan entry when the market feed is unavailable */ }
     const result = this.deps.plans.enter(planId, price);
     if (!result.ok) return { ok: false, code: result.code, reply: `${result.code}: không vào lệnh (${planId}).` };
-    if (this.deps.paper === false) {
-      return { ok: false, code: 'LIVE_EXECUTION_NOT_READY', reply: 'Live execution thuộc P6; hiện chỉ paper.' };
-    }
     return {
       ok: true,
       reply: `PAPER_ENTERED ${stored.plan.symbol} ${stored.plan.side === 1 ? 'LONG' : 'SHORT'} qty ${stored.plan.qty} @ ${price}${result.already ? ' (đã enter trước đó)' : ''}`,

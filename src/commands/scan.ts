@@ -103,7 +103,8 @@ export class UniverseScanner {
       return {
         symbol: entry.symbol,
         side: side === 1 ? 'LONG' : side === -1 ? 'SHORT' : 'NONE',
-        pass: 7 - fails.length,
+        // No trend alignment means no side at all — never report 6/7 for it.
+        pass: side === 0 ? 0 : 7 - fails.filter((fail) => fail !== 'stop').length,
         fails,
         trend4,
         trend1,

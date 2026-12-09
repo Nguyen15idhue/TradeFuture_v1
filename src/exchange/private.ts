@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { baseUrl, config } from '../config.js';
 import { fetchJson } from '../util/http.js';
 
@@ -36,7 +36,7 @@ export interface PrivateClient {
   cancelAlgo(symbol: string, algoId: number): Promise<unknown>;
   cancelOrder(symbol: string, orderId: number): Promise<unknown>;
   closePosition(symbol: string, amount: number): Promise<unknown>;
-  closeSymbol(symbol: string): Promise<{ closed: boolean; cancelledAlgos: number }>;
+  closeSymbol(symbol: string): Promise<{ closed: boolean; cancelledAlgos: number; remainingAlgos: number }>;
 }
 
 export type QueryValue = string | number | boolean | undefined;
@@ -69,7 +69,9 @@ export function createPrivateClient(options: PrivateClientOptions): PrivateClien
     return fetchJson<T>(`${root}${path}?${query}`, {
       method,
       headers: { 'X-MBX-APIKEY': options.apiKey },
-      fetchImpl: options.fetchImpl
+      fetchImpl: options.fetchImpl,
+      // Never retry order/cancel writes: a retried POST can duplicate an order.
+      retries: method === 'GET' ? 3 : 0
     });
   };
 
@@ -89,11 +91,10 @@ export function createPrivateClient(options: PrivateClientOptions): PrivateClien
         type: 'MARKET',
         quantity: Math.abs(amount),
         reduceOnly: 'true',
-        newClientOrderId: `mc-close-${Date.now()}`
+        newClientOrderId: `mc-close-${randomUUID().replace(/-/g, '').slice(0, 16)}`
       }),
     closeSymbol: async (symbol: string) => {
-      const algos = await getOpenAlgos(symbol);
-      for (const algo of algos) await call('DELETE', '/fapi/v1/algoOrder', { symbol, algoId: algo.algoId });
+      // Close the position first so it stays protected; clean up leftover algos after.
       const positions = await call<PositionRow[]>('GET', '/fapi/v2/positionRisk', { symbol });
       const position = positions.find((row) => row.symbol === symbol && Number(row.positionAmt) !== 0);
       if (position) await call('POST', '/fapi/v1/order', {
@@ -102,9 +103,17 @@ export function createPrivateClient(options: PrivateClientOptions): PrivateClien
         type: 'MARKET',
         quantity: Math.abs(Number(position.positionAmt)),
         reduceOnly: 'true',
-        newClientOrderId: `mc-close-${Date.now()}`
+        newClientOrderId: `mc-close-${randomUUID().replace(/-/g, '').slice(0, 16)}`
       });
-      return { closed: Boolean(position), cancelledAlgos: algos.length };
+      const algos = await getOpenAlgos(symbol);
+      let cancelled = 0;
+      for (const algo of algos) {
+        try {
+          await call('DELETE', '/fapi/v1/algoOrder', { symbol, algoId: algo.algoId });
+          cancelled++;
+        } catch { /* best effort; surface the remainder to the caller */ }
+      }
+      return { closed: Boolean(position), cancelledAlgos: cancelled, remainingAlgos: algos.length - cancelled };
     }
   };
 }

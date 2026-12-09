@@ -525,6 +525,8 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9
 - `/api/stream` gửi `ready` ngay; heartbeat 15s.
 - `/enter` hiện **PAPER** (không đặt lệnh thật); live execution ở P6.
 
+**Review 2026-12-09:** `/plan` + `/onesymbol` giờ truyền **env guard** P3-09 vào `evaluatePlan` (BZUSDT trên demo bị chặn ngay ở command/API, không chỉ job); `/plan` bắt buộc AI `ENTER` mới tạo plan (`AI_NOT_APPROVED` cho VETO/Wait/unavailable), `PlanStore` chỉ cho `/enter` plan đã approved; `/enter` chặn plan CANCELLED/EXPIRED, kiểm soát **≤4 lệnh & ≤3% risk** và không mutate plan khi `paper=false`; lệnh ghi/huỷ của private client **không retry** (tránh lệnh trùng); `closeSymbol` đóng vị thế trước rồi mới dọn algo (best-effort, trả `remainingAlgos`); scanner không còn chấm 6/7 cho symbol không có hướng; `newClientOrderId` dùng UUID. **123 test pass.**
+
 ---
 
 # P6. Execution & monitor
