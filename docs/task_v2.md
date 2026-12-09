@@ -184,50 +184,57 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9
 - **Việc:** EMA20/50/200, ATR14, ADX14, Donchian20/55, VWAP phiên.
 - **Phụ thuộc:** P1-04
 - **Yêu cầu:** Chỉ nến đóng; test với dữ liệu mẫu.
-- **Checklist:** [ ] Khớp công thức; [ ] không look-ahead.
+- **Checklist:** [x] Khớp công thức; [x] không look-ahead.
 - **Kết quả:** Cấu trúc giá.
+- **Ghi chú:** `src/features/indicators.ts` (EMA/ATR/ADX/Donchian/VWAP); test `features.test.ts`.
 
 ### P2-02 · Range & swings
 - **Việc:** Vị trí trong range 20/55, swing high/low 6/20, khoảng cách EMA20 4h theo ATR.
 - **Phụ thuộc:** P2-01
 - **Yêu cầu:** Chuẩn hoá 0–1; xử lý range hẹp.
-- **Checklist:** [ ] Range hẹp không chia 0; [ ] vị trí đúng.
+- **Checklist:** [x] Range hẹp không chia 0; [x] vị trí đúng.
 - **Kết quả:** Đo vị trí entry.
+- **Ghi chú:** `rangeInfo` trả position 0.5 khi width=0; `swingHighLow`, `distanceAtr`.
 
 ### P2-03 · Flow & CVD
 - **Việc:** taker ratio 1/3/15 nến, CVD từ aggTrades, delta slope, absorption.
 - **Phụ thuộc:** P1-04
 - **Yêu cầu:** Phân biệt 1 nến vs 3 nến; không dùng nến đang chạy.
-- **Checklist:** [ ] CVD khớp aggTrades; [ ] phát hiện divergence.
+- **Checklist:** [x] CVD khớp aggTrades; [x] phát hiện divergence.
 - **Kết quả:** Đo sức mua/bán thật.
+- **Ghi chú:** `takerRatio`, `cvd`, `deltaSlope`, `absorption`, `flowDivergence`; `getAggTrades` thêm vào client.
 
 ### P2-04 · Correlation & beta
 - **Việc:** BTC/ETH change 1h/4h, beta symbol.
 - **Phụ thuộc:** P1-04
 - **Yêu cầu:** Cache theo phút.
-- **Checklist:** [ ] Beta đúng chiều; [ ] cờ correlation ngược.
+- **Checklist:** [x] Beta đúng chiều; [x] cờ correlation ngược.
 - **Kết quả:** Tránh chống beta.
+- **Ghi chú:** `beta` (cov/var), `counterBeta`; `CorrelationService` cache 60s.
 
 ### P2-05 · Session calendar
 - **Việc:** Phiên Asia/EU/US, giờ TradFi, nghỉ lễ.
 - **Phụ thuộc:** P1-07
 - **Yêu cầu:** Config versioned; refresh 1h.
-- **Checklist:** [ ] Off-hours tradfi → chặn; [ ] lịch lệch → alert.
+- **Checklist:** [x] Off-hours tradfi → chặn; [x] lịch lệch → alert (payload).
 - **Kết quả:** Đúng phiên.
+- **Ghi chú:** `sessions.ts`: Asia/EU/US, US 14:30–21:00 UTC, weekend + holiday 2026, `SESSION_VERSION`; alert thật nối P6.
 
 ### P2-06 · Fact pack builder
 - **Việc:** Gộp tất cả thành JSON chuẩn + schema + hash.
 - **Phụ thuộc:** P2-01..05
 - **Yêu cầu:** Thiếu trường → invalid; build <2s/symbol; lưu hash.
-- **Checklist:** [ ] Schema validate; [ ] hash ổn định; [ ] log fact pack id.
+- **Checklist:** [x] Schema validate; [x] hash ổn định; [x] log fact pack id.
 - **Kết quả:** Một nguồn số duy nhất.
+- **Ghi chú:** `src/factpack.ts` (9 nhóm, schemaVersion 1, `validateFactPack`, `hashFactPack`); `job:factpack BTCUSDT` 560ms, valid, hash `a4aca729b2ab`; API `/api/fact/:symbol` + lưu `fact_packs`.
 
 ### P2-07 · Cache & versioning
 - **Việc:** Cache fact pack 15s; version schema.
 - **Phụ thuộc:** P2-06
 - **Yêu cầu:** Không trả fact pack cũ >60s.
-- **Checklist:** [ ] TTL đúng; [ ] version trong journal.
+- **Checklist:** [x] TTL đúng; [x] version trong journal.
 - **Kết quả:** Hiệu năng + tái lập.
+- **Ghi chú:** cache 15s, maxAge 60s, key `execEnv:symbol`; `schemaVersion` trong payload + hash.
 
 ---
 
@@ -235,8 +242,17 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9
 - **Việc:** Gắn `env` + `source` cho mọi bản ghi; backtest ghi `data_env`, `exec_env`, `universe_hash`.
 - **Phụ thuộc:** P2-06, P1-09
 - **Yêu cầu:** Composite key `(env, symbol, ts)`; không trộn metrics; slippage demo không dùng cho live.
-- **Checklist:** [ ] Query tách env; [ ] báo cáo ghi rõ nguồn.
+- **Checklist:** [x] Query tách env; [x] báo cáo ghi rõ nguồn.
 - **Kết quả:** Không lẫn dữ liệu hai sàn.
+- **Ghi chú:** Fact pack có `dataEnv`, `execEnv`, `source: binance`; `research/backtest/run.mjs` meta thêm `dataEnv`, `execEnv`, `universeHash`.
+
+---
+
+**Bằng chứng P2 (2026-12-09):**
+- `npm run job:factpack -- BTCUSDT`: **560ms**, `valid=true`, hash `a4aca729b2ab`, session EU, taker3 53,7%, ATR1h 1,15%, spread 0,0002%.
+- **69 test pass**; typecheck + build xanh.
+- Fact pack gồm 9 nhóm (price/structure/flow/derivatives/liquidity/context/contract), `schemaVersion=1`, cache 15s/max 60s.
+- Provenance: fact pack có `dataEnv/execEnv/source`; backtest meta có `dataEnv/execEnv/universeHash`.
 
 ---
 

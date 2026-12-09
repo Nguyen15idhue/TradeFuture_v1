@@ -10,6 +10,9 @@ import { audit } from './audit.js';
 import { logger, maskUrl } from './util/logger.js';
 import { clientFor } from './binance.js';
 import { UniverseService, isStale, type UniverseSnapshot } from './universe.js';
+import { FactPackService } from './factpack.js';
+import { CorrelationService } from './features/correlation.js';
+import { saveFactPack } from './store/factpacks.js';
 import type { EnvName } from './config.js';
 
 assertConfig();
@@ -26,6 +29,14 @@ const universeService = new UniverseService({
   ttlMs: config.universeRefreshMs,
   minQuoteVolume: config.minQuoteVolume,
   minAgeDays: config.universeMinAgeDays
+});
+
+const factPackService = new FactPackService({
+  client: clients[config.dataEnv],
+  dataEnv: config.dataEnv,
+  execEnv: config.execEnv,
+  universe: universeService,
+  correlation: new CorrelationService(clients[config.dataEnv])
 });
 
 const summarize = (snapshot: UniverseSnapshot) => ({
@@ -133,6 +144,22 @@ app.get('/api/ops/env-diff', async (_request, reply) => {
   } catch (error) {
     reply.code(502);
     return { error: 'env_diff_unavailable', message: error instanceof Error ? error.message : 'unknown' };
+  }
+});
+
+app.get('/api/fact/:symbol', async (request, reply) => {
+  const { symbol } = request.params as { symbol: string };
+  try {
+    const pack = await factPackService.build(symbol.toUpperCase());
+    try {
+      await saveFactPack(pack);
+    } catch (error) {
+      app.log.warn({ error, symbol }, 'fact_pack_save_failed');
+    }
+    return pack;
+  } catch (error) {
+    reply.code(502);
+    return { error: 'factpack_unavailable', message: error instanceof Error ? error.message : 'unknown' };
   }
 });
 

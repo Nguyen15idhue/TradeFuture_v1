@@ -2,6 +2,7 @@
 // Usage: node research/backtest/run.mjs [--days=240] [--limit=18] [--universe=both]
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import {
   PROD, getJson, load15m, aggregate, buildIndicators, detect, simulate,
   flowAllows, stats, PLAYBOOKS,
@@ -49,7 +50,7 @@ async function pickUniverse() {
 }
 
 const cells = new Map();
-const meta = { startedAt: new Date().toISOString(), days: DAYS, cost: COST, symbols: {}, ranges: {} };
+const meta = { startedAt: new Date().toISOString(), days: DAYS, cost: COST, dataEnv: 'prod', execEnv: 'demo', symbols: {}, ranges: {} };
 
 function cellKey(universe, tf, playbook, flow, horizon) {
   return `${universe}|${tf}|${playbook}|${flow}|${horizon}`;
@@ -194,6 +195,7 @@ const csv = [csvHead.join(',')].concat(rows.map((r) => csvHead.map((k) => {
   return typeof v === 'number' ? (Number.isFinite(v) ? v.toFixed(4) : '') : v;
 }).join(','))).join('\n');
 fs.writeFileSync(path.join(OUT_DIR, 'matrix.csv'), csv);
+meta.universeHash = createHash('sha256').update(Object.keys(meta.symbols).sort().join(',')).digest('hex');
 fs.writeFileSync(path.join(OUT_DIR, 'meta.json'), JSON.stringify(meta, null, 2));
 
 // ---------- report ----------

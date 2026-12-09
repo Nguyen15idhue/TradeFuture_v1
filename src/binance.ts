@@ -87,6 +87,14 @@ export interface LsRow {
   timestamp: number;
 }
 
+export interface AggTrade {
+  a: number;
+  p: string;
+  q: string;
+  T: number;
+  m: boolean;
+}
+
 export interface BinanceClientOptions {
   baseUrl?: string;
   fetchImpl?: typeof fetch;
@@ -123,6 +131,7 @@ export function createBinanceClient(options: BinanceClientOptions = {}) {
       get<LsRow[]>('/futures/data/globalLongShortAccountRatio', { symbol, period, limit }),
     getTopTraderRatio: (symbol: string, period = '5m', limit = 30) =>
       get<LsRow[]>('/futures/data/topLongShortAccountRatio', { symbol, period, limit }),
+    getAggTrades: (symbol: string, limit = 500) => get<AggTrade[]>('/fapi/v1/aggTrades', { symbol, limit }),
     getServerTime: () => get<{ serverTime: number }>('/fapi/v1/time')
   };
 }
