@@ -16,7 +16,7 @@
     "backtest:exit": "node research/backtest/exit-test.mjs",
     "build": "npm run build:web && npm run build:server",
     "build:web": "npm --workspace web run build",
-    "build:server": "tsc -p tsconfig.server.json",
+    "build:server": "tsc -p tsconfig.server.json && node scripts/copy-assets.mjs",
     "typecheck": "tsc -p tsconfig.server.json --noEmit && npm --workspace web run check",
     "start": "node dist/src/server.js",
     "migrate": "tsx src/migrate.ts",
