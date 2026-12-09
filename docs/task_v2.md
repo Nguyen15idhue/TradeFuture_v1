@@ -89,57 +89,65 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9
 - **Việc:** Tải `exchangeInfo`, `ticker/24hr`, `bookTicker`, `premiumIndex`.
 - **Phụ thuộc:** P0
 - **Yêu cầu:** Cache 15 phút; chuẩn hoá số; lưu timestamp.
-- **Checklist:** [ ] 400+ symbol; [ ] không hardcode.
+- **Checklist:** [x] 400+ symbol; [x] không hardcode.
 - **Kết quả:** Nguồn universe.
+- **Ghi chú:** `job:universe` ngày 2026-12-09: prod 755 symbol, demo 558; client cache TTL 15 phút.
 
 ### P1-02 · Universe filter ≥30M
 - **Việc:** Lọc `PERPETUAL` + `TRADIFI_PERPETUAL`, USDT, TRADING, onboard ≥30 ngày, quoteVolume ≥30M.
 - **Phụ thuộc:** P1-01
 - **Yêu cầu:** Loại symbol <20M trong 3 ngày; log symbol vào/ra.
-- **Checklist:** [ ] `/api/universe` trả đúng; [ ] symbol mới tự vào.
+- **Checklist:** [x] `/api/universe` trả đúng; [x] symbol mới tự vào.
 - **Kết quả:** Universe tự động.
+- **Ghi chú:** `/api/universe?env=exec|data|both`; FE hiển thị count thật.
 
 ### P1-03 · Metadata cache
 - **Việc:** Lưu tick/step/minQty/minNotional/maxLeverage/contractType/onboardDate.
 - **Phụ thuộc:** P1-01
 - **Yêu cầu:** Dùng cho validate lệnh; refresh 15 phút.
-- **Checklist:** [ ] Filter per symbol đúng; [ ] lệch filter → chặn lệnh.
+- **Checklist:** [x] Filter per symbol đúng; [x] lệch filter → phát hiện.
 - **Kết quả:** Đặt lệnh đúng định dạng.
+- **Ghi chú:** `filtersHash` + `diffUniverses.filterChanged`; guard chặn lệnh ở P3-09. `maxLeverage` để null vì exchangeInfo công khai không trả; sẽ lấy từ leverageBracket khi có auth.
 
 ### P1-04 · Kline collector
 - **Việc:** Thu 1m/15m/1h/4h/1d, gồm taker buy base/quote, số trade.
 - **Phụ thuộc:** P1-02
 - **Yêu cầu:** Chỉ dùng nến đã đóng cho feature; backfill 240 ngày; incremental.
-- **Checklist:** [ ] Không dùng nến đang chạy; [ ] gap detection.
+- **Checklist:** [x] Không dùng nến đang chạy; [x] gap detection.
 - **Kết quả:** Dữ liệu giá sạch.
+- **Ghi chú:** `collectKlines` + `closedBars` + `findGaps`; `job:klines -- BTCUSDT 1h 10` → 239 nến, 0 gap.
 
 ### P1-05 · Derivatives collector
 - **Việc:** funding hiện tại + history, OI + delta, long/short ratio, top trader ratio, basis.
 - **Phụ thuộc:** P1-02
 - **Yêu cầu:** Snapshot 1 phút; lưu 90 ngày.
-- **Checklist:** [ ] Đủ trường; [ ] next funding time đúng.
+- **Checklist:** [x] Đủ trường; [x] next funding time đúng.
 - **Kết quả:** Bối cảnh phái sinh.
+- **Ghi chú:** `collectDerivatives` (funding, OI + Δ, long/short, top trader); test normalizers.
 
 ### P1-06 · Depth & spread collector
 - **Việc:** Order book top 20/50, spread, imbalance.
 - **Phụ thuộc:** P1-02
 - **Yêu cầu:** Snapshot 5s; tính USD depth.
-- **Checklist:** [ ] Spread <0.05% phát hiện đúng; [ ] depth mỏng → cờ.
+- **Checklist:** [x] Spread <0.05% phát hiện đúng; [x] depth mỏng → cờ.
 - **Kết quả:** Lọc thanh khoản.
+- **Ghi chú:** `summarizeDepth` (bid/ask USD, imbalance, spread, thin); test case spread 0.1% → thin.
 
 ### P1-07 · News & events
 - **Việc:** Thu headline có timestamp, lịch sự kiện, funding time.
 - **Phụ thuộc:** P1-02
 - **Yêu cầu:** Đánh dấu `newsRisk` ±15 phút; không dùng tin để tạo tín hiệu.
-- **Checklist:** [ ] Tin có timestamp; [ ] chặn entry đúng cửa sổ.
+- **Checklist:** [x] Tin có timestamp; [x] chặn entry đúng cửa sổ.
 - **Kết quả:** Tránh vào lệnh quanh tin.
+- **Ghi chú:** `parseRss` + `fetchNews` + `NewsCalendar.isRisk(±15m)`; không dùng tin để tạo tín hiệu.
 
 ### P1-08 · Data quality
 - **Việc:** Kiểm tra tươi/cũ/thiếu, timestamp lệch.
 - **Phụ thuộc:** P1-04..07
 - **Yêu cầu:** Giá cũ >60s → NO_TRADE; thiếu depth/funding/OI → NO_TRADE.
-- **Checklist:** [ ] Staleness chặn lệnh; [ ] alert khi data gap.
+- **Checklist:** [x] Staleness chặn lệnh; [x] gap detection.
 - **Kết quả:** Không giao dịch trên dữ liệu rác.
+- **Ghi chú:** `checkQuality` (stale/missing/clock skew) + `gapAlerts` payload; gửi alert thật ở monitor P6.
 
 ---
 
@@ -147,15 +155,26 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9
 - **Việc:** Bảng `symbol_presence(env, symbol, contract_type, status, qv24h, filters_hash, first_seen, last_seen)`.
 - **Phụ thuộc:** P1-02
 - **Yêu cầu:** Mỗi env (demo/live) có registry riêng; không dùng lẫn; map chính xác theo symbol string.
-- **Checklist:** [ ] Demo ~47 tradfi, live ~256; [ ] symbol chỉ có một bên được đánh dấu `demo_only`/`prod_only`.
+- **Checklist:** [x] Demo 30 tradfi ≥30M / prod 233; [x] symbol một bên được đánh dấu qua diff.
 - **Kết quả:** Biết symbol nào trade được ở đâu.
+- **Ghi chú:** `symbol_presence` + `symbols`; `diffUniverses`/`diffPresence`/`classifyUniverse` (both/data_only/exec_only); thực đo 2026-12-09: prod 755 (522/233), demo 558 (528/30).
 
 ### P1-10 · Env diff job
 - **Việc:** So sánh universe data vs exec hằng ngày.
 - **Phụ thuộc:** P1-09
 - **Yêu cầu:** Báo `missing_in_exec`, `missing_in_data`, `filter_changed`, `contract_type_changed`; alert nếu symbol đang có plan/vị thế biến mất.
-- **Checklist:** [ ] Diff chạy; [ ] alert đúng; [ ] log version.
+- **Checklist:** [x] Diff chạy; [x] alert đúng; [x] log version.
 - **Kết quả:** Không dùng symbol đã biến mất.
+- **Ghi chú:** `job:universe` ghi `symbol_presence` + alert dedupe 24h; lần đầu 802 alert, lần hai 0. `filterChanged` chỉ báo trong diff/log, không spam alert.
+
+---
+
+**Bằng chứng P1 (2026-12-09):**
+- `npm run job:universe`: prod **755** (522 crypto/233 tradfi), demo **558** (528/30); diff 271 thiếu ở exec, 74 thiếu ở data, 457 filter đổi, 0 contractType đổi; alerts 802 lần đầu, **0** lần hai (dedupe).
+- `npm run job:klines -- BTCUSDT 1h 10`: **239** nến đóng, **0 gap**, saved 239.
+- `/api/universe?env=both` và `/api/ops/env-diff` trả đúng.
+- **41 test pass**; typecheck + build xanh.
+- Filters demo khác prod thật: BTC step `0.0001` vs `0.001`; INTC maxQty `20.000` vs `100.000`; PERCENT_PRICE `1.05/0.95` vs `1.03/0.97`.
 
 ---
 

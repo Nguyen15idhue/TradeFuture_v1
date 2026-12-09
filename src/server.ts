@@ -8,8 +8,34 @@ import { checkDb, closeDb } from './db.js';
 import { runMigrations } from './migrate.js';
 import { audit } from './audit.js';
 import { logger, maskUrl } from './util/logger.js';
+import { clientFor } from './binance.js';
+import { UniverseService, isStale, type UniverseSnapshot } from './universe.js';
+import type { EnvName } from './config.js';
 
 assertConfig();
+
+const clients = {
+  [config.dataEnv]: clientFor(config.dataEnv),
+  [config.execEnv]: clientFor(config.execEnv)
+} as Record<EnvName, ReturnType<typeof clientFor>>;
+
+const universeService = new UniverseService({
+  clients,
+  dataEnv: config.dataEnv,
+  execEnv: config.execEnv,
+  ttlMs: config.universeRefreshMs,
+  minQuoteVolume: config.minQuoteVolume,
+  minAgeDays: config.universeMinAgeDays
+});
+
+const summarize = (snapshot: UniverseSnapshot) => ({
+  env: snapshot.env,
+  at: snapshot.at,
+  stale: isStale(snapshot, config.dataFreshnessMs),
+  counts: snapshot.counts,
+  universeHash: snapshot.universeHash,
+  entries: snapshot.entries
+});
 
 const app = Fastify({
   logger: { level: config.logLevel },
@@ -66,8 +92,45 @@ app.get('/api/health', async (_request, reply) => {
     ok: dbOk,
     db: dbOk ? 'ok' : 'down',
     env: config.env,
+    dataEnv: config.dataEnv,
+    execEnv: config.execEnv,
     ts: Date.now()
   };
+});
+
+app.get('/api/universe', async (request, reply) => {
+  const query = request.query as { env?: string; refresh?: string; limit?: string };
+  const force = query.refresh === '1';
+  const limit = Math.max(1, Math.min(1000, Number(query.limit ?? 200)));
+  try {
+    if (query.env === 'both') {
+      const { data, exec, diff } = await universeService.getBoth(force);
+      return {
+        at: Date.now(),
+        dataEnv: config.dataEnv,
+        execEnv: config.execEnv,
+        data: { ...summarize(data), entries: data.entries.slice(0, limit) },
+        exec: { ...summarize(exec), entries: exec.entries.slice(0, limit) },
+        diff
+      };
+    }
+    const env = query.env === 'data' ? config.dataEnv : config.execEnv;
+    const snapshot = await universeService.get(env, force);
+    return { ...summarize(snapshot), entries: snapshot.entries.slice(0, limit) };
+  } catch (error) {
+    reply.code(502);
+    return { error: 'universe_unavailable', message: error instanceof Error ? error.message : 'unknown' };
+  }
+});
+
+app.get('/api/ops/env-diff', async (_request, reply) => {
+  try {
+    const { diff } = await universeService.getBoth(true);
+    return { at: Date.now(), dataEnv: config.dataEnv, execEnv: config.execEnv, diff };
+  } catch (error) {
+    reply.code(502);
+    return { error: 'env_diff_unavailable', message: error instanceof Error ? error.message : 'unknown' };
+  }
 });
 
 const publicDir = path.resolve(process.cwd(), 'public');

@@ -22,6 +22,8 @@
     "migrate": "tsx src/migrate.ts",
     "migrate:prod": "node dist/src/migrate.js",
     "migrate:down": "tsx src/rollback.ts",
+    "job:universe": "tsx src/jobs/universe.ts",
+    "job:klines": "tsx src/jobs/klines.ts",
     "test": "node --import tsx --test \"test/**/*.test.ts\"",
     "test:web": "npm --workspace web run test"
   },

@@ -76,7 +76,7 @@ quoteVolume24h ≥ 30.000.000 USDT
 
 ### 3.4 Môi trường demo vs live (bắt buộc tách)
 
-**Vấn đề:** demo-fapi và live fapi có universe khác nhau (demo ~47 TradFi, live ~256; có symbol chỉ tồn tại một bên). Filters, max leverage, minNotional, thanh khoản và độ sâu book cũng có thể lệch. Dùng universe production để đặt lệnh demo sẽ tạo lệnh fail hoặc symbol không tồn tại.
+**Vấn đề:** demo-fapi và live fapi có universe khác nhau (đo 2026-12-09, ngưỡng ≥30M: demo **30** TradFi / tổng 558, production **233** / tổng 755; danh sách thô còn lớn hơn). Có symbol chỉ tồn tại một bên. Filters, max leverage, minNotional, thanh khoản và độ sâu book cũng lệch. Dùng universe production để đặt lệnh demo sẽ tạo lệnh fail hoặc symbol không tồn tại.
 
 **Tách 3 biến cấu hình:**
 
@@ -122,7 +122,7 @@ Quy tắc:
 Alert nếu symbol đang có plan/vị thế mà biến mất khỏi `EXEC_ENV`.
 
 **Ví dụ thực tế:**
-- Demo có ~47 TradFi, production ~256. `/allsymbol` trên demo chỉ trả 47; backtest vẫn dùng production 256.
+- Đo 2026-12-09 với ngưỡng ≥30M: demo **30** TradFi (tổng 558), production **233** (tổng 755). `/allsymbol` trên demo chỉ trả 558; backtest vẫn dùng production 755.
 - BZUSDT chỉ có trên production → backtest được, nhưng `/plan BZUSDT` trên demo trả `SYMBOL_NOT_TRADEABLE` kèm gợi ý symbol tương đương.
 - Symbol mới list trên demo trước production → `demo_only`, không trade live cho đến khi có lịch sử production.
 

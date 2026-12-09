@@ -25,16 +25,24 @@
     { id: 'ops', label: 'Vận hành', icon: '⌁' }
   ];
 
-  const stats = [
-    { label: 'Universe', value: '30' },
-    { label: 'Khung', value: '1h / 4h / 8h / 1d' },
-    { label: 'Risk mỗi lệnh', value: '1%' },
-    { label: 'Trạng thái', value: 'Khởi tạo' }
-  ];
+  type UniverseCounts = { crypto: number; tradfi: number; total: number };
+  type UniverseResponse = {
+    data: { counts: UniverseCounts };
+    exec: { counts: UniverseCounts };
+    diff: { missingInExec: string[]; missingInData: string[]; filterChanged: string[]; contractTypeChanged: string[] };
+  };
 
   let active = $state<PageId>('overview');
   let health = $state<'loading' | 'ok' | 'down'>('loading');
   let healthText = $state('Đang kiểm tra...');
+  let universe = $state<UniverseResponse | null>(null);
+
+  const stats = $derived([
+    { label: 'Universe exec', value: universe ? String(universe.exec.counts.total) : '—' },
+    { label: 'Universe data', value: universe ? String(universe.data.counts.total) : '—' },
+    { label: 'Risk mỗi lệnh', value: 'động 0.15–1%' },
+    { label: 'Trạng thái', value: health === 'ok' ? 'Sẵn sàng' : health === 'down' ? 'Lỗi' : 'Đang kiểm tra' }
+  ]);
   let draft = $state('');
   let messages = $state<Array<{ role: 'user' | 'assistant'; text: string }>>([
     {
@@ -47,14 +55,18 @@
 
   onMount(() => {
     void (async () => {
-      try {
-        const data = await api<{ ok: boolean }>('/api/health');
-        health = data.ok ? 'ok' : 'down';
-        healthText = data.ok ? 'API + DB ổn định' : 'DB chưa sẵn sàng';
-      } catch {
+      const [healthResult, universeResult] = await Promise.allSettled([
+        api<{ ok: boolean }>('/api/health'),
+        api<UniverseResponse>('/api/universe?env=both&limit=1')
+      ]);
+      if (healthResult.status === 'fulfilled') {
+        health = healthResult.value.ok ? 'ok' : 'down';
+        healthText = healthResult.value.ok ? 'API + DB ổn định' : 'DB chưa sẵn sàng';
+      } else {
         health = 'down';
         healthText = 'Không kết nối API';
       }
+      if (universeResult.status === 'fulfilled') universe = universeResult.value;
     })();
   });
 
@@ -121,10 +133,29 @@
       <section class="panel">
         <h2>Bắt đầu</h2>
         <p>
-          API health: <code>/api/health</code>. Watchlist, classifier 4 khung và Copilot sẽ được nối ở
-          các phase tiếp theo trong <code>docs/task.md</code>.
+          API health: <code>/api/health</code>. Universe lấy từ exchangeInfo của môi trường thực thi
+          (demo/live tách biệt); kế hoạch hiện hành ở <code>docs/plan_v2.md</code> và
+          <code>docs/task_v2.md</code>.
         </p>
       </section>
+
+      {#if universe}
+        <section class="panel">
+          <h2>Universe</h2>
+          <p>
+            Exec: <strong>{universe.exec.counts.total}</strong> symbol
+            ({universe.exec.counts.crypto} crypto / {universe.exec.counts.tradfi} tradfi)
+          </p>
+          <p>
+            Data: <strong>{universe.data.counts.total}</strong> symbol
+            ({universe.data.counts.crypto} crypto / {universe.data.counts.tradfi} tradfi)
+          </p>
+          <p>
+            Diff: thiếu ở exec {universe.diff.missingInExec.length} · thiếu ở data
+            {universe.diff.missingInData.length} · filter đổi {universe.diff.filterChanged.length}
+          </p>
+        </section>
+      {/if}
     {:else if active === 'copilot'}
       <section class="chat">
         <div class="messages">
@@ -147,7 +178,7 @@
     {:else}
       <section class="panel">
         <h2>{activePage.label}</h2>
-        <p>Trang này sẽ được triển khai ở phase tương ứng. Xem <code>docs/task.md</code>.</p>
+        <p>Trang này sẽ được triển khai ở phase tương ứng. Xem <code>docs/task_v2.md</code>.</p>
       </section>
     {/if}
   </main>
