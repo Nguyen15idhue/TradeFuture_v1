@@ -1,0 +1,73 @@
+import type { PlanResult } from '../rules/plan.js';
+import type { AnalystMemo, CriticMemo } from './schema.js';
+import type { NumericCheck } from './numeric.js';
+
+export type AiVerdict = 'ENTER' | 'WAIT' | 'NO_TRADE';
+
+export interface AiDecision {
+  verdict: AiVerdict;
+  reasons: string[];
+  requiresConfirm: boolean;
+}
+
+export interface DecisionInput {
+  planResult: PlanResult;
+  analyst: AnalystMemo;
+  critic: CriticMemo;
+  numeric: NumericCheck;
+}
+
+export function decide(input: DecisionInput): AiDecision {
+  const { planResult, analyst, critic, numeric } = input;
+  const plan = planResult.plan;
+
+  if (!planResult.valid || !plan) {
+    return { verdict: 'NO_TRADE', reasons: ['plan không hợp lệ', ...planResult.reasons.slice(0, 4)], requiresConfirm: false };
+  }
+
+  const failed = planResult.gates.filter((gate) => !gate.pass);
+  if (failed.length > 0) {
+    return {
+      verdict: 'NO_TRADE',
+      reasons: ['gate fail', ...failed.map((gate) => `${gate.id}: ${gate.reason ?? 'fail'}`)].slice(0, 6),
+      requiresConfirm: false
+    };
+  }
+
+  if (analyst.symbol !== plan.symbol) {
+    return { verdict: 'NO_TRADE', reasons: [`analyst symbol ${analyst.symbol} ≠ plan ${plan.symbol}`], requiresConfirm: false };
+  }
+  const expectedSide = plan.side === 1 ? 'LONG' : 'SHORT';
+  if (analyst.side !== expectedSide) {
+    return { verdict: 'NO_TRADE', reasons: [`analyst side ${analyst.side} ≠ plan ${expectedSide}`], requiresConfirm: false };
+  }
+
+  if (!numeric.ok) {
+    return {
+      verdict: 'NO_TRADE',
+      reasons: ['numeric/citation check fail', ...numeric.numericIssues.slice(0, 3), ...numeric.citationIssues.slice(0, 3)],
+      requiresConfirm: false
+    };
+  }
+
+  if (critic.verdict !== 'PASS') {
+    return {
+      verdict: 'NO_TRADE',
+      reasons: ['critic VETO', ...critic.counter.slice(0, 3), ...critic.gateConflicts.slice(0, 3)],
+      requiresConfirm: false
+    };
+  }
+
+  if (analyst.confidence < 50) {
+    return { verdict: 'NO_TRADE', reasons: [`confidence ${analyst.confidence} < 50`], requiresConfirm: false };
+  }
+  if (analyst.confidence < 70) {
+    return { verdict: 'WAIT', reasons: [`confidence ${analyst.confidence} < 70`], requiresConfirm: false };
+  }
+
+  return {
+    verdict: 'ENTER',
+    reasons: [`gates ${planResult.gates.length}/${planResult.gates.length} pass`, `confidence ${analyst.confidence}`, 'critic PASS'],
+    requiresConfirm: true
+  };
+}

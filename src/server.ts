@@ -13,6 +13,7 @@ import { UniverseService, isStale, type UniverseSnapshot } from './universe.js';
 import { FactPackService } from './factpack.js';
 import { CorrelationService } from './features/correlation.js';
 import { saveFactPack } from './store/factpacks.js';
+import { aiMetrics } from './ai/metrics.js';
 import type { EnvName } from './config.js';
 
 assertConfig();
@@ -161,6 +162,16 @@ app.get('/api/fact/:symbol', async (request, reply) => {
     reply.code(502);
     return { error: 'factpack_unavailable', message: error instanceof Error ? error.message : 'unknown' };
   }
+});
+
+app.get('/api/ops/ai-metrics', async () => {
+  const summary = aiMetrics.summary();
+  return {
+    at: Date.now(),
+    summary,
+    overBudget: summary.costUsd > config.ai.dailyBudgetUsd,
+    samples: aiMetrics.snapshot().slice(-20)
+  };
 });
 
 const publicDir = path.resolve(process.cwd(), 'public');

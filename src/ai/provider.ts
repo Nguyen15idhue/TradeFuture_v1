@@ -1,0 +1,118 @@
+import { config } from '../config.js';
+
+export class AiError extends Error {
+  constructor(public readonly code: string, message: string) {
+    super(message);
+    this.name = 'AiError';
+  }
+}
+
+export interface AiRequest {
+  system: string;
+  user: string;
+  model: string;
+  timeoutMs: number;
+}
+
+export interface AiResponse {
+  text: string;
+  model: string;
+  latencyMs: number;
+  tokensIn: number;
+  tokensOut: number;
+}
+
+export interface AiProvider {
+  name: string;
+  complete(request: AiRequest): Promise<AiResponse>;
+}
+
+export class UnavailableProvider implements AiProvider {
+  readonly name = 'unavailable';
+
+  constructor(private readonly reason = 'AI chưa được cấu hình') {}
+
+  async complete(): Promise<AiResponse> {
+    throw new AiError('AI_UNAVAILABLE', this.reason);
+  }
+}
+
+export interface HttpProviderOptions {
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  fetchImpl?: typeof fetch;
+  name?: string;
+}
+
+/** OpenAI-compatible chat-completions provider. */
+export function createHttpProvider(options: HttpProviderOptions): AiProvider {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const root = options.baseUrl.replace(/\/+$/, '');
+  return {
+    name: options.name ?? 'http',
+    async complete(request: AiRequest): Promise<AiResponse> {
+      const started = Date.now();
+      const response = await fetchImpl(`${root}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${options.apiKey}`
+        },
+        body: JSON.stringify({
+          model: request.model,
+          temperature: 0.1,
+          max_tokens: 900,
+          messages: [
+            { role: 'system', content: request.system },
+            { role: 'user', content: request.user }
+          ]
+        }),
+        signal: AbortSignal.timeout(request.timeoutMs)
+      });
+
+      const text = await response.text();
+      if (!response.ok) {
+        throw new AiError('AI_HTTP', `HTTP ${response.status}: ${text.slice(0, 200)}`);
+      }
+      let parsed: {
+        choices?: Array<{ message?: { content?: string } }>;
+        usage?: { prompt_tokens?: number; completion_tokens?: number };
+      };
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        throw new AiError('AI_BAD_RESPONSE', 'response không phải JSON');
+      }
+      const content = parsed.choices?.[0]?.message?.content;
+      if (typeof content !== 'string' || !content.trim()) {
+        throw new AiError('AI_EMPTY', 'model trả nội dung rỗng');
+      }
+      return {
+        text: content,
+        model: request.model,
+        latencyMs: Date.now() - started,
+        tokensIn: Number(parsed.usage?.prompt_tokens ?? 0),
+        tokensOut: Number(parsed.usage?.completion_tokens ?? 0)
+      };
+    }
+  };
+}
+
+export type AiRole = 'analyst' | 'critic';
+
+export function providerFromEnv(role: AiRole): AiProvider {
+  const baseUrl = process.env.AI_BASE_URL?.trim();
+  const apiKey = process.env.AI_API_KEY?.trim();
+  if (!baseUrl || !apiKey) return new UnavailableProvider(`thiếu AI_BASE_URL/AI_API_KEY cho ${role}`);
+  const model = role === 'analyst'
+    ? (process.env.AI_MODEL_ANALYST?.trim() || config.ai.briefModel)
+    : (process.env.AI_MODEL_CRITIC?.trim() || config.ai.fastModel);
+  return createHttpProvider({ baseUrl, apiKey, model, name: `http-${role}` });
+}
+
+export function modelFor(role: AiRole): string {
+  return role === 'analyst'
+    ? (process.env.AI_MODEL_ANALYST?.trim() || config.ai.briefModel)
+    : (process.env.AI_MODEL_CRITIC?.trim() || config.ai.fastModel);
+}

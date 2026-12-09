@@ -1,10 +1,15 @@
 ﻿param(
-  [Parameter(Mandatory = $true)][string]$ThongDiep
+  [Parameter(Mandatory = $true)][string]$ThongDiep,
+  [string[]]$Paths = @()
 )
 
 . "$PSScriptRoot/_init.ps1"
 
-$add = git add -A 2>&1
+if ($Paths.Count -gt 0) {
+  $add = git add -- $Paths 2>&1
+} else {
+  $add = git add -A 2>&1
+}
 $commit = git commit -m $ThongDiep 2>&1
 if ($LASTEXITCODE -ne 0) {
   Write-Host "• Không có thay đổi để commit"
