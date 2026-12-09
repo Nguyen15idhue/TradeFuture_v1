@@ -28,6 +28,9 @@ test('adx is positive on a trend and null during warmup', () => {
   const bars = Array.from({ length: 60 }, (_, i) => bar(i * 60_000, i, i + 2, i - 1, i + 1));
   const values = adx(bars, 14);
   assert.equal(values[10], null);
+  assert.equal(values[26], null);
+  assert.ok(values[27] !== null && values[27]! > 0);
+  assert.equal(values.length, bars.length);
   const value = last(values);
   assert.ok(value !== null && value > 0);
 });
@@ -99,6 +102,9 @@ test('session calendar covers US, off-hours, weekend and holiday', () => {
   assert.equal(sessionAt(Date.parse('2026-12-12T15:00:00Z')).weekend, true);
   assert.equal(sessionAt(Date.parse('2026-12-25T15:00:00Z')).holiday, true);
   assert.equal(isTradFiOpen(Date.parse('2026-12-25T15:00:00Z')), false);
+  const unknownYear = sessionAt(Date.parse('2027-12-09T15:00:00Z'));
+  assert.equal(unknownYear.holidaysStale, true);
+  assert.equal(unknownYear.tradfiOpen, false);
   assert.equal(new SessionCalendar().at(us).session, 'US');
   assert.equal(sessionStart(us), Date.UTC(2026, 11, 9, 0));
 });

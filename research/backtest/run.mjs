@@ -50,7 +50,11 @@ async function pickUniverse() {
 }
 
 const cells = new Map();
-const meta = { startedAt: new Date().toISOString(), days: DAYS, cost: COST, dataEnv: 'prod', execEnv: 'demo', symbols: {}, ranges: {} };
+const meta = {
+  startedAt: new Date().toISOString(), days: DAYS, cost: COST,
+  dataEnv: process.env.DATA_ENV || 'prod', execEnv: process.env.EXEC_ENV || 'demo',
+  symbols: {}, ranges: {}
+};
 
 function cellKey(universe, tf, playbook, flow, horizon) {
   return `${universe}|${tf}|${playbook}|${flow}|${horizon}`;
@@ -195,7 +199,10 @@ const csv = [csvHead.join(',')].concat(rows.map((r) => csvHead.map((k) => {
   return typeof v === 'number' ? (Number.isFinite(v) ? v.toFixed(4) : '') : v;
 }).join(','))).join('\n');
 fs.writeFileSync(path.join(OUT_DIR, 'matrix.csv'), csv);
-meta.universeHash = createHash('sha256').update(Object.keys(meta.symbols).sort().join(',')).digest('hex');
+// Provenance: hash the (symbol, universe) set used by this run, not just symbol names.
+meta.universeHash = createHash('sha256').update(
+  Object.entries(meta.symbols).sort(([a], [b]) => a.localeCompare(b)).map(([symbol, info]) => `${symbol}:${info.universe}`).join('|')
+).digest('hex');
 fs.writeFileSync(path.join(OUT_DIR, 'meta.json'), JSON.stringify(meta, null, 2));
 
 // ---------- report ----------

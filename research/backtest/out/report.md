@@ -1,6 +1,6 @@
 # Backtest ma trận entry methods — báo cáo tự sinh
 
-- Sinh lúc: 2026-12-09T09:31:16.591Z
+- Sinh lúc: 2026-12-09T12:27:55.499Z
 - Dữ liệu: Binance USDⓈ-M futures, nến 15m, 240 ngày (tổng hợp 1h/4h từ 15m).
 - Chi phí: crypto fee 0.05%/side + slip 0.02%; tradfi fee 0.06%/side + slip 0.06%.
 - Exit cố định: TP1 = 1R (50%), TP2 = 1.5R (50%), SL-first khi 1 nến chạm cả hai, time stop theo horizon.
@@ -12,31 +12,31 @@
 
 | Universe | TF | Playbook | Flow | Horizon | N | Win | grossR | avgR | OOS avgR | PF | dayT | Sym+ |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| crypto | 1h | MOMENTUM_BREAK | avg3 | 1440 | 1553 | 50.7% | 0.016 | -0.087 | 0.055 | 0.84 | -2.3 | 5/18 |
-| crypto | 1h | LIQUIDATION_RECLAIM | off | 480 | 603 | 50.1% | 0.037 | -0.023 | 0.047 | 0.95 | -0.4 | 10/18 |
-| crypto | 1h | MOMENTUM_BREAK | avg3 | 480 | 1565 | 49.7% | 0.005 | -0.098 | 0.038 | 0.82 | -2.6 | 4/18 |
-| crypto | 1h | LIQUIDATION_RECLAIM | off | 240 | 606 | 50.3% | 0.040 | -0.021 | 0.038 | 0.95 | -0.4 | 9/18 |
-| crypto | 1h | MOMENTUM_BREAK | bar | 1440 | 2268 | 50.6% | 0.023 | -0.081 | 0.035 | 0.85 | -2.4 | 3/18 |
-| crypto | 1h | BREAKOUT_RETEST | avg3 | 1440 | 1665 | 49.7% | 0.001 | -0.100 | 0.027 | 0.82 | -2.9 | 0/18 |
-| crypto | 1h | BREAKOUT_RETEST | avg3 | 480 | 1732 | 48.2% | -0.006 | -0.106 | 0.025 | 0.79 | -3.3 | 0/18 |
-| crypto | 1h | BREAKOUT_RETEST | avg3 | 240 | 1759 | 46.5% | -0.003 | -0.102 | 0.019 | 0.78 | -3.4 | 2/18 |
-| crypto | 1h | MOMENTUM_BREAK | avg3 | 240 | 1588 | 48.6% | 0.005 | -0.098 | 0.015 | 0.80 | -2.9 | 4/18 |
-| crypto | 1h | MOMENTUM_BREAK | bar | 480 | 2292 | 49.9% | 0.012 | -0.091 | 0.011 | 0.83 | -2.7 | 3/18 |
-| crypto | 1h | MOMENTUM_BREAK | bar | 240 | 2339 | 48.1% | 0.000 | -0.103 | -0.009 | 0.80 | -3.2 | 2/18 |
-| crypto | 1h | LIQUIDATION_RECLAIM | off | 1440 | 602 | 49.0% | 0.004 | -0.057 | -0.013 | 0.89 | -1.0 | 8/18 |
-| crypto | 1h | TREND_PULLBACK | avg3 | 240 | 755 | 48.3% | 0.030 | -0.046 | -0.016 | 0.87 | -1.4 | 6/18 |
-| crypto | 1h | MOMENTUM_BREAK | off | 1440 | 4072 | 49.5% | -0.001 | -0.096 | -0.031 | 0.83 | -3.8 | 1/18 |
-| crypto | 1h | TREND_PULLBACK | avg3 | 480 | 733 | 49.4% | 0.043 | -0.034 | -0.033 | 0.92 | -0.8 | 6/18 |
-| crypto | 1h | TREND_PULLBACK | avg3 | 1440 | 694 | 51.0% | 0.048 | -0.028 | -0.040 | 0.94 | -0.6 | 6/18 |
-| crypto | 1h | BREAKOUT_RETEST | bar | 1440 | 2467 | 48.2% | -0.027 | -0.131 | -0.049 | 0.76 | -4.4 | 0/18 |
-| crypto | 1h | MOMENTUM_BREAK | off | 480 | 4115 | 48.7% | -0.010 | -0.105 | -0.050 | 0.81 | -4.2 | 1/18 |
-| crypto | 1h | TREND_PULLBACK | off | 1440 | 3057 | 48.1% | -0.025 | -0.099 | -0.051 | 0.81 | -3.8 | 2/18 |
-| crypto | 1h | RANGE_REVERSION | off | 1440 | 2043 | 47.0% | -0.044 | -0.157 | -0.052 | 0.73 | -5.0 | 1/18 |
-| crypto | 1h | BREAKOUT_RETEST | bar | 480 | 2566 | 46.8% | -0.037 | -0.140 | -0.053 | 0.73 | -5.0 | 0/18 |
-| crypto | 1h | BREAKOUT_RETEST | off | 1440 | 4313 | 48.4% | -0.020 | -0.121 | -0.055 | 0.78 | -4.9 | 0/18 |
-| crypto | 1h | MOMENTUM_BREAK | off | 240 | 4185 | 47.5% | -0.013 | -0.108 | -0.057 | 0.79 | -4.5 | 1/18 |
-| crypto | 1h | BREAKOUT_RETEST | bar | 240 | 2629 | 45.2% | -0.044 | -0.147 | -0.058 | 0.70 | -5.5 | 0/18 |
-| crypto | 1h | BREAKOUT_RETEST | off | 480 | 4499 | 47.1% | -0.026 | -0.127 | -0.069 | 0.76 | -5.5 | 0/18 |
+| crypto | 1h | LIQUIDATION_RECLAIM | off | 480 | 619 | 49.9% | 0.045 | -0.016 | 0.078 | 0.96 | -0.3 | 11/18 |
+| crypto | 1h | MOMENTUM_BREAK | avg3 | 1440 | 1571 | 50.9% | 0.022 | -0.079 | 0.065 | 0.85 | -2.1 | 5/18 |
+| crypto | 1h | LIQUIDATION_RECLAIM | off | 240 | 621 | 50.2% | 0.041 | -0.019 | 0.052 | 0.95 | -0.4 | 10/18 |
+| crypto | 1h | MOMENTUM_BREAK | avg3 | 480 | 1585 | 49.8% | 0.008 | -0.094 | 0.051 | 0.82 | -2.5 | 4/18 |
+| crypto | 1h | BREAKOUT_RETEST | avg3 | 1440 | 1680 | 50.2% | 0.010 | -0.089 | 0.045 | 0.83 | -2.6 | 0/18 |
+| crypto | 1h | BREAKOUT_RETEST | avg3 | 480 | 1748 | 48.6% | 0.001 | -0.097 | 0.039 | 0.80 | -3.1 | 0/18 |
+| crypto | 1h | MOMENTUM_BREAK | bar | 1440 | 2282 | 50.6% | 0.021 | -0.081 | 0.038 | 0.85 | -2.3 | 3/18 |
+| crypto | 1h | BREAKOUT_RETEST | avg3 | 240 | 1777 | 46.8% | 0.001 | -0.097 | 0.035 | 0.79 | -3.3 | 2/18 |
+| crypto | 1h | MOMENTUM_BREAK | avg3 | 240 | 1610 | 48.6% | 0.004 | -0.097 | 0.024 | 0.81 | -2.8 | 4/18 |
+| crypto | 1h | MOMENTUM_BREAK | bar | 480 | 2307 | 49.8% | 0.009 | -0.093 | 0.017 | 0.83 | -2.7 | 3/18 |
+| crypto | 1h | LIQUIDATION_RECLAIM | off | 1440 | 618 | 49.0% | 0.011 | -0.049 | 0.014 | 0.90 | -0.9 | 8/18 |
+| crypto | 1h | MOMENTUM_BREAK | bar | 240 | 2357 | 47.9% | -0.004 | -0.106 | -0.006 | 0.79 | -3.3 | 2/18 |
+| crypto | 1h | MOMENTUM_BREAK | off | 1440 | 4073 | 49.5% | -0.002 | -0.096 | -0.029 | 0.83 | -3.9 | 1/18 |
+| crypto | 1h | TREND_PULLBACK | avg3 | 240 | 779 | 47.0% | 0.015 | -0.059 | -0.040 | 0.84 | -1.8 | 5/18 |
+| crypto | 1h | BREAKOUT_RETEST | bar | 1440 | 2470 | 48.4% | -0.024 | -0.127 | -0.045 | 0.77 | -4.2 | 0/18 |
+| crypto | 1h | MOMENTUM_BREAK | off | 480 | 4117 | 48.7% | -0.011 | -0.105 | -0.045 | 0.81 | -4.2 | 1/18 |
+| crypto | 1h | BREAKOUT_RETEST | bar | 480 | 2571 | 47.1% | -0.034 | -0.136 | -0.050 | 0.74 | -4.8 | 0/18 |
+| crypto | 1h | TREND_PULLBACK | off | 1440 | 3048 | 48.3% | -0.021 | -0.094 | -0.051 | 0.82 | -3.5 | 3/18 |
+| crypto | 1h | MOMENTUM_BREAK | off | 240 | 4187 | 47.4% | -0.015 | -0.109 | -0.054 | 0.79 | -4.6 | 1/18 |
+| crypto | 1h | BREAKOUT_RETEST | bar | 240 | 2638 | 45.2% | -0.045 | -0.146 | -0.055 | 0.71 | -5.4 | 0/18 |
+| crypto | 1h | TREND_PULLBACK | avg3 | 1440 | 707 | 51.5% | 0.047 | -0.026 | -0.055 | 0.95 | -0.5 | 7/18 |
+| crypto | 1h | BREAKOUT_RETEST | off | 1440 | 4306 | 48.4% | -0.020 | -0.121 | -0.058 | 0.78 | -5.0 | 0/18 |
+| crypto | 1h | RANGE_REVERSION | off | 1440 | 1980 | 46.6% | -0.050 | -0.163 | -0.059 | 0.72 | -5.1 | 1/18 |
+| crypto | 1h | TREND_PULLBACK | avg3 | 480 | 752 | 48.8% | 0.031 | -0.043 | -0.059 | 0.90 | -1.1 | 5/18 |
+| crypto | 15m | TREND_PULLBACK | avg3 | 240 | 3965 | 49.6% | 0.028 | -0.114 | -0.060 | 0.78 | -4.8 | 2/18 |
 
 ### Tệ nhất (n ≥ 150)
 
@@ -57,33 +57,33 @@
 
 | Universe | TF | Playbook | Horizon | avgR off | avgR avg3 | Δ | OOS off | OOS avg3 |
 |---|---|---|---|---|---|---|---|---|
-| crypto | 15m | TREND_PULLBACK | 120 | -0.172 | -0.144 | +0.028 | -0.132 | -0.076 |
-| crypto | 15m | TREND_PULLBACK | 240 | -0.168 | -0.134 | +0.034 | -0.127 | -0.074 |
-| crypto | 15m | TREND_PULLBACK | 480 | -0.157 | -0.122 | +0.035 | -0.114 | -0.079 |
-| crypto | 15m | BREAKOUT_RETEST | 120 | -0.272 | -0.268 | +0.003 | -0.202 | -0.181 |
-| crypto | 15m | BREAKOUT_RETEST | 240 | -0.272 | -0.273 | -0.001 | -0.205 | -0.190 |
-| crypto | 15m | BREAKOUT_RETEST | 480 | -0.272 | -0.274 | -0.002 | -0.202 | -0.189 |
-| crypto | 15m | MOMENTUM_BREAK | 120 | -0.250 | -0.262 | -0.012 | -0.197 | -0.192 |
-| crypto | 15m | MOMENTUM_BREAK | 240 | -0.251 | -0.264 | -0.013 | -0.199 | -0.196 |
-| crypto | 15m | MOMENTUM_BREAK | 480 | -0.252 | -0.264 | -0.012 | -0.200 | -0.196 |
-| crypto | 15m | RANGE_REVERSION | 120 | -0.239 | -0.178 | +0.061 | -0.236 | -0.170 |
-| crypto | 15m | RANGE_REVERSION | 240 | -0.242 | -0.177 | +0.066 | -0.241 | -0.159 |
-| crypto | 15m | RANGE_REVERSION | 480 | -0.238 | -0.177 | +0.061 | -0.238 | -0.161 |
-| crypto | 15m | LIQUIDATION_RECLAIM | 120 | -0.222 | -0.404 | -0.182 | -0.214 | -0.087 |
-| crypto | 15m | LIQUIDATION_RECLAIM | 240 | -0.218 | -0.393 | -0.175 | -0.228 | -0.091 |
-| crypto | 15m | LIQUIDATION_RECLAIM | 480 | -0.217 | -0.371 | -0.154 | -0.204 | -0.025 |
-| crypto | 1h | TREND_PULLBACK | 240 | -0.111 | -0.046 | +0.065 | -0.092 | -0.016 |
-| crypto | 1h | TREND_PULLBACK | 480 | -0.114 | -0.034 | +0.081 | -0.080 | -0.033 |
-| crypto | 1h | TREND_PULLBACK | 1440 | -0.099 | -0.028 | +0.070 | -0.051 | -0.040 |
-| crypto | 1h | BREAKOUT_RETEST | 240 | -0.135 | -0.102 | +0.033 | -0.077 | 0.019 |
-| crypto | 1h | BREAKOUT_RETEST | 480 | -0.127 | -0.106 | +0.022 | -0.069 | 0.025 |
-| crypto | 1h | BREAKOUT_RETEST | 1440 | -0.121 | -0.100 | +0.022 | -0.055 | 0.027 |
-| crypto | 1h | MOMENTUM_BREAK | 240 | -0.108 | -0.098 | +0.010 | -0.057 | 0.015 |
-| crypto | 1h | MOMENTUM_BREAK | 480 | -0.105 | -0.098 | +0.007 | -0.050 | 0.038 |
-| crypto | 1h | MOMENTUM_BREAK | 1440 | -0.096 | -0.087 | +0.009 | -0.031 | 0.055 |
-| crypto | 1h | RANGE_REVERSION | 240 | -0.164 | -0.162 | +0.002 | -0.106 | -0.216 |
-| crypto | 1h | RANGE_REVERSION | 480 | -0.173 | -0.160 | +0.013 | -0.077 | -0.223 |
-| crypto | 1h | RANGE_REVERSION | 1440 | -0.157 | -0.099 | +0.058 | -0.052 | -0.215 |
+| crypto | 15m | TREND_PULLBACK | 120 | -0.161 | -0.127 | +0.035 | -0.129 | -0.062 |
+| crypto | 15m | TREND_PULLBACK | 240 | -0.155 | -0.114 | +0.041 | -0.124 | -0.060 |
+| crypto | 15m | TREND_PULLBACK | 480 | -0.142 | -0.102 | +0.040 | -0.110 | -0.069 |
+| crypto | 15m | BREAKOUT_RETEST | 120 | -0.272 | -0.270 | +0.002 | -0.199 | -0.178 |
+| crypto | 15m | BREAKOUT_RETEST | 240 | -0.272 | -0.274 | -0.002 | -0.199 | -0.187 |
+| crypto | 15m | BREAKOUT_RETEST | 480 | -0.272 | -0.275 | -0.003 | -0.198 | -0.188 |
+| crypto | 15m | MOMENTUM_BREAK | 120 | -0.248 | -0.260 | -0.012 | -0.197 | -0.192 |
+| crypto | 15m | MOMENTUM_BREAK | 240 | -0.250 | -0.264 | -0.014 | -0.200 | -0.198 |
+| crypto | 15m | MOMENTUM_BREAK | 480 | -0.251 | -0.263 | -0.013 | -0.201 | -0.198 |
+| crypto | 15m | RANGE_REVERSION | 120 | -0.239 | -0.164 | +0.075 | -0.235 | -0.136 |
+| crypto | 15m | RANGE_REVERSION | 240 | -0.242 | -0.162 | +0.080 | -0.239 | -0.122 |
+| crypto | 15m | RANGE_REVERSION | 480 | -0.239 | -0.167 | +0.072 | -0.238 | -0.132 |
+| crypto | 15m | LIQUIDATION_RECLAIM | 120 | -0.227 | -0.390 | -0.163 | -0.213 | -0.097 |
+| crypto | 15m | LIQUIDATION_RECLAIM | 240 | -0.227 | -0.382 | -0.155 | -0.235 | -0.119 |
+| crypto | 15m | LIQUIDATION_RECLAIM | 480 | -0.224 | -0.378 | -0.154 | -0.207 | -0.119 |
+| crypto | 1h | TREND_PULLBACK | 240 | -0.109 | -0.059 | +0.050 | -0.094 | -0.040 |
+| crypto | 1h | TREND_PULLBACK | 480 | -0.111 | -0.043 | +0.068 | -0.091 | -0.059 |
+| crypto | 1h | TREND_PULLBACK | 1440 | -0.094 | -0.026 | +0.068 | -0.051 | -0.055 |
+| crypto | 1h | BREAKOUT_RETEST | 240 | -0.136 | -0.097 | +0.040 | -0.081 | 0.035 |
+| crypto | 1h | BREAKOUT_RETEST | 480 | -0.126 | -0.097 | +0.029 | -0.072 | 0.039 |
+| crypto | 1h | BREAKOUT_RETEST | 1440 | -0.121 | -0.089 | +0.032 | -0.058 | 0.045 |
+| crypto | 1h | MOMENTUM_BREAK | 240 | -0.109 | -0.097 | +0.012 | -0.054 | 0.024 |
+| crypto | 1h | MOMENTUM_BREAK | 480 | -0.105 | -0.094 | +0.011 | -0.045 | 0.051 |
+| crypto | 1h | MOMENTUM_BREAK | 1440 | -0.096 | -0.079 | +0.016 | -0.029 | 0.065 |
+| crypto | 1h | RANGE_REVERSION | 240 | -0.169 | -0.179 | -0.010 | -0.105 | -0.330 |
+| crypto | 1h | RANGE_REVERSION | 480 | -0.178 | -0.165 | +0.014 | -0.082 | -0.286 |
+| crypto | 1h | RANGE_REVERSION | 1440 | -0.163 | -0.121 | +0.042 | -0.059 | -0.293 |
 | tradfi | 15m | TREND_PULLBACK | 120 | -0.447 | -0.546 | -0.099 | -0.345 | -0.469 |
 | tradfi | 15m | TREND_PULLBACK | 240 | -0.415 | -0.520 | -0.104 | -0.312 | -0.460 |
 | tradfi | 15m | TREND_PULLBACK | 480 | -0.386 | -0.484 | -0.097 | -0.278 | -0.398 |
@@ -118,33 +118,33 @@ Cùng một tín hiệu, tách theo việc taker buy/sell 3 nến có thuận h�
 
 | Universe | TF | Playbook | Horizon | N aligned | avgR aligned | N non | avgR non | Δ | Welch t |
 |---|---|---|---|---|---|---|---|---|---|
-| crypto | 15m | TREND_PULLBACK | 120 | 2743 | -0.132 | 8710 | -0.184 | +0.052 | 2.65 |
-| crypto | 15m | TREND_PULLBACK | 240 | 2450 | -0.130 | 7622 | -0.180 | +0.050 | 2.20 |
-| crypto | 15m | TREND_PULLBACK | 480 | 2206 | -0.112 | 6986 | -0.172 | +0.060 | 2.42 |
-| crypto | 15m | BREAKOUT_RETEST | 120 | 11119 | -0.275 | 7028 | -0.266 | -0.009 | -0.58 |
-| crypto | 15m | BREAKOUT_RETEST | 240 | 10917 | -0.279 | 6937 | -0.261 | -0.018 | -1.16 |
-| crypto | 15m | BREAKOUT_RETEST | 480 | 10692 | -0.279 | 6830 | -0.260 | -0.019 | -1.17 |
-| crypto | 15m | MOMENTUM_BREAK | 120 | 10287 | -0.263 | 6303 | -0.229 | -0.034 | -2.05 |
-| crypto | 15m | MOMENTUM_BREAK | 240 | 10235 | -0.265 | 6275 | -0.228 | -0.037 | -2.24 |
-| crypto | 15m | MOMENTUM_BREAK | 480 | 10218 | -0.265 | 6268 | -0.230 | -0.034 | -2.07 |
-| crypto | 15m | RANGE_REVERSION | 120 | 1811 | -0.184 | 15575 | -0.245 | +0.061 | 2.54 |
-| crypto | 15m | RANGE_REVERSION | 240 | 1725 | -0.189 | 14894 | -0.249 | +0.060 | 2.30 |
-| crypto | 15m | RANGE_REVERSION | 480 | 1646 | -0.197 | 14380 | -0.243 | +0.046 | 1.71 |
-| crypto | 15m | LIQUIDATION_RECLAIM | 120 | 99 | -0.389 | 2677 | -0.216 | -0.173 | -1.75 |
-| crypto | 15m | LIQUIDATION_RECLAIM | 240 | 99 | -0.378 | 2668 | -0.212 | -0.166 | -1.62 |
-| crypto | 15m | LIQUIDATION_RECLAIM | 480 | 98 | -0.371 | 2647 | -0.212 | -0.160 | -1.51 |
-| crypto | 1h | TREND_PULLBACK | 240 | 490 | -0.016 | 3804 | -0.124 | +0.107 | 2.88 |
-| crypto | 1h | TREND_PULLBACK | 480 | 441 | -0.010 | 3288 | -0.128 | +0.118 | 2.60 |
-| crypto | 1h | TREND_PULLBACK | 1440 | 363 | 0.003 | 2694 | -0.113 | +0.116 | 2.06 |
-| crypto | 1h | BREAKOUT_RETEST | 240 | 1612 | -0.092 | 3010 | -0.158 | +0.066 | 2.30 |
-| crypto | 1h | BREAKOUT_RETEST | 480 | 1574 | -0.092 | 2925 | -0.147 | +0.055 | 1.81 |
-| crypto | 1h | BREAKOUT_RETEST | 1440 | 1482 | -0.090 | 2831 | -0.138 | +0.048 | 1.45 |
-| crypto | 1h | MOMENTUM_BREAK | 240 | 1461 | -0.093 | 2724 | -0.116 | +0.023 | 0.74 |
-| crypto | 1h | MOMENTUM_BREAK | 480 | 1426 | -0.092 | 2689 | -0.112 | +0.020 | 0.60 |
-| crypto | 1h | MOMENTUM_BREAK | 1440 | 1400 | -0.074 | 2672 | -0.107 | +0.033 | 0.96 |
-| crypto | 1h | RANGE_REVERSION | 240 | 117 | -0.188 | 2158 | -0.163 | -0.025 | -0.31 |
-| crypto | 1h | RANGE_REVERSION | 480 | 114 | -0.173 | 2062 | -0.173 | -0.000 | -0.00 |
-| crypto | 1h | RANGE_REVERSION | 1440 | 107 | -0.160 | 1936 | -0.157 | -0.003 | -0.03 |
+| crypto | 15m | TREND_PULLBACK | 120 | 2804 | -0.112 | 8707 | -0.177 | +0.065 | 3.32 |
+| crypto | 15m | TREND_PULLBACK | 240 | 2508 | -0.111 | 7618 | -0.169 | +0.058 | 2.57 |
+| crypto | 15m | TREND_PULLBACK | 480 | 2265 | -0.091 | 6992 | -0.159 | +0.067 | 2.74 |
+| crypto | 15m | BREAKOUT_RETEST | 120 | 11207 | -0.276 | 6902 | -0.265 | -0.011 | -0.72 |
+| crypto | 15m | BREAKOUT_RETEST | 240 | 10997 | -0.280 | 6819 | -0.259 | -0.021 | -1.34 |
+| crypto | 15m | BREAKOUT_RETEST | 480 | 10768 | -0.280 | 6708 | -0.259 | -0.022 | -1.34 |
+| crypto | 15m | MOMENTUM_BREAK | 120 | 10370 | -0.261 | 6196 | -0.227 | -0.034 | -2.07 |
+| crypto | 15m | MOMENTUM_BREAK | 240 | 10314 | -0.264 | 6169 | -0.226 | -0.038 | -2.29 |
+| crypto | 15m | MOMENTUM_BREAK | 480 | 10297 | -0.264 | 6162 | -0.228 | -0.036 | -2.13 |
+| crypto | 15m | RANGE_REVERSION | 120 | 1817 | -0.169 | 15468 | -0.247 | +0.078 | 3.27 |
+| crypto | 15m | RANGE_REVERSION | 240 | 1724 | -0.170 | 14797 | -0.250 | +0.081 | 3.10 |
+| crypto | 15m | RANGE_REVERSION | 480 | 1647 | -0.183 | 14306 | -0.246 | +0.063 | 2.32 |
+| crypto | 15m | LIQUIDATION_RECLAIM | 120 | 91 | -0.366 | 2692 | -0.222 | -0.144 | -1.43 |
+| crypto | 15m | LIQUIDATION_RECLAIM | 240 | 91 | -0.357 | 2683 | -0.223 | -0.135 | -1.28 |
+| crypto | 15m | LIQUIDATION_RECLAIM | 480 | 90 | -0.370 | 2662 | -0.219 | -0.151 | -1.41 |
+| crypto | 1h | TREND_PULLBACK | 240 | 512 | -0.037 | 3772 | -0.119 | +0.082 | 2.28 |
+| crypto | 1h | TREND_PULLBACK | 480 | 456 | -0.023 | 3266 | -0.123 | +0.100 | 2.26 |
+| crypto | 1h | TREND_PULLBACK | 1440 | 377 | -0.016 | 2671 | -0.105 | +0.088 | 1.60 |
+| crypto | 1h | BREAKOUT_RETEST | 240 | 1635 | -0.084 | 2982 | -0.165 | +0.080 | 2.82 |
+| crypto | 1h | BREAKOUT_RETEST | 480 | 1594 | -0.080 | 2900 | -0.152 | +0.073 | 2.39 |
+| crypto | 1h | BREAKOUT_RETEST | 1440 | 1503 | -0.077 | 2803 | -0.144 | +0.067 | 2.05 |
+| crypto | 1h | MOMENTUM_BREAK | 240 | 1488 | -0.089 | 2699 | -0.120 | +0.032 | 1.01 |
+| crypto | 1h | MOMENTUM_BREAK | 480 | 1451 | -0.083 | 2666 | -0.117 | +0.033 | 1.01 |
+| crypto | 1h | MOMENTUM_BREAK | 1440 | 1423 | -0.063 | 2650 | -0.113 | +0.050 | 1.47 |
+| crypto | 1h | RANGE_REVERSION | 240 | 109 | -0.189 | 2086 | -0.168 | -0.021 | -0.25 |
+| crypto | 1h | RANGE_REVERSION | 480 | 106 | -0.142 | 1996 | -0.180 | +0.038 | 0.41 |
+| crypto | 1h | RANGE_REVERSION | 1440 | 99 | -0.154 | 1881 | -0.163 | +0.009 | 0.09 |
 | tradfi | 15m | TREND_PULLBACK | 120 | 1554 | -0.552 | 4924 | -0.414 | -0.138 | -5.10 |
 | tradfi | 15m | TREND_PULLBACK | 240 | 1325 | -0.537 | 4175 | -0.377 | -0.161 | -5.10 |
 | tradfi | 15m | TREND_PULLBACK | 480 | 1119 | -0.513 | 3664 | -0.348 | -0.165 | -4.57 |
@@ -177,16 +177,16 @@ Cùng một tín hiệu, tách theo việc taker buy/sell 3 nến có thuận h�
 
 | Universe | TF | Playbook | N | Win | grossR | avgR | OOS avgR | PF | dayT | Fee drag (R) | Stop width |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| crypto | 15m | TREND_PULLBACK | 3910 | 48.7% | 0.012 | -0.134 | -0.074 | 0.74 | -5.6 | 0.15 | 1.09% |
-| crypto | 15m | BREAKOUT_RETEST | 11775 | 45.7% | -0.057 | -0.273 | -0.190 | 0.57 | -16.1 | 0.22 | 0.78% |
-| crypto | 15m | MOMENTUM_BREAK | 10994 | 46.7% | -0.051 | -0.264 | -0.196 | 0.59 | -15.1 | 0.21 | 0.65% |
-| crypto | 15m | RANGE_REVERSION | 2382 | 49.4% | 0.012 | -0.177 | -0.159 | 0.69 | -7.5 | 0.19 | 0.74% |
-| crypto | 15m | LIQUIDATION_RECLAIM | 101 | 36.6% | -0.221 | -0.393 | -0.091 | 0.44 | -3.7 | 0.17 | 0.86% |
-| crypto | 1h | TREND_PULLBACK | 755 | 48.3% | 0.030 | -0.046 | -0.016 | 0.87 | -1.4 | 0.08 | 1.96% |
-| crypto | 1h | BREAKOUT_RETEST | 1759 | 46.5% | -0.003 | -0.102 | 0.019 | 0.78 | -3.4 | 0.10 | 1.66% |
-| crypto | 1h | MOMENTUM_BREAK | 1588 | 48.6% | 0.005 | -0.098 | 0.015 | 0.80 | -2.9 | 0.10 | 1.29% |
-| crypto | 1h | RANGE_REVERSION | 156 | 45.5% | -0.054 | -0.162 | -0.216 | 0.66 | -2.1 | 0.11 | 1.25% |
-| crypto | 1h | LIQUIDATION_RECLAIM | 12 | 41.7% | -0.038 | -0.092 | -0.016 | 0.78 | -0.4 | 0.05 | 2.10% |
+| crypto | 15m | TREND_PULLBACK | 3965 | 49.6% | 0.028 | -0.114 | -0.060 | 0.78 | -4.8 | 0.14 | 1.11% |
+| crypto | 15m | BREAKOUT_RETEST | 11844 | 45.5% | -0.060 | -0.274 | -0.187 | 0.57 | -16.0 | 0.21 | 0.79% |
+| crypto | 15m | MOMENTUM_BREAK | 11068 | 46.6% | -0.052 | -0.264 | -0.198 | 0.59 | -14.9 | 0.21 | 0.66% |
+| crypto | 15m | RANGE_REVERSION | 2385 | 49.7% | 0.022 | -0.162 | -0.122 | 0.72 | -7.0 | 0.18 | 0.75% |
+| crypto | 15m | LIQUIDATION_RECLAIM | 94 | 38.3% | -0.217 | -0.382 | -0.119 | 0.44 | -3.7 | 0.16 | 0.91% |
+| crypto | 1h | TREND_PULLBACK | 779 | 47.0% | 0.015 | -0.059 | -0.040 | 0.84 | -1.8 | 0.07 | 2.03% |
+| crypto | 1h | BREAKOUT_RETEST | 1777 | 46.8% | 0.001 | -0.097 | 0.035 | 0.79 | -3.3 | 0.10 | 1.69% |
+| crypto | 1h | MOMENTUM_BREAK | 1610 | 48.6% | 0.004 | -0.097 | 0.024 | 0.81 | -2.8 | 0.10 | 1.31% |
+| crypto | 1h | RANGE_REVERSION | 144 | 45.1% | -0.077 | -0.179 | -0.330 | 0.62 | -2.4 | 0.10 | 1.37% |
+| crypto | 1h | LIQUIDATION_RECLAIM | 16 | 43.8% | -0.082 | -0.130 | -0.083 | 0.67 | -0.7 | 0.05 | 2.32% |
 | tradfi | 15m | TREND_PULLBACK | 2135 | 34.9% | -0.143 | -0.520 | -0.460 | 0.32 | -11.2 | 0.38 | 0.68% |
 | tradfi | 15m | BREAKOUT_RETEST | 5287 | 34.2% | -0.222 | -0.647 | -0.627 | 0.27 | -18.1 | 0.43 | 0.62% |
 | tradfi | 15m | MOMENTUM_BREAK | 4969 | 33.1% | -0.256 | -0.717 | -0.686 | 0.25 | -17.7 | 0.46 | 0.46% |
@@ -200,8 +200,8 @@ Cùng một tín hiệu, tách theo việc taker buy/sell 3 nến có thuận h�
 
 ## 5. Kiểm định độ bền
 
-- Ô có n ≥ 150: **162**.
-- Ô có grossR > 0 (trước phí): **20**.
+- Ô có n ≥ 150: **159**.
+- Ô có grossR > 0 (trước phí): **22**.
 - Ô có avgR > 0 (sau phí, full sample): **0**.
 - Trong số đó, OOS vẫn > 0: **0** (0.0%).
 - Ô có CI95 dưới > 0: **0**.

@@ -11,19 +11,24 @@ import { collectDerivatives, type DerivativesSnapshot } from './collectors/deriv
 import { SessionCalendar, type SessionInfo } from './sessions.js';
 import type { EnvName } from './config.js';
 import type { UniverseService } from './universe.js';
+import { logger } from './util/logger.js';
 
 export const FACT_PACK_SCHEMA = 1;
 
 export interface FactPackStructure {
   ema20_1h: number | null;
   ema50_1h: number | null;
+  ema200_1h: number | null;
   ema20_4h: number | null;
   ema50_4h: number | null;
+  ema200_4h: number | null;
   atr1h: number | null;
   atr1hPct: number | null;
   adx1h: number | null;
   donchian20High: number | null;
   donchian20Low: number | null;
+  donchian55High: number | null;
+  donchian55Low: number | null;
   range20: RangeInfo | null;
   range55: RangeInfo | null;
   swing6: { high: number; low: number } | null;
@@ -109,8 +114,18 @@ export function validateFactPack(pack: FactPack): { valid: boolean; missing: str
   const require = (path: string, value: unknown): void => {
     if (value === null || value === undefined || (typeof value === 'number' && !Number.isFinite(value))) missing.push(path);
   };
-  require('price.last', pack.price.last);
+  const positive = (path: string, value: number | null): void => {
+    require(path, value);
+    if (value !== null && Number.isFinite(value) && value <= 0) missing.push(path);
+  };
+  // A malformed book ticker can parse to 0/NaN; a zero price must never be a valid pack.
+  positive('price.last', pack.price.last);
+  positive('price.bid', pack.price.bid);
+  positive('price.ask', pack.price.ask);
+  if (pack.price.ask < pack.price.bid) missing.push('price.spread');
   require('structure.ema20_1h', pack.structure.ema20_1h);
+  require('structure.ema200_1h', pack.structure.ema200_1h);
+  require('structure.donchian55High', pack.structure.donchian55High);
   require('structure.atr1h', pack.structure.atr1h);
   require('flow.taker3', pack.flow.taker3);
   require('liquidity', pack.liquidity);
@@ -131,11 +146,14 @@ export function buildFactPack(input: FactPackInput): FactPack {
 
   const ema20_1h = last(ema(closes1, 20));
   const ema50_1h = last(ema(closes1, 50));
+  const ema200_1h = last(ema(closes1, 200));
   const ema20_4h = last(ema(closes4, 20));
   const ema50_4h = last(ema(closes4, 50));
+  const ema200_4h = last(ema(closes4, 200));
   const atr1h = last(atr(h1, 14));
   const adx1h = last(adx(h1, 14));
   const d20 = donchian(h1, 20);
+  const d55 = donchian(h1, 55);
   const range20 = rangeInfo(h1, 20);
   const range55 = rangeInfo(h1, 55);
   const swing6 = swingHighLow(h1, 6);
@@ -163,13 +181,17 @@ export function buildFactPack(input: FactPackInput): FactPack {
     structure: {
       ema20_1h,
       ema50_1h,
+      ema200_1h,
       ema20_4h,
       ema50_4h,
+      ema200_4h,
       atr1h,
       atr1hPct: atr1h !== null && price > 0 ? (atr1h / price) * 100 : null,
       adx1h,
       donchian20High: last(d20.upper),
       donchian20Low: last(d20.lower),
+      donchian55High: last(d55.upper),
+      donchian55Low: last(d55.lower),
       range20,
       range55,
       swing6,
@@ -249,8 +271,9 @@ export class FactPackService {
     const [snapshot, k15, k1, k4, k1d, bookRaw, depth, derivatives, aggTrades, correlation] = await Promise.all([
       this.options.universe.get(this.options.execEnv),
       this.options.client.getKlines(symbol, '15m', { limit: 200 }),
-      this.options.client.getKlines(symbol, '1h', { limit: 200 }),
-      this.options.client.getKlines(symbol, '4h', { limit: 200 }),
+      // EMA200 needs 200 *closed* bars; the forming candle is dropped below.
+      this.options.client.getKlines(symbol, '1h', { limit: 220 }),
+      this.options.client.getKlines(symbol, '4h', { limit: 220 }),
       this.options.client.getKlines(symbol, '1d', { limit: 200 }),
       this.options.client.getBookTicker(symbol),
       this.options.client.getDepth(symbol, 50),
@@ -289,6 +312,10 @@ export class FactPackService {
     });
 
     this.cache.set(key, { at: now, pack });
+    logger.info('fact_pack_built', {
+      symbol, dataEnv: pack.dataEnv, execEnv: pack.execEnv,
+      factPackId: pack.hash, schemaVersion: pack.schemaVersion, valid: pack.valid, missing: pack.missing
+    });
     return pack;
   }
 }

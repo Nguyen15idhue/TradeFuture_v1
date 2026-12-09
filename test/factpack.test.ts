@@ -25,7 +25,7 @@ const input = (): FactPackInput => ({
   dataEnv: 'prod',
   execEnv: 'demo',
   now: NOW,
-  bars: { m15: bars(60, 900_000), h1: bars(120, 3_600_000), h4: bars(120, 14_400_000), d1: bars(120, 86_400_000) },
+  bars: { m15: bars(60, 900_000), h1: bars(220, 3_600_000), h4: bars(220, 14_400_000), d1: bars(120, 86_400_000) },
   book: { bid: 100, ask: 100.1 },
   derivatives: {
     symbol: 'BTCUSDT',
@@ -51,7 +51,24 @@ test('buildFactPack produces a valid pack with stable hash', () => {
   assert.equal(pack.execEnv, 'demo');
   assert.equal(pack.source, 'binance');
   assert.ok((pack.structure.ema20_1h ?? 0) > 0);
+  assert.ok((pack.structure.ema200_1h ?? 0) > 0);
+  assert.ok((pack.structure.ema200_4h ?? 0) > 0);
+  assert.ok((pack.structure.donchian55High ?? 0) > 0);
+  assert.ok((pack.structure.donchian55Low ?? 0) > 0);
   assert.equal(pack.hash, buildFactPack(input()).hash);
+});
+
+test('validateFactPack rejects zero or crossed book prices', () => {
+  const zero = input();
+  zero.book = { bid: 0, ask: 0 };
+  const zeroCheck = validateFactPack(buildFactPack(zero));
+  assert.equal(zeroCheck.valid, false);
+  assert.ok(zeroCheck.missing.includes('price.last'));
+  assert.ok(zeroCheck.missing.includes('price.bid'));
+
+  const crossed = input();
+  crossed.book = { bid: 101, ask: 100 };
+  assert.ok(validateFactPack(buildFactPack(crossed)).missing.includes('price.spread'));
 });
 
 test('hash changes when price changes', () => {
@@ -85,7 +102,7 @@ const klineRows = (n: number, step: number): Array<Array<string | number>> =>
 test('FactPackService builds and caches for 15s', async () => {
   let klineCalls = 0;
   const client = {
-    getKlines: async () => { klineCalls += 1; return klineRows(120, 3_600_000); },
+    getKlines: async () => { klineCalls += 1; return klineRows(220, 3_600_000); },
     getBookTicker: async () => ({ symbol: 'BTCUSDT', bidPrice: '100', askPrice: '100.1', bidQty: '1', askQty: '1' }),
     getDepth: async () => ({ lastUpdateId: 1, bids: [['100', '10']], asks: [['100.1', '10']] }),
     getAggTrades: async () => [{ a: 1, p: '100', q: '1', T: NOW, m: false }],

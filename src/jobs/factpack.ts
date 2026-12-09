@@ -1,10 +1,11 @@
-import { config, type EnvName } from '../config.js';
+import { assertConfig, config, type EnvName } from '../config.js';
 import { clientFor } from '../binance.js';
 import { UniverseService } from '../universe.js';
 import { FactPackService } from '../factpack.js';
 import { closeDb } from '../db.js';
 
 async function main(): Promise<void> {
+  assertConfig();
   const symbol = (process.argv[2] ?? 'BTCUSDT').toUpperCase();
   const clients = {
     [config.dataEnv]: clientFor(config.dataEnv),

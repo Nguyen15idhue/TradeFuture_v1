@@ -83,7 +83,8 @@ export function adx(bars: Bar[], period = 14): Series {
   let value = 0;
   for (let i = 0; i < period; i++) value += dx[i]!;
   value /= period;
-  out[period * 2] = value;
+  // First ADX belongs to bar (2*period - 1); the loop below starts at the next bar.
+  out[period * 2 - 1] = value;
   for (let i = period; i < dx.length; i++) {
     value = (value * (period - 1) + dx[i]!) / period;
     out[i + period] = value;

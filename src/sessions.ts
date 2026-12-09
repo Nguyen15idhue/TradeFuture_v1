@@ -7,9 +7,12 @@ export interface SessionInfo {
   tradfiOpen: boolean;
   weekend: boolean;
   holiday: boolean;
+  holidaysStale: boolean;
 }
 
 export const SESSION_VERSION = '2026-12-09';
+/** The holiday set is versioned; years outside it must not be treated as normal trading days. */
+export const HOLIDAY_YEAR = 2026;
 
 /** US cash-market holidays (UTC dates) for 2026. */
 export const US_HOLIDAYS_2026 = new Set([
@@ -32,6 +35,7 @@ export function sessionAt(ts: number, holidays: Set<string> = US_HOLIDAYS_2026):
   const date = new Date(ts);
   const hour = date.getUTCHours() + date.getUTCMinutes() / 60;
   const weekend = date.getUTCDay() === 0 || date.getUTCDay() === 6;
+  const holidaysStale = date.getUTCFullYear() !== HOLIDAY_YEAR;
   const holiday = holidays.has(dateKey(date));
 
   let session: SessionName = 'OFF';
@@ -39,8 +43,9 @@ export function sessionAt(ts: number, holidays: Set<string> = US_HOLIDAYS_2026):
   else if (hour >= 7 && hour < 16) session = 'EU';
   else if (hour >= 0 && hour < 8) session = 'ASIA';
 
-  const tradfiOpen = !weekend && !holiday && hour >= 14.5 && hour < 21;
-  return { session, utcHour: hour, cryptoLiquid: session !== 'OFF', tradfiOpen, weekend, holiday };
+  // Fail safe: an unversioned year has no reliable holiday list, so TradFi stays closed.
+  const tradfiOpen = !weekend && !holiday && !holidaysStale && hour >= 14.5 && hour < 21;
+  return { session, utcHour: hour, cryptoLiquid: session !== 'OFF', tradfiOpen, weekend, holiday, holidaysStale };
 }
 
 export function isTradFiOpen(ts: number, holidays: Set<string> = US_HOLIDAYS_2026): boolean {
