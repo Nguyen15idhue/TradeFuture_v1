@@ -66,6 +66,8 @@ export interface TradePlan {
   ruleset: string[];
   ruleVersion: string;
   ruleHash: string;
+  assetClass?: 'crypto' | 'tradfi';
+  atrPct?: number;
   entry: number;
   sl: number;
   tp1: number;
@@ -242,6 +244,8 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     ruleset,
     ruleVersion: RULES.version,
     ruleHash: RULES_HASH,
+    assetClass: pack.class,
+    atrPct: pack.structure.atr1hPct ?? undefined,
     entry,
     sl,
     tp1,

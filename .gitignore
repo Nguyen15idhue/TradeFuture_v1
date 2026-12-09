@@ -30,6 +30,7 @@ backups/*
 data/
 tmp/
 .tmp/
+/out/
 *.sqlite
 *.db
 

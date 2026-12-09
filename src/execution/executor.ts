@@ -3,6 +3,7 @@ import type { TradePlan } from '../rules/plan.js';
 import type { AlertBus } from '../alerts.js';
 import { splitQty, validatePlanOrder, type ContractFilters } from './filters.js';
 import { SLIPPAGE_LIMIT_PCT, slippagePct } from './slippage.js';
+import type { Journal } from '../journal.js';
 
 export interface ExecutionInput {
   plan: TradePlan;
@@ -29,6 +30,7 @@ export interface ExecutionDeps {
   pollMs?: number;
   maxWaitMs?: number;
   sleep?: (ms: number) => Promise<void>;
+  journal?: Journal;
 }
 
 const defaultSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -170,6 +172,14 @@ export class ExecutionService {
       algos: protection.algos,
       reasons: []
     };
+    void this.deps.journal?.append('execution_entered', {
+      symbol: plan.symbol,
+      planId,
+      filledQty: filled,
+      avgPrice,
+      slippagePct: slip,
+      algos: protection.algos
+    }, planId);
     return result;
   }
 

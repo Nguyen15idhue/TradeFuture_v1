@@ -558,6 +558,9 @@ Chu kỳ 15s:
 | GET | `/api/alerts` | Alert |
 | POST | `/api/alerts/:id/ack` | Ack |
 | GET | `/api/journal` | Journal |
+| GET | `/api/analytics` | Metrics theo class/horizon/playbook |
+| GET | `/api/calibration` | Cell calibration + tắt cell mất edge |
+| GET | `/api/export?format=csv\|json` | Xuất journal thô |
 | GET | `/api/ops/health` | Health |
 | POST | `/api/chat` | Command router |
 

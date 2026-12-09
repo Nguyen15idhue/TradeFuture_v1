@@ -10,6 +10,7 @@ import type { FactPackService } from '../factpack.js';
 import { answerFromPack, resolveSymbol } from './ask.js';
 import type { ExecutionService } from '../execution/executor.js';
 import type { KillSwitch } from '../execution/killSwitch.js';
+import type { Journal } from '../journal.js';
 
 export interface CommandResult {
   ok: boolean;
@@ -37,6 +38,7 @@ export interface CommandDeps {
   paper?: boolean;
   executor?: ExecutionService | null;
   killSwitch?: KillSwitch;
+  journal?: Journal;
   /** Price from EXEC_ENV at order time (demo mark/last can diverge from data env). */
   execPrice?: (symbol: string, side: 1 | -1) => Promise<number | null>;
 }
@@ -176,6 +178,13 @@ export class CommandService {
     }
     const stored = this.deps.plans.create(result.plan, 5 * 60_000, true);
     stored.aiVerdict = aiVerdict;
+    void this.deps.journal?.append('plan_created', {
+      factPackHash: pack.hash,
+      plan: stored.plan,
+      gates: result.gates,
+      reasons: result.reasons,
+      aiVerdict
+    }, stored.id);
     return {
       ok: true,
       reply: `${planLine(result)}\nplanId ${stored.id} (TTL 5 phút)${aiVerdict ? ` | AI ${aiVerdict}` : ''}`,
@@ -219,10 +228,12 @@ export class CommandService {
         marketPrice: (await this.deps.execPrice?.(stored.plan.symbol, stored.plan.side).catch(() => null)) || price
       });
       if (!execution.ok) {
+        void this.deps.journal?.append('execution_failed', { code: execution.code, reasons: execution.reasons }, planId);
         return { ok: false, code: execution.code, reply: `${execution.code}: ${execution.reasons.slice(0, 3).join('; ')}`, data: execution };
       }
       const marked = this.deps.plans.markLive(planId, execution.avgPrice);
       if (!marked.ok) return { ok: false, code: marked.code, reply: `${marked.code}: không đánh dấu được plan.` };
+      void this.deps.journal?.append('live_entered', { price: execution.avgPrice, execution }, planId);
       return {
         ok: true,
         reply: `LIVE_ENTERED ${stored.plan.symbol} ${stored.plan.side === 1 ? 'LONG' : 'SHORT'} qty ${execution.filledQty} @ ${execution.avgPrice} | slippage ${execution.slippagePct.toFixed(3)}% | algos ${execution.algos}`,
@@ -232,6 +243,7 @@ export class CommandService {
 
     const result = this.deps.plans.enter(planId, price, 'paper');
     if (!result.ok) return { ok: false, code: result.code, reply: `${result.code}: không vào lệnh (${planId}).` };
+    void this.deps.journal?.append('paper_entered', { price, plan: stored.plan }, planId);
     return {
       ok: true,
       reply: `PAPER_ENTERED ${stored.plan.symbol} ${stored.plan.side === 1 ? 'LONG' : 'SHORT'} qty ${stored.plan.qty} @ ${price}${result.already ? ' (đã enter trước đó)' : ''}`,

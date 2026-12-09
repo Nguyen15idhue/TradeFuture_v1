@@ -2,6 +2,7 @@ import type { PrivateClient, PositionRow, AlgoRow } from '../exchange/private.js
 import type { PlanStore, StoredPlan } from '../commands/planStore.js';
 import type { AlertBus } from '../alerts.js';
 import type { KillSwitch } from './killSwitch.js';
+import type { Journal } from '../journal.js';
 import { logger } from '../util/logger.js';
 
 export interface MonitorDeps {
@@ -12,6 +13,7 @@ export interface MonitorDeps {
   now?: () => number;
   intervalMs?: number;
   checkpointMs?: number;
+  journal?: Journal;
 }
 
 export interface MonitorTickResult {
@@ -151,6 +153,25 @@ export class Monitor {
     }
     stored.status = 'CANCELLED';
     stored.result = reason;
+    const entry = stored.plan.entry;
+    const exit = Number(position.markPrice);
+    const slip = stored.entryPrice && entry > 0
+      ? (stored.plan.side === 1 ? (stored.entryPrice / entry - 1) : (entry / stored.entryPrice - 1)) * 100
+      : 0;
+    void this.deps.journal?.append('trade_closed', {
+      ts: this.now(),
+      symbol: stored.plan.symbol,
+      class: stored.plan.assetClass ?? 'crypto',
+      playbook: stored.plan.ruleset.join('+'),
+      horizon: stored.plan.bucket,
+      r: this.rMultiple(stored, position),
+      tp1Hit: false,
+      reason,
+      slippagePct: slip,
+      entry,
+      exit,
+      atrPct: stored.plan.atrPct ?? 0
+    }, stored.id);
     await this.deps.alerts.raise({
       severity: 'warn',
       kind: reason,

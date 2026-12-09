@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api } from './lib/api';
+  import { api, getControlToken } from './lib/api';
 
   type PageId =
     | 'overview'
@@ -31,11 +31,18 @@
     exec: { counts: UniverseCounts };
     diff: { missingInExec: string[]; missingInData: string[]; filterChanged: string[]; contractTypeChanged: string[] };
   };
+  type Metrics = { n: number; winRate: number; avgR: number; pf: number; maxDD: number; tp1HitRate: number; slRate: number; avgSlippagePct: number };
+  type AnalyticsResponse = { trades: number; metrics: Metrics };
+  type JournalRow = { id: number; ts: number; kind: string; refId?: string; payload: Record<string, unknown> };
 
   let active = $state<PageId>('overview');
   let health = $state<'loading' | 'ok' | 'down'>('loading');
   let healthText = $state('Đang kiểm tra...');
   let universe = $state<UniverseResponse | null>(null);
+  let metrics = $state<Metrics | null>(null);
+  let journalRows = $state<JournalRow[]>([]);
+  let journalError = $state('');
+  let journalLoading = $state(false);
 
   const stats = $derived([
     { label: 'Universe exec', value: universe ? String(universe.exec.counts.total) : '—' },
@@ -70,6 +77,41 @@
     })();
   });
 
+  async function loadJournal(): Promise<void> {
+    journalLoading = true;
+    journalError = '';
+    try {
+      const [analytics, entries] = await Promise.all([
+        api<AnalyticsResponse>('/api/analytics'),
+        api<{ entries: JournalRow[] }>('/api/journal?limit=20')
+      ]);
+      metrics = analytics.metrics;
+      journalRows = entries.entries;
+    } catch {
+      journalError = 'Cần CONTROL_TOKEN trong localStorage để xem nhật ký.';
+    } finally {
+      journalLoading = false;
+    }
+  }
+
+  function openPage(id: PageId): void {
+    active = id;
+    if (id === 'journal') void loadJournal();
+  }
+
+  function exportUrl(format: 'csv' | 'json'): string {
+    const token = getControlToken();
+    return `/api/export?format=${format}${token ? `&token=${encodeURIComponent(token)}` : ''}`;
+  }
+
+  function rowSymbol(row: JournalRow): string {
+    const payload = row.payload ?? {};
+    const direct = payload.symbol;
+    if (typeof direct === 'string') return direct;
+    const plan = payload.plan as { symbol?: unknown } | undefined;
+    return typeof plan?.symbol === 'string' ? plan.symbol : '—';
+  }
+
   async function send(): Promise<void> {
     const text = draft.trim();
     if (!text) return;
@@ -103,7 +145,7 @@
 
     <nav class="nav">
       {#each pages as page (page.id)}
-        <button class:active={active === page.id} onclick={() => (active = page.id)}>
+        <button class:active={active === page.id} onclick={() => openPage(page.id)}>
           <span class="icon">{page.icon}</span>
           <span>{page.label}</span>
         </button>
@@ -161,6 +203,52 @@
           </p>
         </section>
       {/if}
+    {:else if active === 'journal'}
+      <section class="panel">
+        <h2>Nhật ký & hiệu suất</h2>
+        {#if journalLoading}
+          <p>Đang tải...</p>
+        {:else if journalError}
+          <p class="error">{journalError}</p>
+        {:else}
+          {#if metrics}
+            <div class="grid">
+              <article class="card"><span>Số lệnh</span><strong>{metrics.n}</strong></article>
+              <article class="card"><span>Win rate</span><strong>{(metrics.winRate * 100).toFixed(1)}%</strong></article>
+              <article class="card"><span>Expectancy</span><strong>{metrics.avgR.toFixed(2)}R</strong></article>
+              <article class="card"><span>Profit factor</span><strong>{Number.isFinite(metrics.pf) ? metrics.pf.toFixed(2) : '∞'}</strong></article>
+              <article class="card"><span>Max DD</span><strong>{metrics.maxDD.toFixed(2)}R</strong></article>
+              <article class="card"><span>TP1 hit</span><strong>{(metrics.tp1HitRate * 100).toFixed(1)}%</strong></article>
+              <article class="card"><span>SL rate</span><strong>{(metrics.slRate * 100).toFixed(1)}%</strong></article>
+              <article class="card"><span>Slippage TB</span><strong>{metrics.avgSlippagePct.toFixed(3)}%</strong></article>
+            </div>
+          {/if}
+          <p class="export">
+            Xuất dữ liệu:
+            <a href={exportUrl('csv')}>CSV</a>
+            <a href={exportUrl('json')}>JSON</a>
+          </p>
+          {#if journalRows.length === 0}
+            <p>Chưa có bản ghi nào.</p>
+          {:else}
+            <table>
+              <thead>
+                <tr><th>Thời gian</th><th>Loại</th><th>Ref</th><th>Symbol</th></tr>
+              </thead>
+              <tbody>
+                {#each journalRows as row}
+                  <tr>
+                    <td>{new Date(row.ts).toLocaleString('vi-VN')}</td>
+                    <td>{row.kind}</td>
+                    <td>{row.refId ?? '—'}</td>
+                    <td>{rowSymbol(row)}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          {/if}
+        {/if}
+      </section>
     {:else if active === 'copilot'}
       <section class="chat">
         <div class="messages">

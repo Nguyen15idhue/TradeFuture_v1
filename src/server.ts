@@ -24,6 +24,9 @@ import { AlertBus } from './alerts.js';
 import { ExecutionService } from './execution/executor.js';
 import { KillSwitch } from './execution/killSwitch.js';
 import { Monitor } from './execution/monitor.js';
+import { Journal } from './journal.js';
+import { computeMetrics, filterTrades, groupMetrics, tradesFromJournal } from './analytics/metrics.js';
+import { calibrate } from './analytics/calibration.js';
 import { RateLimiter } from './util/rateLimit.js';
 import type { EnvName } from './config.js';
 
@@ -56,9 +59,10 @@ const scanner = new UniverseScanner(clients[config.dataEnv]);
 const privateClient = privateClientFromEnv();
 const alerts = new AlertBus();
 const killSwitch = new KillSwitch();
-const executor = privateClient ? new ExecutionService({ client: privateClient, alerts }) : null;
+const journal = new Journal();
+const executor = privateClient ? new ExecutionService({ client: privateClient, alerts, journal }) : null;
 const monitor = privateClient
-  ? new Monitor({ client: privateClient, plans, alerts, killSwitch, intervalMs: config.monitorIntervalMs })
+  ? new Monitor({ client: privateClient, plans, alerts, killSwitch, intervalMs: config.monitorIntervalMs, journal })
   : null;
 const commandService = new CommandService({
   universe: universeService,
@@ -70,6 +74,7 @@ const commandService = new CommandService({
   paper: config.execMode !== 'live',
   executor,
   killSwitch,
+  journal,
   execPrice: async (symbol, side) => {
     const raw = await clients[config.execEnv].getBookTicker(symbol);
     const row = Array.isArray(raw) ? raw[0] : raw;
@@ -245,6 +250,48 @@ app.get('/api/scan', async (request) => {
 
 app.get('/api/status', async () => commandService.execute('/status'));
 app.get('/api/risk', async () => commandService.execute('/risk'));
+
+app.get('/api/journal', async (request) => {
+  const query = request.query as { kind?: string; symbol?: string; limit?: string };
+  const entries = await journal.list({
+    kind: query.kind,
+    symbol: query.symbol,
+    limit: Math.max(1, Math.min(1000, Number(query.limit ?? 100) || 100))
+  });
+  return { at: Date.now(), count: entries.length, entries };
+});
+
+app.get('/api/analytics', async (request) => {
+  const query = request.query as { class?: string; horizon?: string };
+  const entries = await journal.list({ kind: 'trade_closed', limit: 100_000 });
+  const trades = filterTrades(tradesFromJournal(entries), { class: query.class, horizon: query.horizon });
+  return {
+    at: Date.now(),
+    trades: trades.length,
+    metrics: computeMetrics(trades),
+    byClass: groupMetrics(trades, (trade) => trade.class),
+    byHorizon: groupMetrics(trades, (trade) => trade.horizon),
+    byPlaybook: groupMetrics(trades, (trade) => trade.playbook)
+  };
+});
+
+app.get('/api/calibration', async () => {
+  const entries = await journal.list({ kind: 'trade_closed', limit: 100_000 });
+  return { at: Date.now(), ...calibrate(tradesFromJournal(entries)) };
+});
+
+app.get('/api/export', async (request, reply) => {
+  const query = request.query as { format?: string };
+  const entries = await journal.list({ limit: 100_000 });
+  if (query.format === 'json') {
+    reply.header('content-disposition', 'attachment; filename="journal.json"');
+    reply.type('application/json; charset=utf-8');
+    return journal.exportJson(entries);
+  }
+  reply.header('content-disposition', 'attachment; filename="journal.csv"');
+  reply.type('text/csv; charset=utf-8');
+  return journal.exportCsv(entries);
+});
 
 app.get('/api/ops/monitor', async () => ({
   at: Date.now(),

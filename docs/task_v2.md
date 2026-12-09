@@ -630,29 +630,45 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9
 - **Việc:** Ghi fact pack hash, gate, memo, order, fill, kết quả.
 - **Phụ thuộc:** P6
 - **Yêu cầu:** Không sửa trade đã đóng.
-- **Checklist:** [ ] Trace đủ; [ ] export được.
+- **Checklist:** [x] Trace đủ; [x] export được.
 - **Kết quả:** Dữ liệu học.
+- **Ghi chú:** Bảng `journal` chỉ INSERT (không API update/delete); ghi `plan_created` (factPackHash, gates, reasons, AI verdict), `paper_entered`, `live_entered`, `execution_failed`, `execution_entered`, `trade_closed`; `Journal` có chế độ memory cho test; `GET /api/journal`, `GET /api/export?format=csv|json`.
 
 ### P7-02 · Metrics
 - **Việc:** Expectancy, win rate, PF, DD, TP1 hit, SL rate, slippage.
 - **Phụ thuộc:** P7-01
 - **Yêu cầu:** Khớp log thô.
-- **Checklist:** [ ] Số khớp; [ ] lọc theo class/horizon.
+- **Checklist:** [x] Số khớp; [x] lọc theo class/horizon.
 - **Kết quả:** Biết edge đến từ đâu.
+- **Ghi chú:** `src/analytics/metrics.ts` tính từ `trade_closed`; `GET /api/analytics` trả metrics tổng + group theo class/horizon/playbook, lọc `?class=&horizon=`.
 
 ### P7-03 · Calibration
 - **Việc:** Calibrate theo class × playbook × horizon × vol bucket.
 - **Phụ thuộc:** P7-02
 - **Yêu cầu:** Tắt cell nếu TP1 hit <30% trên 30–50 lệnh.
-- **Checklist:** [ ] Báo cáo tháng; [ ] alert cell mất edge.
+- **Checklist:** [x] Báo cáo tháng; [x] alert cell mất edge.
 - **Kết quả:** Rule tự điều chỉnh.
+- **Ghi chú:** `src/analytics/calibration.ts` chia bucket vol (ATR% <0.8 / 0.8–2.0 / >2.0); `disabled` khi n ≥30 và TP1 hit <30%; `GET /api/calibration`; job phát alert `CALIBRATION_DISABLED`.
 
 ### P7-04 · Recalibrate job
 - **Việc:** Chạy lại calibrate + range theo horizon hằng tháng.
 - **Phụ thuộc:** P7-03
 - **Yêu cầu:** Version rule mới; không tự đổi khi chưa review.
-- **Checklist:** [ ] Job chạy; [ ] diff rule.
+- **Checklist:** [x] Job chạy; [x] diff rule.
 - **Kết quả:** Rule không lỗi thời.
+- **Ghi chú:** `npm run job:calibrate` ghi bảng `calibrations` + báo cáo `out/calibration-YYYY-MM.json`; chỉ ghi nhận, **không tự đổi rule** (ruleVersion giữ nguyên tới khi review).
+
+---
+
+**Bằng chứng P7 (2026-12-09):**
+- **143 test pass**; typecheck + build xanh.
+- Journal append-only (memory + DB), CSV/JSON export; CSV escape quote đúng.
+- Metrics khớp log thô: 4 lệnh → win 50%, expectancy 0.375R, PF 2.0, maxDD 1R, TP1 75%, SL 25%.
+- Calibration: 30 lệnh TP1 20% → **disabled** + alert; 29 lệnh hoặc TP1 ≥30% → giữ; vol bucket tách cell.
+- `npm run job:calibrate` → `{"trades":0,"cells":0,"disabled":0,"ruleVersion":"2.0.0","report":"out\\calibration-2026-12.json"}`.
+- API: `/api/journal` 0 bản ghi; `/api/analytics` 0 trade; `/api/calibration` 0 cell; `/api/export?format=csv` 200 header `id,ts,env,kind,refId,payload`; JSON 200.
+- **Playwright (Chrome)**: `ok=true`, tab Nhật ký render 8 thẻ metrics + link CSV/JSON.
+- Bảo mật: `/api/journal` không token → **401**.
 
 ---
 
