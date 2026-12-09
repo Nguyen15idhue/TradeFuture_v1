@@ -1,0 +1,189 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { basePack, validPlan, NOW } from './helpers/pack.js';
+import type { TradePlan } from '../src/rules/plan.js';
+import type { PrivateClient, OrderRequest, AlgoRequest, OrderRow, AlgoRow, PositionRow } from '../src/exchange/private.js';
+import { ExecutionService } from '../src/execution/executor.js';
+import { validatePlanOrder } from '../src/execution/filters.js';
+import { AlertBus } from '../src/alerts.js';
+import { KillSwitch } from '../src/execution/killSwitch.js';
+import { Monitor } from '../src/execution/monitor.js';
+import { PlanStore } from '../src/commands/planStore.js';
+import type { Pool } from 'mysql2/promise';
+
+const plan = (): TradePlan => validPlan(basePack()).plan!;
+const filters = { tickSize: 0.01, stepSize: 0.001, minQty: 0.001, minNotional: 5 };
+const fakeDb = { execute: async () => [[]] } as unknown as Pool;
+
+class FakeClient implements PrivateClient {
+  placed = 0;
+  closed = 0;
+  cancelled = 0;
+  orders: OrderRow[] = [];
+  algos: AlgoRow[] = [];
+  algoRequests: AlgoRequest[] = [];
+  positions: PositionRow[] = [];
+
+  constructor(
+    public fill: 'full' | 'partial' | 'zero' | 'fallback' = 'full',
+    public failSl = false,
+    public failTp = false
+  ) {}
+
+  async getBalance() { return []; }
+  async getPositions() { return this.positions; }
+  async getOpenAlgos(symbol?: string) { return this.algos.filter((algo) => !symbol || algo.symbol === symbol); }
+  async getOpenOrders() { return []; }
+  async getOrder(_symbol: string, orderId: number) { return this.orders.find((order) => order.orderId === orderId) ?? this.orders[0]!; }
+  async setLeverage() { return {}; }
+  async setMarginType() { return {}; }
+  async placeOrder(request: OrderRequest): Promise<OrderRow> {
+    this.placed += 1;
+    const full = this.fill === 'full' || (this.fill === 'fallback' && this.placed >= 2) || (this.fill === 'partial' && this.placed >= 2);
+    const qty = this.fill === 'partial' && this.placed === 1 ? request.quantity / 2 : full ? request.quantity : 0;
+    const status = qty === request.quantity ? 'FILLED' : qty > 0 ? 'PARTIALLY_FILLED' : 'NEW';
+    const order: OrderRow = {
+      orderId: this.placed,
+      symbol: request.symbol,
+      status,
+      executedQty: String(qty),
+      avgPrice: String(qty > 0 ? (request.price ?? 100) : 0),
+      origQty: String(request.quantity),
+      side: request.side,
+      type: request.type
+    };
+    this.orders.push(order);
+    return order;
+  }
+  async placeAlgoOrder(request: AlgoRequest): Promise<AlgoRow> {
+    if (this.failSl && request.type === 'STOP_MARKET') throw new Error('SL rejected');
+    if (this.failTp && request.type === 'TAKE_PROFIT_MARKET') throw new Error('TP rejected');
+    this.algoRequests.push(request);
+    const algo: AlgoRow = {
+      algoId: this.algoRequests.length,
+      symbol: request.symbol,
+      orderType: request.type,
+      triggerPrice: String(request.triggerPrice),
+      quantity: String(request.quantity ?? 0),
+      algoStatus: 'NEW'
+    };
+    this.algos.push(algo);
+    return algo;
+  }
+  async cancelAlgo(_symbol: string, algoId: number) { this.cancelled += 1; this.algos = this.algos.filter((algo) => algo.algoId !== algoId); return {}; }
+  async cancelOrder(_symbol: string, orderId: number) { this.cancelled += 1; const order = this.orders.find((row) => row.orderId === orderId); if (order) order.status = 'CANCELED'; return {}; }
+  async closePosition() { this.closed += 1; return {}; }
+  async closeSymbol() { this.closed += 1; return { closed: true, cancelledAlgos: 0, remainingAlgos: 0 }; }
+}
+
+test('filter validation blocks bad qty/notional', () => {
+  const ok = validatePlanOrder(plan(), filters);
+  assert.equal(ok.ok, true);
+  const bad = { ...plan(), qty: 0.0001 };
+  const result = validatePlanOrder(bad, filters);
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'FILTER_INVALID');
+});
+
+test('executor full fill places SL + 2 TP and returns slippage', async () => {
+  const client = new FakeClient('full');
+  const service = new ExecutionService({ client, alerts: new AlertBus(() => NOW, 5000, fakeDb), pollMs: 1, maxWaitMs: 5, sleep: async () => {} });
+  const result = await service.execute({ plan: plan(), planId: 'pln_test', filters, marketPrice: 100 });
+  assert.equal(result.ok, true);
+  assert.equal(result.algos, 3);
+  assert.equal(client.algoRequests.length, 3);
+  assert.ok(result.slippagePct >= 0);
+});
+
+test('partial fill cancels remainder and sizes SL/TP by filled qty', async () => {
+  const client = new FakeClient('partial');
+  const service = new ExecutionService({ client, alerts: new AlertBus(() => NOW, 5000, fakeDb), pollMs: 1, maxWaitMs: 2, sleep: async () => {} });
+  const target = plan();
+  const result = await service.execute({ plan: target, planId: 'pln_partial', filters, marketPrice: 100 });
+  assert.equal(result.ok, true);
+  assert.ok(result.filledQty < target.qty);
+  const tpQty = client.algoRequests.filter((req) => req.type === 'TAKE_PROFIT_MARKET').reduce((sum, req) => sum + (req.quantity ?? 0), 0);
+  assert.ok(Math.abs(tpQty - result.filledQty) <= filters.stepSize + 1e-9);
+});
+
+test('SL failure triggers fail-safe close', async () => {
+  const client = new FakeClient('full', true);
+  const service = new ExecutionService({ client, alerts: new AlertBus(() => NOW, 5000, fakeDb), pollMs: 1, maxWaitMs: 2, sleep: async () => {} });
+  const result = await service.execute({ plan: plan(), planId: 'pln_sl', filters, marketPrice: 100 });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'SL_REJECTED');
+  assert.equal(client.closed, 1);
+});
+
+test('zero fill falls back to marketable limit', async () => {
+  const client = new FakeClient('fallback');
+  const service = new ExecutionService({ client, alerts: new AlertBus(() => NOW, 5000, fakeDb), pollMs: 1, maxWaitMs: 2, sleep: async () => {} });
+  const result = await service.execute({ plan: plan(), planId: 'pln_fb', filters, marketPrice: 100 });
+  assert.equal(result.ok, true);
+  assert.equal(client.placed, 2);
+});
+
+const livePlan = (store: PlanStore, target: TradePlan): string => {
+  const stored = store.create(target, 10 * 60_000, true);
+  store.markLive(stored.id, target.entry);
+  return stored.id;
+};
+
+const position = (entry: number, mark: number): PositionRow => ({
+  symbol: 'BTCUSDT', positionAmt: String(plan().qty), entryPrice: String(entry), markPrice: String(mark),
+  unRealizedProfit: '0', leverage: '5', marginType: 'isolated', liquidationPrice: '0'
+});
+
+test('monitor closes at time stop and removes algos', async () => {
+  let now = NOW;
+  const store = new PlanStore(false, () => now);
+  const target = { ...plan(), timeStop: NOW - 1 };
+  const id = livePlan(store, target);
+  const client = new FakeClient('full');
+  client.positions = [position(target.entry, target.entry)];
+  client.algos = [1, 2, 3].map((algoId) => ({ algoId, symbol: 'BTCUSDT', orderType: 'STOP_MARKET', triggerPrice: '0', quantity: '0', algoStatus: 'NEW' }));
+  const alerts = new AlertBus(() => now, 5000, fakeDb);
+  const monitor = new Monitor({ client, plans: store, alerts, killSwitch: new KillSwitch(), now: () => now });
+  const result = await monitor.tick();
+  assert.ok(result.actions.some((action) => action.startsWith('TIME_STOP')));
+  assert.equal(store.get(id)?.status, 'CANCELLED');
+  assert.equal(client.closed, 1);
+});
+
+test('monitor 3h checkpoint closes a losing position', async () => {
+  let now = NOW;
+  const store = new PlanStore(false, () => now);
+  const id = livePlan(store, plan());
+  now += 4 * 3_600_000;
+  const client = new FakeClient('full');
+  client.positions = [position(100, 99)];
+  const alerts = new AlertBus(() => now, 5000, fakeDb);
+  const monitor = new Monitor({ client, plans: store, alerts, killSwitch: new KillSwitch(), now: () => now });
+  const result = await monitor.tick();
+  assert.ok(result.actions.some((action) => action.startsWith('CHECKPOINT_3H')));
+  assert.equal(store.get(id)?.status, 'CANCELLED');
+});
+
+test('monitor cancels orphan algos and does nothing when kill switch is on', async () => {
+  const store = new PlanStore(false, () => NOW);
+  const client = new FakeClient('full');
+  client.algos = [{ algoId: 9, symbol: 'BTCUSDT', orderType: 'STOP_MARKET', triggerPrice: '0', quantity: '0', algoStatus: 'NEW' }];
+  const alerts = new AlertBus(() => NOW, 5000, fakeDb);
+  const monitor = new Monitor({ client, plans: store, alerts, killSwitch: new KillSwitch(), now: () => NOW });
+  const result = await monitor.tick();
+  assert.ok(result.actions.includes('ORPHAN_ALGO BTCUSDT'));
+  assert.equal(client.cancelled, 1);
+
+  const kill = new KillSwitch();
+  kill.enable(true);
+  const skipped = await new Monitor({ client, plans: store, alerts, killSwitch: kill, now: () => NOW }).tick();
+  assert.equal(skipped.skipped, true);
+});
+
+test('alert bus dedupes the same kind+symbol', async () => {
+  const alerts = new AlertBus(() => NOW, 5000, fakeDb);
+  const first = await alerts.raise({ severity: 'warn', kind: 'TEST', symbol: 'BTCUSDT', message: 'x' });
+  const second = await alerts.raise({ severity: 'warn', kind: 'TEST', symbol: 'BTCUSDT', message: 'x' });
+  assert.notEqual(first.id, 'deduped');
+  assert.equal(second.id, 'deduped');
+});

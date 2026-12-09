@@ -58,7 +58,7 @@ export class PlanStore {
   }
 
   /** Idempotent enter: repeated calls return the first result, never a duplicate order. */
-  enter(id: string, currentPrice: number): EnterResult {
+  enter(id: string, currentPrice: number, mode: 'paper' | 'live' = 'paper'): EnterResult {
     const stored = this.plans.get(id);
     if (!stored) return { ok: false, code: 'PLAN_NOT_FOUND' };
     if (!stored.approved) return { ok: false, code: 'PLAN_NOT_APPROVED', stored };
@@ -76,10 +76,24 @@ export class PlanStore {
     if (!Number.isFinite(currentPrice) || drift > 0.003) {
       return { ok: false, code: 'PLAN_DRIFT', stored };
     }
-    stored.status = 'ENTERED_PAPER';
+    stored.status = mode === 'live' ? 'ENTERED_LIVE' : 'ENTERED_PAPER';
     stored.enteredAt = this.now();
     stored.entryPrice = currentPrice;
-    stored.result = 'PAPER';
+    stored.result = mode === 'live' ? 'LIVE' : 'PAPER';
+    if (this.persist) void this.save(stored);
+    return { ok: true, stored };
+  }
+
+  /** Mark a plan live after the exchange fill; drift is already reflected in the fill price. */
+  markLive(id: string, fillPrice: number, result = 'LIVE'): EnterResult {
+    const stored = this.plans.get(id);
+    if (!stored) return { ok: false, code: 'PLAN_NOT_FOUND' };
+    if (stored.status === 'ENTERED_LIVE') return { ok: true, already: true, stored };
+    if (!stored.approved) return { ok: false, code: 'PLAN_NOT_APPROVED', stored };
+    stored.status = 'ENTERED_LIVE';
+    stored.enteredAt = this.now();
+    stored.entryPrice = fillPrice;
+    stored.result = result;
     if (this.persist) void this.save(stored);
     return { ok: true, stored };
   }

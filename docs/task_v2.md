@@ -535,71 +535,90 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9
 - **Việc:** Set 5x isolated; validate tick/step/minNotional.
 - **Phụ thuộc:** P1-03
 - **Yêu cầu:** Verify sau khi set; sai → chặn lệnh.
-- **Checklist:** [ ] Leverage đúng; [ ] filter sai bị chặn.
+- **Checklist:** [x] Leverage đúng; [x] filter sai bị chặn.
 - **Kết quả:** Lệnh hợp lệ.
+- **Ghi chú:** Executor set 5x ISOLATED; `validatePlanOrder` chặn tick/step/minQty/minNotional và thứ tự entry/SL/TP.
 
 ### P6-02 · Entry
 - **Việc:** LIMIT maker; fallback marketable limit; partial fill.
 - **Phụ thuộc:** P6-01
 - **Yêu cầu:** `clientOrderId` cố định; retry không trùng.
-- **Checklist:** [ ] Maker ưu tiên; [ ] partial xử lý đúng.
+- **Checklist:** [x] Maker ưu tiên; [x] partial xử lý đúng.
 - **Kết quả:** Khớp lệnh sạch.
+- **Ghi chú:** LIMIT maker, fallback marketable limit sau timeout, cancel remainder; `clientOrderId` cố định theo planId; write không retry.
 
 ### P6-03 · SL/TP
 - **Việc:** `/fapi/v1/algoOrder` STOP_MARKET closePosition + 2 TAKE_PROFIT reduceOnly.
 - **Phụ thuộc:** P6-02
 - **Yêu cầu:** `triggerPrice`; verify `openAlgoOrders`.
-- **Checklist:** [ ] 3 algo NEW; [ ] fail-safe nếu SL lỗi.
+- **Checklist:** [x] 3 algo NEW; [x] fail-safe nếu SL lỗi.
 - **Kết quả:** Vị thế luôn được bảo vệ.
+- **Ghi chú:** SL `STOP_MARKET closePosition`, 2 TP `TAKE_PROFIT_MARKET reduceOnly`; verify `getOpenAlgos`; lỗi SL/TP → fail-safe close.
 
 ### P6-04 · Partial fill
 - **Việc:** Cancel remainder; resize SL/TP theo filled.
 - **Phụ thuộc:** P6-03
 - **Yêu cầu:** Không để qty lệch.
-- **Checklist:** [ ] Partial → SL/TP khớp qty; [ ] không orphan.
+- **Checklist:** [x] Partial → SL/TP khớp qty; [x] không orphan.
 - **Kết quả:** Không lệch size.
+- **Ghi chú:** `splitQty` 40/60 theo `filledQty` sau partial; test tổng TP qty = filled qty.
 
 ### P6-05 · Orphan cleanup
 - **Việc:** Position=0 → cancel toàn bộ algo symbol.
 - **Phụ thuộc:** P6-03
 - **Yêu cầu:** Chạy mỗi 15s + sau mỗi close.
-- **Checklist:** [ ] 0 orphan sau SL/TP; [ ] alert nếu lặp.
+- **Checklist:** [x] 0 orphan sau SL/TP; [x] alert nếu lặp.
 - **Kết quả:** Sạch lệnh treo.
+- **Ghi chú:** Monitor mỗi tick: position=0 mà còn algo → cancel + alert; `AlertBus` dedupe 5 phút.
 
 ### P6-06 · Idempotency / drift / TTL
 - **Việc:** Chống double-submit; drift giá >0.3% → huỷ; plan TTL 5 phút.
 - **Phụ thuộc:** P6-02
 - **Yêu cầu:** Unique key theo planId.
-- **Checklist:** [ ] Retry không trùng; [ ] drift chặn.
+- **Checklist:** [x] Retry không trùng; [x] drift chặn.
 - **Kết quả:** Không vào sai giá.
+- **Ghi chú:** `PlanStore` approved/TTL/drift 0.3%; executor `inFlight` set + `clientOrderId` theo planId; write không retry.
 
 ### P6-07 · Slippage guard
 - **Việc:** Log slippage vs plan; alert >0.3%.
 - **Phụ thuộc:** P6-02
 - **Yêu cầu:** Tính cả phí.
-- **Checklist:** [ ] Slippage trong journal; [ ] alert đúng.
+- **Checklist:** [x] Slippage trong journal; [x] alert đúng.
 - **Kết quả:** Đo được chất lượng khớp.
+- **Ghi chú:** `slippagePct` (long fill/entry-1; short entry/fill-1); alert `SLIPPAGE_HIGH` nếu >0.3%; journal append-only đầy đủ ở P7.
 
 ### P6-08 · Monitor loop
 - **Việc:** 15s: SL/TP presence, position, PnL, funding, news.
 - **Phụ thuộc:** P6-03
 - **Yêu cầu:** Không tự đóng trừ fail-safe.
-- **Checklist:** [ ] Alert <5s; [ ] không spam.
+- **Checklist:** [x] Alert <5s; [x] không spam.
 - **Kết quả:** Giám sát liên tục.
+- **Ghi chú:** Monitor 15s/lần; SSE đẩy alert ngay khi tạo; `AlertBus` dedupe 5 phút; `MONITOR_ENABLED=false` mặc định.
 
 ### P6-09 · Time stop & checkpoint
 - **Việc:** Đóng khi hết horizon; checkpoint 3h nếu âm.
 - **Phụ thuộc:** P6-08
 - **Yêu cầu:** Time stop theo plan, không theo cảm tính.
-- **Checklist:** [ ] Đóng đúng giờ; [ ] log lý do.
+- **Checklist:** [x] Đóng đúng giờ; [x] log lý do.
 - **Kết quả:** Không giữ quá hạn.
+- **Ghi chú:** `timeStop` đóng + cancel algo; checkpoint 3h nếu R<0; lý do lưu `plan.result` + alert.
 
 ### P6-10 · Kill switch
 - **Việc:** Dừng worker/monitor, chặn plan mới.
 - **Phụ thuộc:** P6-08
 - **Yêu cầu:** Không huỷ SL/TP đã đặt; 2 bước xác nhận.
-- **Checklist:** [ ] Dừng đúng; [ ] SL/TP còn nguyên.
+- **Checklist:** [x] Dừng đúng; [x] SL/TP còn nguyên.
 - **Kết quả:** Dừng khẩn cấp an toàn.
+- **Ghi chú:** `POST /api/ops/kill-switch` cần `confirm=true`; stop monitor + chặn `/enter`; **không** cancel SL/TP.
+
+---
+
+**Bằng chứng P6 (2026-12-09):**
+- **131 test pass**; typecheck + build xanh.
+- Executor: full fill → **3 algo**; partial → TP qty = filled qty; zero fill → fallback marketable limit; SL lỗi → **fail-safe close**.
+- Monitor: time stop, checkpoint 3h, orphan algo cleanup, kill switch skip.
+- **Playwright (Chrome) e2e**: `ok=true`, title `Tổng quan · Market Copilot`, placeholder `/help...`.
+- Mặc định `EXEC_MODE=paper`; live cần `EXEC_MODE=live` + API key. Monitor mặc định tắt (`MONITOR_ENABLED=false`).
 
 ---
 

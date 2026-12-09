@@ -28,6 +28,12 @@ const oneOf = <T extends string>(key: string, allowed: readonly T[], fallback: T
   return allowed.includes(value) ? value : fallback;
 };
 
+const boolean = (key: string, fallback: boolean): boolean => {
+  const value = text(key, '').toLowerCase();
+  if (!value) return fallback;
+  return value === 'true' || value === '1';
+};
+
 const nodeEnv = oneOf('NODE_ENV', ['development', 'production', 'test'] as const, 'development');
 
 export const config = {
@@ -46,6 +52,9 @@ export const config = {
   universeMinAgeDays: integer('UNIVERSE_MIN_AGE_DAYS', 30),
   universeRefreshMs: integer('UNIVERSE_REFRESH_MS', 900_000),
   metadataTtlMs: integer('METADATA_TTL_MS', 900_000),
+  execMode: oneOf('EXEC_MODE', ['paper', 'live'] as const, 'paper'),
+  monitorEnabled: boolean('MONITOR_ENABLED', false),
+  monitorIntervalMs: integer('MONITOR_INTERVAL_MS', 15_000),
 
   db: {
     host: text('DB_HOST', '127.0.0.1'),

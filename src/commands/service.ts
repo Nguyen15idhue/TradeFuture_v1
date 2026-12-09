@@ -8,6 +8,8 @@ import type { UniverseScanner } from './scan.js';
 import { classifyUniverse, type UniverseService } from '../universe.js';
 import type { FactPackService } from '../factpack.js';
 import { answerFromPack, resolveSymbol } from './ask.js';
+import type { ExecutionService } from '../execution/executor.js';
+import type { KillSwitch } from '../execution/killSwitch.js';
 
 export interface CommandResult {
   ok: boolean;
@@ -33,6 +35,8 @@ export interface CommandDeps {
   aiReview?: AiReviewFn;
   equity?: number;
   paper?: boolean;
+  executor?: ExecutionService | null;
+  killSwitch?: KillSwitch;
 }
 
 const sideFrom = (value: string | undefined): 1 | -1 | 0 => {
@@ -181,20 +185,49 @@ export class CommandService {
     const planId = args[0] ?? '';
     const stored = this.deps.plans.get(planId);
     if (!stored) return { ok: false, code: 'PLAN_NOT_FOUND', reply: `Không có plan ${planId}.` };
-    if (this.deps.paper === false) {
-      return { ok: false, code: 'LIVE_EXECUTION_NOT_READY', reply: 'Live execution thuộc P6; hiện chỉ paper.' };
+    if (this.deps.killSwitch?.status().enabled) {
+      return { ok: false, code: 'KILL_SWITCH_ON', reply: 'Kill switch đang bật; không vào lệnh mới.' };
     }
     const entered = this.deps.plans.list().filter((p) => p.status === 'ENTERED_PAPER' || p.status === 'ENTERED_LIVE');
     const used = entered.reduce((sum, p) => sum + p.plan.riskPct, 0);
     if (entered.length >= 4 || used + stored.plan.riskPct > 3) {
       return { ok: false, code: 'RISK_BUDGET', reply: `risk đã dùng ${used.toFixed(2)}% / 3%, ${entered.length} lệnh` };
     }
-    let price = stored.plan.entry;
+    let pack;
     try {
-      const pack = await this.deps.factPack.build(stored.plan.symbol);
-      price = pack.price.last;
-    } catch { /* use plan entry when the market feed is unavailable */ }
-    const result = this.deps.plans.enter(planId, price);
+      pack = await this.deps.factPack.build(stored.plan.symbol);
+    } catch {
+      return { ok: false, code: 'FACT_PACK_UNAVAILABLE', reply: `Không lấy được dữ liệu ${stored.plan.symbol}.` };
+    }
+    const price = pack.price.last;
+
+    if (this.deps.paper === false) {
+      if (!this.deps.executor) return { ok: false, code: 'LIVE_EXECUTION_NOT_READY', reply: 'Live mode nhưng thiếu private client/executor.' };
+      if (!pack.contract) return { ok: false, code: 'FILTER_MISSING', reply: 'Thiếu contract filters.' };
+      const execution = await this.deps.executor.execute({
+        plan: stored.plan,
+        planId,
+        filters: {
+          tickSize: pack.contract.tickSize,
+          stepSize: pack.contract.stepSize,
+          minQty: pack.contract.minQty ?? 0,
+          minNotional: pack.contract.minNotional
+        },
+        marketPrice: price
+      });
+      if (!execution.ok) {
+        return { ok: false, code: execution.code, reply: `${execution.code}: ${execution.reasons.slice(0, 3).join('; ')}`, data: execution };
+      }
+      const marked = this.deps.plans.markLive(planId, execution.avgPrice);
+      if (!marked.ok) return { ok: false, code: marked.code, reply: `${marked.code}: không đánh dấu được plan.` };
+      return {
+        ok: true,
+        reply: `LIVE_ENTERED ${stored.plan.symbol} ${stored.plan.side === 1 ? 'LONG' : 'SHORT'} qty ${execution.filledQty} @ ${execution.avgPrice} | slippage ${execution.slippagePct.toFixed(3)}% | algos ${execution.algos}`,
+        data: { planId, status: 'ENTERED_LIVE', execution }
+      };
+    }
+
+    const result = this.deps.plans.enter(planId, price, 'paper');
     if (!result.ok) return { ok: false, code: result.code, reply: `${result.code}: không vào lệnh (${planId}).` };
     return {
       ok: true,

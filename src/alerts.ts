@@ -1,0 +1,57 @@
+import type { Pool } from 'mysql2/promise';
+import { pool } from './db.js';
+import { logger } from './util/logger.js';
+
+export type AlertSeverity = 'info' | 'warn' | 'critical';
+
+export interface AlertInput {
+  severity: AlertSeverity;
+  kind: string;
+  symbol?: string;
+  message: string;
+  payload?: Record<string, unknown>;
+}
+
+export interface Alert extends AlertInput {
+  id: string;
+  ts: number;
+}
+
+const randomId = (): string => `alt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+export class AlertBus {
+  private readonly listeners = new Set<(alert: Alert) => void>();
+  private readonly recent = new Map<string, number>();
+
+  constructor(
+    private readonly now: () => number = Date.now,
+    private readonly dedupeMs = 5 * 60_000,
+    private readonly db: Pool = pool
+  ) {}
+
+  subscribe(listener: (alert: Alert) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  async raise(input: AlertInput): Promise<Alert> {
+    const key = `${input.kind}:${input.symbol ?? ''}`;
+    const last = this.recent.get(key);
+    if (last !== undefined && this.now() - last < this.dedupeMs) {
+      return { ...input, id: 'deduped', ts: this.now() };
+    }
+    this.recent.set(key, this.now());
+    const alert: Alert = { ...input, id: randomId(), ts: this.now() };
+    logger.warn('alert', { ...alert });
+    for (const listener of this.listeners) listener(alert);
+    try {
+      await this.db.execute(
+        'INSERT INTO alerts (env, ts, severity, kind, symbol, message, payload) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        ['exec', alert.ts, alert.severity, alert.kind, alert.symbol ?? null, alert.message, JSON.stringify(alert.payload ?? {})]
+      );
+    } catch (error) {
+      logger.warn('alert_db_failed', { kind: alert.kind, error });
+    }
+    return alert;
+  }
+}

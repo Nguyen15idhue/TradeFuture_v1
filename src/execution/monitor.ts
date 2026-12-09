@@ -1,0 +1,142 @@
+import type { PrivateClient, PositionRow, AlgoRow } from '../exchange/private.js';
+import type { PlanStore, StoredPlan } from '../commands/planStore.js';
+import type { AlertBus } from '../alerts.js';
+import type { KillSwitch } from './killSwitch.js';
+
+export interface MonitorDeps {
+  client: PrivateClient;
+  plans: PlanStore;
+  alerts: AlertBus;
+  killSwitch: KillSwitch;
+  now?: () => number;
+  intervalMs?: number;
+  checkpointMs?: number;
+}
+
+export interface MonitorTickResult {
+  skipped: boolean;
+  checked: number;
+  actions: string[];
+  alerts: number;
+}
+
+export class Monitor {
+  private timer: NodeJS.Timeout | null = null;
+  private lastTickAt = 0;
+  private readonly now: () => number;
+  private readonly intervalMs: number;
+  private readonly checkpointMs: number;
+
+  constructor(private readonly deps: MonitorDeps) {
+    this.now = deps.now ?? Date.now;
+    this.intervalMs = deps.intervalMs ?? 15_000;
+    this.checkpointMs = deps.checkpointMs ?? 3 * 3_600_000;
+  }
+
+  start(): void {
+    if (this.timer) return;
+    this.timer = setInterval(() => { void this.tick(); }, this.intervalMs);
+    this.timer.unref?.();
+  }
+
+  stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+
+  status(): { running: boolean; lastTickAt: number } {
+    return { running: Boolean(this.timer), lastTickAt: this.lastTickAt };
+  }
+
+  async tick(): Promise<MonitorTickResult> {
+    if (this.deps.killSwitch.status().enabled) {
+      return { skipped: true, checked: 0, actions: [], alerts: 0 };
+    }
+    this.lastTickAt = this.now();
+    const [positions, algos] = await Promise.all([
+      this.deps.client.getPositions(),
+      this.deps.client.getOpenAlgos()
+    ]);
+    const actions: string[] = [];
+    let alerts = 0;
+
+    const livePlans = this.deps.plans.list().filter((plan) => plan.status === 'ENTERED_LIVE');
+    for (const stored of livePlans) {
+      const position = positions.find((row) => row.symbol === stored.plan.symbol);
+      if (!position) {
+        await this.deps.alerts.raise({ severity: 'warn', kind: 'POSITION_MISSING', symbol: stored.plan.symbol, message: 'vị thế biến mất', payload: { planId: stored.id } });
+        alerts++;
+        continue;
+      }
+      const planAlgos = algos.filter((algo) => algo.symbol === stored.plan.symbol);
+      if (planAlgos.length < 3) {
+        await this.deps.alerts.raise({ severity: 'critical', kind: 'SLTP_MISSING', symbol: stored.plan.symbol, message: `chỉ còn ${planAlgos.length}/3 algo`, payload: { planId: stored.id } });
+        alerts++;
+      }
+
+      const now = this.now();
+      if (now >= stored.plan.timeStop) {
+        await this.closePlan(stored, position, planAlgos, 'TIME_STOP');
+        actions.push(`TIME_STOP ${stored.plan.symbol}`);
+        alerts++;
+        continue;
+      }
+
+      const enteredAt = stored.enteredAt ?? stored.createdAt;
+      const r = this.rMultiple(stored, position);
+      if (now - enteredAt >= this.checkpointMs && r < 0) {
+        await this.closePlan(stored, position, planAlgos, 'CHECKPOINT_3H');
+        actions.push(`CHECKPOINT_3H ${stored.plan.symbol} R=${r.toFixed(2)}`);
+        alerts++;
+      }
+    }
+
+    const positionSymbols = new Set(positions.map((row) => row.symbol));
+    const orphanSymbols = new Set(algos.filter((algo) => !positionSymbols.has(algo.symbol)).map((algo) => algo.symbol));
+    for (const symbol of orphanSymbols) {
+      const list = algos.filter((algo) => algo.symbol === symbol);
+      for (const algo of list) {
+        try { await this.deps.client.cancelAlgo(symbol, algo.algoId); } catch { /* ignore */ }
+      }
+      await this.deps.alerts.raise({ severity: 'warn', kind: 'ORPHAN_ALGO', symbol, message: `cancel ${list.length} algo mồ côi`, payload: { count: list.length } });
+      actions.push(`ORPHAN_ALGO ${symbol}`);
+      alerts++;
+    }
+
+    for (const position of positions) {
+      const managed = livePlans.some((plan) => plan.plan.symbol === position.symbol);
+      if (!managed) {
+        await this.deps.alerts.raise({ severity: 'info', kind: 'ORPHAN_POSITION', symbol: position.symbol, message: 'vị thế không do hệ thống mở', payload: { amt: position.positionAmt } });
+        alerts++;
+      }
+    }
+
+    return { skipped: false, checked: positions.length, actions, alerts };
+  }
+
+  private rMultiple(stored: StoredPlan, position: PositionRow): number {
+    const entry = stored.plan.entry;
+    const stop = stored.plan.sl;
+    const mark = Number(position.markPrice);
+    const distance = Math.abs(entry - stop);
+    if (!(distance > 0) || !(mark > 0)) return 0;
+    return stored.plan.side === 1 ? (mark - entry) / distance : (entry - mark) / distance;
+  }
+
+  private async closePlan(stored: StoredPlan, position: PositionRow, planAlgos: AlgoRow[], reason: string): Promise<void> {
+    const amount = Number(position.positionAmt);
+    try { await this.deps.client.closePosition(stored.plan.symbol, amount); } catch { /* best effort */ }
+    for (const algo of planAlgos) {
+      try { await this.deps.client.cancelAlgo(stored.plan.symbol, algo.algoId); } catch { /* ignore */ }
+    }
+    stored.status = 'CANCELLED';
+    stored.result = reason;
+    await this.deps.alerts.raise({
+      severity: 'warn',
+      kind: reason,
+      symbol: stored.plan.symbol,
+      message: `đóng ${stored.plan.symbol} (${reason})`,
+      payload: { planId: stored.id, amount }
+    });
+  }
+}

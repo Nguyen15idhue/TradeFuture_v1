@@ -28,11 +28,50 @@ export interface AlgoRow {
   algoStatus: string;
 }
 
+export interface OrderRequest {
+  symbol: string;
+  side: 'BUY' | 'SELL';
+  type: 'LIMIT' | 'MARKET';
+  quantity: number;
+  price?: number;
+  timeInForce?: 'GTC';
+  reduceOnly?: boolean;
+  newClientOrderId?: string;
+  newOrderRespType?: 'RESULT' | 'ACK';
+}
+
+export interface AlgoRequest {
+  symbol: string;
+  side: 'BUY' | 'SELL';
+  type: 'STOP_MARKET' | 'TAKE_PROFIT_MARKET';
+  triggerPrice: number;
+  quantity?: number;
+  closePosition?: boolean;
+  clientAlgoId?: string;
+}
+
+export interface OrderRow {
+  orderId: number;
+  symbol: string;
+  status: string;
+  executedQty: string;
+  avgPrice: string;
+  origQty: string;
+  side: string;
+  type: string;
+  clientOrderId?: string;
+}
+
 export interface PrivateClient {
   getBalance(): Promise<BalanceRow[]>;
   getPositions(): Promise<PositionRow[]>;
   getOpenAlgos(symbol?: string): Promise<AlgoRow[]>;
   getOpenOrders(symbol?: string): Promise<unknown[]>;
+  getOrder(symbol: string, orderId: number): Promise<OrderRow>;
+  setLeverage(symbol: string, leverage: number): Promise<unknown>;
+  setMarginType(symbol: string, marginType: 'ISOLATED' | 'CROSSED'): Promise<unknown>;
+  placeOrder(request: OrderRequest): Promise<OrderRow>;
+  placeAlgoOrder(request: AlgoRequest): Promise<AlgoRow>;
   cancelAlgo(symbol: string, algoId: number): Promise<unknown>;
   cancelOrder(symbol: string, orderId: number): Promise<unknown>;
   closePosition(symbol: string, amount: number): Promise<unknown>;
@@ -82,6 +121,36 @@ export function createPrivateClient(options: PrivateClientOptions): PrivateClien
     getPositions: async () => (await call<PositionRow[]>('GET', '/fapi/v2/positionRisk')).filter((row) => Number(row.positionAmt) !== 0),
     getOpenAlgos,
     getOpenOrders: (symbol?: string) => call<unknown[]>('GET', '/fapi/v1/openOrders', { symbol }),
+    getOrder: (symbol: string, orderId: number) => call<OrderRow>('GET', '/fapi/v1/order', { symbol, orderId }),
+    setLeverage: (symbol: string, leverage: number) => call('POST', '/fapi/v1/leverage', { symbol, leverage }),
+    setMarginType: (symbol: string, marginType: 'ISOLATED' | 'CROSSED') =>
+      call('POST', '/fapi/v1/marginType', { symbol, marginType }),
+    placeOrder: (request: OrderRequest) =>
+      call<OrderRow>('POST', '/fapi/v1/order', {
+        symbol: request.symbol,
+        side: request.side,
+        type: request.type,
+        quantity: request.quantity,
+        price: request.price,
+        timeInForce: request.timeInForce,
+        reduceOnly: request.reduceOnly ? 'true' : undefined,
+        newClientOrderId: request.newClientOrderId,
+        newOrderRespType: request.newOrderRespType ?? 'RESULT'
+      }),
+    placeAlgoOrder: (request: AlgoRequest) =>
+      call<AlgoRow>('POST', '/fapi/v1/algoOrder', {
+        algoType: 'CONDITIONAL',
+        symbol: request.symbol,
+        side: request.side,
+        positionSide: 'BOTH',
+        type: request.type,
+        triggerPrice: request.triggerPrice,
+        workingType: 'MARK_PRICE',
+        priceProtect: 'true',
+        clientAlgoId: request.clientAlgoId,
+        ...(request.closePosition ? { closePosition: 'true' } : {}),
+        ...(request.quantity !== undefined ? { quantity: request.quantity, reduceOnly: 'true' } : {})
+      }),
     cancelAlgo: (symbol: string, algoId: number) => call('DELETE', '/fapi/v1/algoOrder', { symbol, algoId }),
     cancelOrder: (symbol: string, orderId: number) => call('DELETE', '/fapi/v1/order', { symbol, orderId }),
     closePosition: (symbol: string, amount: number) =>

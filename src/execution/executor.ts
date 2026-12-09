@@ -1,0 +1,243 @@
+﻿import type { PrivateClient, OrderRow } from '../exchange/private.js';
+import type { TradePlan } from '../rules/plan.js';
+import type { AlertBus } from '../alerts.js';
+import { splitQty, validatePlanOrder, type ContractFilters } from './filters.js';
+import { SLIPPAGE_LIMIT_PCT, slippagePct } from './slippage.js';
+
+export interface ExecutionInput {
+  plan: TradePlan;
+  planId: string;
+  filters: ContractFilters;
+  marketPrice: number;
+}
+
+export interface ExecutionResult {
+  ok: boolean;
+  code?: string;
+  orderId?: number;
+  filledQty: number;
+  avgPrice: number;
+  slippagePct: number;
+  algos: number;
+  reasons: string[];
+}
+
+export interface ExecutionDeps {
+  client: PrivateClient;
+  alerts: AlertBus;
+  now?: () => number;
+  pollMs?: number;
+  maxWaitMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+const defaultSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+export class ExecutionService {
+  private readonly inFlight = new Set<string>();
+  private readonly now: () => number;
+  private readonly pollMs: number;
+  private readonly maxWaitMs: number;
+  private readonly sleep: (ms: number) => Promise<void>;
+
+  constructor(private readonly deps: ExecutionDeps) {
+    this.now = deps.now ?? Date.now;
+    this.pollMs = deps.pollMs ?? 700;
+    this.maxWaitMs = deps.maxWaitMs ?? 12_000;
+    this.sleep = deps.sleep ?? defaultSleep;
+  }
+
+  async execute(input: ExecutionInput): Promise<ExecutionResult> {
+    if (this.inFlight.has(input.planId)) {
+      return { ok: false, code: 'DUPLICATE_ENTRY', filledQty: 0, avgPrice: 0, slippagePct: 0, algos: 0, reasons: ['plan Ä‘ang Ä‘Æ°á»£c xá»­ lĂ½'] };
+    }
+    this.inFlight.add(input.planId);
+    try {
+      return await this.run(input);
+    } finally {
+      this.inFlight.delete(input.planId);
+    }
+  }
+
+  private async run(input: ExecutionInput): Promise<ExecutionResult> {
+    const { plan, planId, filters } = input;
+    const validated = validatePlanOrder(plan, filters);
+    if (!validated.ok) {
+      return { ok: false, code: validated.code, filledQty: 0, avgPrice: 0, slippagePct: 0, algos: 0, reasons: validated.reasons };
+    }
+
+    try {
+      await this.deps.client.setLeverage(plan.symbol, 5);
+      await this.deps.client.setMarginType(plan.symbol, 'ISOLATED');
+    } catch (error) {
+      return { ok: false, code: 'PREPARE_FAILED', filledQty: 0, avgPrice: 0, slippagePct: 0, algos: 0, reasons: [String(error)] };
+    }
+
+    const clientId = `mc-${planId}`.slice(0, 32);
+    let entryOrder: OrderRow;
+    try {
+      entryOrder = await this.deps.client.placeOrder({
+        symbol: plan.symbol,
+        side: plan.side === 1 ? 'BUY' : 'SELL',
+        type: 'LIMIT',
+        quantity: validated.qty,
+        price: validated.entry,
+        timeInForce: 'GTC',
+        newClientOrderId: clientId,
+        newOrderRespType: 'RESULT'
+      });
+    } catch (error) {
+      return { ok: false, code: 'ENTRY_REJECTED', filledQty: 0, avgPrice: 0, slippagePct: 0, algos: 0, reasons: [String(error)] };
+    }
+
+    let filled = Number(entryOrder.executedQty ?? 0);
+    let avgPrice = Number(entryOrder.avgPrice ?? 0);
+    let orderId = entryOrder.orderId;
+    const deadline = this.now() + this.maxWaitMs;
+    const maxPolls = Math.max(1, Math.ceil(this.maxWaitMs / Math.max(1, this.pollMs)) + 2);
+
+    for (let attempt = 0; attempt < maxPolls && filled < validated.qty && this.now() < deadline; attempt++) {
+      if (entryOrder.status === 'CANCELED' || entryOrder.status === 'EXPIRED') break;
+      await this.sleep(this.pollMs);
+      try {
+        entryOrder = await this.deps.client.getOrder(plan.symbol, orderId);
+        filled = Number(entryOrder.executedQty ?? 0);
+        avgPrice = Number(entryOrder.avgPrice ?? 0);
+      } catch {
+        break;
+      }
+      if (entryOrder.status === 'FILLED') break;
+    }
+
+    if (filled < validated.qty) {
+      try { await this.deps.client.cancelOrder(plan.symbol, orderId); } catch { /* already gone */ }
+      if (filled === 0) {
+        // Marketable limit: cross the spread once, never retry.
+        try {
+          entryOrder = await this.deps.client.placeOrder({
+            symbol: plan.symbol,
+            side: plan.side === 1 ? 'BUY' : 'SELL',
+            type: 'LIMIT',
+            quantity: validated.qty,
+            price: input.marketPrice > 0 ? input.marketPrice : validated.entry,
+            timeInForce: 'GTC',
+            newClientOrderId: `${clientId}-x`.slice(0, 32),
+            newOrderRespType: 'RESULT'
+          });
+          orderId = entryOrder.orderId;
+          filled = Number(entryOrder.executedQty ?? 0);
+          avgPrice = Number(entryOrder.avgPrice ?? 0);
+          const secondDeadline = this.now() + this.maxWaitMs;
+          const secondPolls = Math.max(1, Math.ceil(this.maxWaitMs / Math.max(1, this.pollMs)) + 2);
+          for (let attempt = 0; attempt < secondPolls && filled < validated.qty && this.now() < secondDeadline; attempt++) {
+            await this.sleep(this.pollMs);
+            entryOrder = await this.deps.client.getOrder(plan.symbol, orderId);
+            filled = Number(entryOrder.executedQty ?? 0);
+            avgPrice = Number(entryOrder.avgPrice ?? 0);
+            if (entryOrder.status === 'FILLED') break;
+          }
+          if (filled < validated.qty) {
+            try { await this.deps.client.cancelOrder(plan.symbol, orderId); } catch { /* ignore */ }
+          }
+        } catch (error) {
+          return { ok: false, code: 'ENTRY_FAILED', filledQty: 0, avgPrice: 0, slippagePct: 0, algos: 0, reasons: [String(error)] };
+        }
+      }
+    }
+
+    if (!(filled > 0)) {
+      return { ok: false, code: 'ENTRY_NOT_FILLED', filledQty: 0, avgPrice: 0, slippagePct: 0, algos: 0, reasons: ['khĂ´ng khá»›p'] };
+    }
+    if (!(avgPrice > 0)) avgPrice = validated.entry;
+
+    const protection = await this.placeProtection(plan, planId, filters, filled, validated);
+    if (!protection.ok) {
+      await this.failSafeClose(plan, filled, protection.reasons);
+      return { ok: false, code: protection.code, filledQty: filled, avgPrice, slippagePct: slippagePct(plan.side, plan.entry, avgPrice), algos: protection.algos, reasons: protection.reasons };
+    }
+
+    const slip = slippagePct(plan.side, plan.entry, avgPrice);
+    if (slip > SLIPPAGE_LIMIT_PCT) {
+      await this.deps.alerts.raise({ severity: 'warn', kind: 'SLIPPAGE_HIGH', symbol: plan.symbol, message: `slippage ${slip.toFixed(3)}% > ${SLIPPAGE_LIMIT_PCT}%`, payload: { planId, planEntry: plan.entry, avgPrice, slip } });
+    }
+
+    const result: ExecutionResult = {
+      ok: true,
+      orderId,
+      filledQty: filled,
+      avgPrice,
+      slippagePct: slip,
+      algos: protection.algos,
+      reasons: []
+    };
+    return result;
+  }
+
+  private async placeProtection(
+    plan: TradePlan,
+    planId: string,
+    filters: ContractFilters,
+    filledQty: number,
+    validated: { sl: number; tp1: number; tp2: number }
+  ): Promise<{ ok: boolean; code?: string; algos: number; reasons: string[] }> {
+    const closeSide: 'BUY' | 'SELL' = plan.side === 1 ? 'SELL' : 'BUY';
+    try {
+      await this.deps.client.placeAlgoOrder({
+        symbol: plan.symbol,
+        side: closeSide,
+        type: 'STOP_MARKET',
+        triggerPrice: validated.sl,
+        closePosition: true,
+        clientAlgoId: `${planId}-sl`.slice(0, 32)
+      });
+    } catch (error) {
+      return { ok: false, code: 'SL_REJECTED', algos: 0, reasons: [String(error)] };
+    }
+
+    const [first, second] = splitQty(filledQty, filters.stepSize);
+    if (!(first > 0) || !(second > 0)) {
+      return { ok: false, code: 'SPLIT_INVALID', algos: 1, reasons: ['qty quĂ¡ nhá» Ä‘á»ƒ chia 2 TP'] };
+    }
+
+    try {
+      await this.deps.client.placeAlgoOrder({
+        symbol: plan.symbol, side: closeSide, type: 'TAKE_PROFIT_MARKET',
+        triggerPrice: validated.tp1, quantity: first, clientAlgoId: `${planId}-tp1`.slice(0, 32)
+      });
+      await this.deps.client.placeAlgoOrder({
+        symbol: plan.symbol, side: closeSide, type: 'TAKE_PROFIT_MARKET',
+        triggerPrice: validated.tp2, quantity: second, clientAlgoId: `${planId}-tp2`.slice(0, 32)
+      });
+    } catch (error) {
+      return { ok: false, code: 'TP_REJECTED', algos: 1, reasons: [String(error)] };
+    }
+
+    const algos = await this.deps.client.getOpenAlgos(plan.symbol);
+    if (algos.length < 3) {
+      return { ok: false, code: 'SLTP_MISSING', algos: algos.length, reasons: [`chá»‰ tháº¥y ${algos.length}/3 algo`] };
+    }
+    return { ok: true, algos: algos.length, reasons: [] };
+  }
+
+  private async failSafeClose(plan: TradePlan, filledQty: number, reasons: string[]): Promise<void> {
+    try {
+      await this.deps.client.closePosition(plan.symbol, plan.side === 1 ? filledQty : -filledQty);
+    } catch { /* best effort */ }
+    try {
+      const algos = await this.deps.client.getOpenAlgos(plan.symbol);
+      for (const algo of algos) {
+        try { await this.deps.client.cancelAlgo(plan.symbol, algo.algoId); } catch { /* ignore */ }
+      }
+    } catch { /* ignore */ }
+    await this.deps.alerts.raise({
+      severity: 'critical',
+      kind: 'FAILSAFE_CLOSE',
+      symbol: plan.symbol,
+      message: `fail-safe close: ${reasons.join('; ')}`,
+      payload: { filledQty }
+    });
+  }
+}
+
+
+

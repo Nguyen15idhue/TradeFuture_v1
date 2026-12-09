@@ -20,6 +20,10 @@ import { PlanStore } from './commands/planStore.js';
 import { UniverseScanner } from './commands/scan.js';
 import { CommandService } from './commands/service.js';
 import { privateClientFromEnv } from './exchange/private.js';
+import { AlertBus } from './alerts.js';
+import { ExecutionService } from './execution/executor.js';
+import { KillSwitch } from './execution/killSwitch.js';
+import { Monitor } from './execution/monitor.js';
 import { RateLimiter } from './util/rateLimit.js';
 import type { EnvName } from './config.js';
 
@@ -50,6 +54,12 @@ const factPackService = new FactPackService({
 const plans = new PlanStore(true);
 const scanner = new UniverseScanner(clients[config.dataEnv]);
 const privateClient = privateClientFromEnv();
+const alerts = new AlertBus();
+const killSwitch = new KillSwitch();
+const executor = privateClient ? new ExecutionService({ client: privateClient, alerts }) : null;
+const monitor = privateClient
+  ? new Monitor({ client: privateClient, plans, alerts, killSwitch, intervalMs: config.monitorIntervalMs })
+  : null;
 const commandService = new CommandService({
   universe: universeService,
   factPack: factPackService,
@@ -57,6 +67,9 @@ const commandService = new CommandService({
   scanner,
   privateClient,
   equity: 4855,
+  paper: config.execMode !== 'live',
+  executor,
+  killSwitch,
   aiReview: async (pack, planResult) => runAiReview({
     pack,
     planResult,
@@ -226,6 +239,30 @@ app.get('/api/scan', async (request) => {
 app.get('/api/status', async () => commandService.execute('/status'));
 app.get('/api/risk', async () => commandService.execute('/risk'));
 
+app.get('/api/ops/monitor', async () => ({
+  at: Date.now(),
+  killSwitch: killSwitch.status(),
+  monitor: monitor?.status() ?? null,
+  plans: plans.list().filter((plan) => plan.status === 'ENTERED_LIVE' || plan.status === 'ENTERED_PAPER').length
+}));
+
+app.post('/api/ops/kill-switch', async (request, reply) => {
+  const body = (request.body ?? {}) as { enabled?: unknown; confirm?: unknown; reason?: unknown };
+  if (typeof body.enabled !== 'boolean') {
+    reply.code(400);
+    return { ok: false, code: 'BAD_REQUEST', reply: 'enabled phải là boolean' };
+  }
+  const confirm = body.confirm === true;
+  const result = body.enabled ? killSwitch.enable(confirm, String(body.reason ?? 'manual')) : killSwitch.disable(confirm);
+  if (!result.ok) {
+    reply.code(400);
+    return { ok: false, code: result.code, reply: 'cần confirm=true' };
+  }
+  if (body.enabled) monitor?.stop();
+  else if (config.monitorEnabled) monitor?.start();
+  return { ok: true, status: killSwitch.status(), monitor: monitor?.status() ?? null };
+});
+
 app.post('/api/plan', async (request, reply) => {
   const body = (request.body ?? {}) as { symbol?: unknown; horizonHours?: unknown; side?: unknown };
   const symbol = cleanSymbol(body.symbol);
@@ -274,10 +311,12 @@ app.get('/api/stream', async (request, reply) => {
   const send = (event: string, data: unknown): void => {
     raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   };
-  send('ready', { ts: Date.now(), dataEnv: config.dataEnv, execEnv: config.execEnv });
+  send('ready', { ts: Date.now(), dataEnv: config.dataEnv, execEnv: config.execEnv, killSwitch: killSwitch.status() });
+  const unsubscribe = alerts.subscribe((alert) => send('alert', alert));
   const timer = setInterval(() => send('heartbeat', { ts: Date.now() }), 15_000);
   request.raw.on('close', () => {
     clearInterval(timer);
+    unsubscribe();
     raw.end();
   });
 });
@@ -332,12 +371,18 @@ async function main(): Promise<void> {
     universeMode: config.universeMode
   });
 
+  if (config.monitorEnabled) {
+    monitor?.start();
+    logger.info('monitor_started', { intervalMs: config.monitorIntervalMs });
+  }
+
   if (config.isProd && !config.controlToken) {
     app.log.warn('CONTROL_TOKEN is empty; API is unprotected');
   }
 }
 
 const shutdown = async (signal: string): Promise<void> => {
+  monitor?.stop();
   app.log.info({ signal }, 'shutting down');
   await app.close();
   await closeDb();
