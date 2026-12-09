@@ -1,0 +1,378 @@
+{
+  "at": "2026-12-09T10:38:14.963Z",
+  "btcChg": 0.83,
+  "ethChg": 0.79,
+  "rows": [
+    {
+      "symbol": "MOVRUSDT",
+      "dir": "SHORT",
+      "passes": 5,
+      "gates": {
+        "g1_trend": "PASS",
+        "g2_location": "PASS",
+        "g3_magnet": "FAIL",
+        "g4_trigger": "PASS",
+        "g5_flow": "PASS",
+        "g6_corr": "FAIL",
+        "g7_cost": "PASS",
+        "g8_rr": "FAIL"
+      },
+      "last": 0.467,
+      "entry": 0.467,
+      "sl": 0.499879,
+      "distPct": 7.04,
+      "feeR": 0.013,
+      "tp1": 0.434121,
+      "tp2": 0.417682,
+      "pos": 0.45,
+      "dist4": -1.97,
+      "flow15": 32.5,
+      "delta1m": -7478,
+      "spread": 0.214,
+      "chg24": -7.51
+    },
+    {
+      "symbol": "INITUSDT",
+      "dir": "LONG",
+      "passes": 4,
+      "gates": {
+        "g1_trend": "PASS",
+        "g2_location": "PASS",
+        "g3_magnet": "FAIL",
+        "g4_trigger": "FAIL",
+        "g5_flow": "FAIL",
+        "g6_corr": "PASS",
+        "g7_cost": "PASS",
+        "g8_rr": "FAIL"
+      },
+      "last": 0.1422,
+      "entry": 0.1423,
+      "sl": 0.129623,
+      "distPct": 8.91,
+      "feeR": 0.01,
+      "tp1": 0.154977,
+      "tp2": 0.161316,
+      "pos": 0.27,
+      "dist4": 1.38,
+      "flow15": 33.6,
+      "delta1m": 16225,
+      "spread": 0.211,
+      "chg24": 13.76
+    },
+    {
+      "symbol": "ICNTUSDT",
+      "dir": "LONG",
+      "passes": 4,
+      "gates": {
+        "g1_trend": "PASS",
+        "g2_location": "FAIL",
+        "g3_magnet": "FAIL",
+        "g4_trigger": "FAIL",
+        "g5_flow": "FAIL",
+        "g6_corr": "PASS",
+        "g7_cost": "PASS",
+        "g8_rr": "PASS"
+      },
+      "last": 0.2835,
+      "entry": 0.2839,
+      "sl": 0.281147,
+      "distPct": 0.97,
+      "feeR": 0.093,
+      "tp1": 0.286653,
+      "tp2": 0.288029,
+      "pos": 0.76,
+      "dist4": 1.15,
+      "flow15": 0.2,
+      "delta1m": -26568,
+      "spread": 0.141,
+      "chg24": 9.291
+    },
+    {
+      "symbol": "RDNTUSDT",
+      "dir": "LONG",
+      "passes": 4,
+      "gates": {
+        "g1_trend": "PASS",
+        "g2_location": "PASS",
+        "g3_magnet": "FAIL",
+        "g4_trigger": "FAIL",
+        "g5_flow": "FAIL",
+        "g6_corr": "PASS",
+        "g7_cost": "FAIL",
+        "g8_rr": "PASS"
+      },
+      "last": 0.00237,
+      "entry": 0.00238,
+      "sl": 0.00237,
+      "distPct": 0.44,
+      "feeR": 0.205,
+      "tp1": 0.00239,
+      "tp2": 0.002396,
+      "pos": 0,
+      "dist4": 0,
+      "flow15": 0,
+      "delta1m": -40085,
+      "spread": 0.421,
+      "chg24": 0
+    },
+    {
+      "symbol": "PORTALUSDT",
+      "dir": "LONG",
+      "passes": 3,
+      "gates": {
+        "g1_trend": "PASS",
+        "g2_location": "FAIL",
+        "g3_magnet": "FAIL",
+        "g4_trigger": "FAIL",
+        "g5_flow": "FAIL",
+        "g6_corr": "PASS",
+        "g7_cost": "PASS",
+        "g8_rr": "FAIL"
+      },
+      "last": 0.01794,
+      "entry": 0.01794,
+      "sl": 0.01729,
+      "distPct": 3.63,
+      "feeR": 0.025,
+      "tp1": 0.01859,
+      "tp2": 0.018916,
+      "pos": 0.97,
+      "dist4": 3.11,
+      "flow15": 30.9,
+      "delta1m": -106,
+      "spread": 0.056,
+      "chg24": 39.72
+    },
+    {
+      "symbol": "BTCUSDT",
+      "dir": "NONE",
+      "gates": {
+        "g1_trend": "FAIL"
+      },
+      "t4": 0,
+      "t1": 1,
+      "pos": 1.07,
+      "dist4": 1.02
+    },
+    {
+      "symbol": "ETHUSDT",
+      "dir": "NONE",
+      "gates": {
+        "g1_trend": "FAIL"
+      },
+      "t4": 0,
+      "t1": 0,
+      "pos": 1,
+      "dist4": 0.13
+    },
+    {
+      "symbol": "BCHUSDT",
+      "dir": "NONE",
+      "gates": {
+        "g1_trend": "FAIL"
+      },
+      "t4": 0,
+      "t1": 1,
+      "pos": 0.9,
+      "dist4": 0.63
+    },
+    {
+      "symbol": "XRPUSDT",
+      "dir": "NONE",
+      "gates": {
+        "g1_trend": "FAIL"
+      },
+      "t4": 0,
+      "t1": 1,
+      "pos": 0.87,
+      "dist4": 0.63
+    },
+    {
+      "symbol": "DOGEUSDT",
+      "dir": "NONE",
+      "gates": {
+        "g1_trend": "FAIL"
+      },
+      "t4": -1,
+      "t1": 0,
+      "pos": 0.71,
+      "dist4": -0.01
+    },
+    {
+      "symbol": "BNBUSDT",
+      "dir": "NONE",
+      "gates": {
+        "g1_trend": "FAIL"
+      },
+      "t4": -1,
+      "t1": 0,
+      "pos": 0.95,
+      "dist4": -0.25
+    },
+    {
+      "symbol": "FXSUSDT",
+      "dir": "NONE",
+      "gates": {
+        "g1_trend": "FAIL"
+      },
+      "t4": 0,
+      "t1": 0,
+      "pos": 1,
+      "dist4": 0.42
+    },
+    {
+      "symbol": "ZETAUSDT",
+      "dir": "NONE",
+      "gates": {
+        "g1_trend": "FAIL"
+      },
+      "t4": 0,
+      "t1": 0,
+      "pos": -0.14,
+      "dist4": -0.98
+    },
+    {
+      "symbol": "PTBUSDT",
+      "dir": "NONE",
+      "gates": {
+        "g1_trend": "FAIL"
+      },
+      "t4": 0,
+      "t1": 0,
+      "pos": 0,
+      "dist4": 0.45
+    },
+    {
+      "symbol": "HEIUSDT",
+      "dir": "NONE",
+      "gates": {
+        "g1_trend": "FAIL"
+      },
+      "t4": -1,
+      "t1": 0,
+      "pos": 0.23,
+      "dist4": -0.35
+    },
+    {
+      "symbol": "AGTUSDT",
+      "dir": "NONE",
+      "gates": {
+        "g1_trend": "FAIL"
+      },
+      "t4": 1,
+      "t1": 0,
+      "pos": 0.13,
+      "dist4": 1.02
+    },
+    {
+      "symbol": "BANUSDT",
+      "dir": "NONE",
+      "gates": {
+        "g1_trend": "FAIL"
+      },
+      "t4": 0,
+      "t1": 1,
+      "pos": 0.9,
+      "dist4": 2.91
+    },
+    {
+      "symbol": "SKYAIUSDT",
+      "dir": "NONE",
+      "gates": {
+        "g1_trend": "FAIL"
+      },
+      "t4": 1,
+      "t1": 0,
+      "pos": 0.14,
+      "dist4": 0.01
+    },
+    {
+      "symbol": "NMRUSDT",
+      "dir": "NONE",
+      "gates": {
+        "g1_trend": "FAIL"
+      },
+      "t4": 1,
+      "t1": 0,
+      "pos": 0.19,
+      "dist4": 0.84
+    },
+    {
+      "symbol": "RIVERUSDT",
+      "dir": "NONE",
+      "gates": {
+        "g1_trend": "FAIL"
+      },
+      "t4": 0,
+      "t1": 1,
+      "pos": 0.32,
+      "dist4": 0.7
+    },
+    {
+      "symbol": "AKEUSDT",
+      "dir": "NONE",
+      "gates": {
+        "g1_trend": "FAIL"
+      },
+      "t4": -1,
+      "t1": 0,
+      "pos": 0.08,
+      "dist4": -0.84
+    },
+    {
+      "symbol": "BLESSUSDT",
+      "dir": "NONE",
+      "gates": {
+        "g1_trend": "FAIL"
+      },
+      "t4": 1,
+      "t1": 0,
+      "pos": 0.85,
+      "dist4": 0.49
+    },
+    {
+      "symbol": "SAPIENUSDT",
+      "dir": "NONE",
+      "gates": {
+        "g1_trend": "FAIL"
+      },
+      "t4": 0,
+      "t1": 0,
+      "pos": 0.01,
+      "dist4": 0.2
+    },
+    {
+      "symbol": "APRUSDT",
+      "dir": "NONE",
+      "gates": {
+        "g1_trend": "FAIL"
+      },
+      "t4": 0,
+      "t1": 0,
+      "pos": -0.02,
+      "dist4": 0.09
+    },
+    {
+      "symbol": "ESPORTSUSDT",
+      "dir": "NONE",
+      "gates": {
+        "g1_trend": "FAIL"
+      },
+      "t4": 0,
+      "t1": 1,
+      "pos": 0.95,
+      "dist4": 1.6
+    },
+    {
+      "symbol": "FHEUSDT",
+      "dir": "NONE",
+      "gates": {
+        "g1_trend": "FAIL"
+      },
+      "t4": 0,
+      "t1": 0,
+      "pos": 0.29,
+      "dist4": -0.04
+    }
+  ]
+}

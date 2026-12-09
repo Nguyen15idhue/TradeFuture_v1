@@ -46,6 +46,23 @@ Mở `http://127.0.0.1:8787`. Caddy chỉ bật khi public:
 docker compose --profile public up -d --build
 ```
 
+## Lưu ý demo
+
+- Universe/filters phải lấy từ `demo-fapi.binance.com` khi chạy demo; demo hiện có ~47 tradfi, production nhiều hơn. Không hardcode symbol.
+- STOP/TP dùng `/fapi/v1/algoOrder` với `triggerPrice`; xem `docs/api-contract.md`.
+
+## Backtest entry methods
+
+Kết quả 240 ngày (18 crypto + 12 tradfi, có phí/slippage, IS/OOS, cluster theo ngày):
+**0/162 ô có lãi ròng**; gross edge +0.01…+0.10R bị phí 0.06–0.46R ăn hết. Flow alignment
+(taker buy/sell) chỉ là modifier +0.05…+0.12R trên trend pullback; 15m và tradfi 15m bị loại.
+Chi tiết: `docs/backtest-entry-methods.md`.
+
+```bash
+npm run backtest        # -> research/backtest/out/matrix.csv + report.md
+npm run backtest:exit   # -> research/backtest/out/exit-test.md
+```
+
 ## Scripts
 
 | Lệnh | Việc |
@@ -57,6 +74,8 @@ docker compose --profile public up -d --build
 | `npm run migrate` | Chạy migration (idempotent) |
 | `npm test` | Test backend |
 | `npm run test:web` | Test frontend |
+| `npm run backtest` | Backtest ma trận entry methods (240 ngày, 18 crypto + 12 tradfi) |
+| `npm run backtest:exit` | Kiểm định exit geometry (1R/1.5R vs 2R/3R vs SL+time) |
 
 ## Cấu trúc
 

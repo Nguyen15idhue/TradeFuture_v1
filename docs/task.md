@@ -38,11 +38,11 @@ curl http://127.0.0.1:8787/api/health
 | P2 | Chi tiết symbol: lightweight-charts, flow, levels | 3–4 ngày | P1 |
 | P3 | News + events + blackout | 2 ngày | P1 |
 | P4 | AI router + brief + guardrails | 2–3 ngày | P1, P3 |
-| P4b | Copilot 3 chế độ + screener + explain chống bịa + chat streaming | 4–5 ngày | P4 |
+| P4b | Copilot 3 chế độ + Adaptive Playbook Engine + chat streaming + widget | 6–7 ngày | P4 |
 | P5 | Vị thế + monitor + alert | 2–3 ngày | P4 |
 | P6 | Execution: ticket, confirm, SL/TP, fail-safe | 3–4 ngày | P5 |
 | P7 | Journal + analytics + retention/backup + hardening + Ops | 3–4 ngày | P6 |
-| **Tổng** | | **~6 tuần** | |
+| **Tổng** | | **~6 tuần (27–35 ngày)** | |
 
 ### 0.4 Nguyên tắc test
 - Unit: deterministic, fixture cố định.
@@ -136,20 +136,29 @@ curl http://127.0.0.1:8787/api/health
 - **Kết quả:** Module client dùng chung cho market data + execution.
 - **Ghi chú:** Execution chỉ dùng client này, không gọi HTTP rải rác.
 
-### P0-04 · Universe crypto + tradfi
-- **Giải thích:** Dựng universe cố định crypto và screen tradfi động theo volume, cập nhật mỗi 1h.
+### P0-04 · Universe crypto + tradfi + session
+- **Giải thích:** Dựng universe cố định crypto và screen tradfi động theo volume; lưu lịch phiên vì contract không cùng giờ với underlying.
 - **Tham chiếu:** PLAN §3, §6.
 - **Yêu cầu:**
   - Crypto: `BTCUSDT, ETHUSDT, BNBUSDT, ZECUSDT, SOLUSDT`.
   - Tradfi: `contractType=TRADIFI_PERPETUAL`, quoteVolume ≥ 50M, loại mới < 7 ngày, premarket/illiquid, sort volume, cap 25.
-  - Ghi `symbols` + meta; refresh 1h; giữ symbol cũ nếu lỗi tạm thời.
+  - Lấy `exchangeInfo` + ticker từ **cùng môi trường** đang chạy (demo). Demo hiện ~47 tradfi, có thể <25; không trộn production, không hardcode symbol (BZUSDT có production nhưng không có demo).
+  - Lưu `contractStatus`, `sessionProfile` (`COMMODITY_24_5` / `EQUITY_24_7` / `ASIA_EQUITY_SESSION`), `underlyingSession`, `offHoursPricing`, `sessionSource`, `sessionUpdatedAt`.
+  - Lịch/ngày lễ trong `settings.tradfiSessions`; refresh universe 1h, `contractStatus` mỗi 1 phút.
+  - Commodity 24/5 (Sun 18:00 ET → Fri 17:00 ET); equity/ETF 24/7; `contractStatus=TRADING` không đủ để coi là underlying mở.
+  - Đọc `tickSize/stepSize/minNotional` **từng symbol** (demo có thể khác: ETH từng 20 USDT, SOL 5 USDT).
 - **Checklist test:**
   - [ ] Trả đúng 5 crypto, tradfi ≤ 25.
   - [ ] Symbol mới < 7 ngày không lọt.
   - [ ] Volume thấp hơn 50M không lọt.
   - [ ] Refresh không làm mất symbol đang có vị thế.
-- **Kết quả:** `/api/universe` + cron refresh.
-- **Ghi chú:** Không gợi ý tradfi ngoài phiên — dùng `contractStatus`.
+  - [ ] Commodity cuối tuần → session `weekend`, no entry.
+  - [ ] Equity ngoài giờ → `offHours=1`, pricing `ewma`.
+  - [ ] Đổi DST/ngày lễ không sai session.
+  - [ ] Universe khớp demo; BZ vắng mặt → báo no_symbol, không crash.
+  - [ ] minNotional/step/tick đúng per symbol.
+- **Kết quả:** `/api/universe` + session metadata + filters per symbol.
+- **Ghi chú:** `contractStatus=TRADING` chỉ nói contract mở; phải kiểm tra `sessionPolicy` và môi trường demo.
 
 ### P0-05 · Health, logging, kill switch
 - **Giải thích:** Healthcheck sâu (DB + độ mới dữ liệu), log rotate, kill switch dừng worker/brief nhưng không huỷ SL/TP.
@@ -170,13 +179,18 @@ curl http://127.0.0.1:8787/api/health
 - **Tham chiếu:** PLAN §1.6, §4, §9.
 - **Yêu cầu:**
   - Vite build static → `public/`; `npm run build` + `npm run typecheck` xanh.
-  - Router 8 trang; layout + CSS tokens; component ticket/chat/table.
+  - Router 8 route + URL params (`/symbol/:sym`, `/ticket/:id`, `/copilot?session=`); deep link/back giữ state.
+  - Layout + CSS tokens; component ticket/chat/table; drawer + modal dùng chung.
+  - Root layout có slot chat widget toàn cục (FAB) ngoài router; ẩn ở `/copilot`.
   - API client có `x-control-token`; SSE client cho GET stream và POST chat (`fetch` + `ReadableStream`).
   - Không dùng `{@html}` cho output AI; render theo block schema.
 - **Checklist test:**
   - [ ] `npm run build` tạo `public/index.html` + assets.
   - [ ] `svelte-check`/`tsc --noEmit` 0 lỗi.
   - [ ] Điều hướng 8 route không reload; SSE reconnect không trùng message.
+  - [ ] Deep link/refresh giữ symbol/ticket/session; back/forward đúng.
+  - [ ] Drawer/modal mở không reload; Esc đóng.
+  - [ ] FAB mount ngoài router; đổi trang không reload/unmount.
   - [ ] Bundle report: không có UI kit ngoài `lightweight-charts`.
 - **Kết quả:** Nền UI build được, sẵn sàng gắn API.
 - **Ghi chú:** Không SSR/Next; SPA + static. Fastify/Caddy serve `public/`.
@@ -220,10 +234,12 @@ curl http://127.0.0.1:8787/api/health
   - `GET /api/watchlist` trả snapshot + timestamp + stale.
   - UI cập nhật qua SSE, không reload toàn trang.
   - Nút **Quét kèo** mở Copilot chế độ scan (placeholder tới P4b).
+  - Hiện session/off-hours badge cho tradfi (commodity weekend, equity EWMA).
 - **Checklist test:**
   - [ ] 30 symbol hiển thị ≤ 60s sau khởi động.
   - [ ] Badge/score khớp API.
   - [ ] Mất SSE → reconnect, không nhân đôi dòng.
+  - [ ] Commodity weekend hiện badge; equity off-hours hiện EWMA.
 - **Kết quả:** Trang Tổng quan dùng được.
 - **Ghi chú:** Chưa cần đẹp; ưu tiên đúng số.
 
@@ -280,10 +296,12 @@ curl http://127.0.0.1:8787/api/health
   - Levels từ swing/volume; structure từ đỉnh/đáy; flow từ funding/OI/depth.
   - Nút Đề xuất truyền symbol + horizon mặc định.
   - Trạng thái loading/lỗi rõ ràng.
+  - Session badge + pricing mode (live/EWMA) cạnh chart.
 - **Checklist test:**
   - [ ] Levels khớp tính tay trên 2 symbol.
   - [ ] Nút gọi đúng `POST /api/brief`.
   - [ ] Lỗi API hiện thông báo, không treo UI.
+  - [ ] Session/pricing hiện đúng theo symbol.
 - **Kết quả:** Trang chi tiết hoàn chỉnh.
 - **Ghi chú:** Chưa cần ticket; P4 mới có.
 
@@ -352,7 +370,7 @@ curl http://127.0.0.1:8787/api/health
   - Lưu connector/model/latency/cost vào `briefs`.
   - Gọi headless bằng `opencode run --standalone --format json`; parse event `text` + `step_finish`.
   - Dùng agent tối giản (system ngắn, permissions deny) để giảm input từ ~9,8k xuống ~0,4–0,7k token.
-  - Budget $5/ngày; hết budget → rule-based.
+  - Budget $5/ngày; hết budget → rule-based; opencode-go cost=0 → theo dõi token/quota riêng.
 - **Checklist test:**
   - [ ] Ép lỗi model chính → fallback đúng thứ tự.
   - [ ] Timeout 25s/model, tổng ≤ 45s.
@@ -414,7 +432,7 @@ curl http://127.0.0.1:8787/api/health
 - **Yêu cầu:**
   - Rule: symbol regex, từ khoá kèo/vào vs là gì/tại sao.
   - Không chắc → Fast model + schema; vẫn sai → hỏi lại.
-  - "giữ 2–3 tiếng" → 120–180; thiếu → 240; < 60 → từ chối.
+  - "giữ 2–3 tiếng" → 120–180; thiếu → 240; < 60 → từ chối; > 2880 → position/manual, không auto scan.
 - **Checklist test:**
   - [ ] 20 câu mẫu phân loại đúng.
   - [ ] Intent không đổi giữa các lượt.
@@ -426,13 +444,16 @@ curl http://127.0.0.1:8787/api/health
 - **Giải thích:** Quét universe, hard-gate, chấm điểm, chọn đúng 1 kèo, trả alternates.
 - **Tham chiếu:** PLAN §7 (scan), §10.6.
 - **Yêu cầu:**
-  - Gate: alignment, R:R, SL theo horizon, blackout, tradfi session, portfolio, daily-loss.
+  - Gate: alignment, `playbook.minRR`, TP1 ≤0,7×P75(range), SL theo horizon, blackout, tradfi `contractStatus` + `sessionPolicy`, portfolio (max 3; 2 cùng hướng/factor; risk ≤3%; notional ≤200%; margin ≤50%), daily-loss.
+  - Off-hours tradfi: chỉ LIMIT, size 0.5%; commodity weekend/holiday = no entry; không entry ±15 phút quanh mở cửa.
   - Scoring theo bảng §7; hoà ưu tiên thanh khoản.
   - Không kèo → `no_trade`, không gọi AI.
 - **Checklist test:**
   - [ ] Fixture 30 symbol → đúng thứ hạng kỳ vọng.
   - [ ] Không lọt kèo vi phạm gate.
   - [ ] Scan ≤ 45s; không AI khi no_trade.
+  - [ ] Commodity weekend/holiday → `no_trade`.
+  - [ ] Equity off-hours → chỉ LIMIT, size 0.5%, ticket có `offHours`.
 - **Kết quả:** 1 kèo + lý do loại.
 - **Ghi chú:** Lưu `scan_runs` để calibration sau.
 
@@ -457,6 +478,10 @@ curl http://127.0.0.1:8787/api/health
   - 3 chip: kèo tốt nhất / phân tích symbol / hỏi kiến thức.
   - Streaming `stage`/`delta`; stop/retry; auto-scroll có kiểm soát.
   - Lịch sử phiên, tạo phiên mới; ticket inline có countdown xác nhận (P6 nối).
+  - Ticket inline và drawer `/ticket/:id` dùng cùng component/`ticketId`; không auto-navigate.
+  - Confirm modal: summary, countdown, drift/off-hours, nút làm mới khi hết hạn.
+  - Danh sách phiên có deep link `/copilot?session=...`; widget "Xem tất cả phiên" mở đúng danh sách.
+  - Ticket card hiện badge session/off-hours; khoá MARKET khi off-hours.
   - Explain hiện nguồn + disclaimer; render block schema, không `{@html}`.
   - Keyboard Enter/Shift+Enter/Esc; mobile đọc và gửi được.
 - **Checklist test:**
@@ -464,6 +489,11 @@ curl http://127.0.0.1:8787/api/health
   - [ ] Token stream tới UI mượt; stop dừng trong 1s.
   - [ ] Ticket không vỡ layout; countdown đúng.
   - [ ] Nguồn hiện đúng timestamp; reload vẫn còn phiên.
+  - [ ] Off-hours → MARKET bị khoá, warning hiện.
+  - [ ] Ticket inline mở drawer cùng `ticketId`; số liệu không lệch.
+  - [ ] Confirm modal đủ summary/countdown/drift/off-hours; hết hạn có "Làm mới".
+  - [ ] Sau đặt lệnh không auto chuyển trang; CTA "Xem vị thế".
+  - [ ] Widget → `/copilot` giữ session; danh sách phiên mở đúng.
 - **Kết quả:** Chat dùng được như công cụ chính.
 - **Ghi chú:** Latency 5–18s; bắt buộc stage/stream để không cảm giác treo.
 
@@ -483,19 +513,55 @@ curl http://127.0.0.1:8787/api/health
 - **Kết quả:** Explain an toàn, có nguồn.
 - **Ghi chú:** `confidence` do code tính, không do AI.
 
-### P4b-06 · Horizon profiles + monitor time stop
-- **Giải thích:** Áp profile ATR/time stop/blackout theo horizon; monitor dùng time stop động.
-- **Tham chiếu:** PLAN §7 (Horizon), §10.4, §10.5.
+### P4b-06 · Adaptive horizon + target fit
+- **Giải thích:** Dùng expectedRange/percentile và playbook để chọn TP/SL/horizon; monitor dùng time stop/profit lock.
+- **Tham chiếu:** PLAN §7 (Horizon), §10.7, §10.4.
 - **Yêu cầu:**
-  - 60–240: ATR 1h; 241–1440: ATR 4h; > 1440: ATR 1d.
-  - TP1 ≤ 2×ATR(1h) với kèo ngắn; time stop = horizon.
-  - < 60 phút từ chối.
+  - `expectedRange(h)=ATR1h×sqrt(h)` cho short 2–4h; 24h/48h dùng ATR4h/ATR1d + P50/P75/P90 thực nghiệm.
+  - TP1 ≤0,7×P75(range); TP2 ≤1,0×P90; TP1 ≥ `playbook.minRR`; không fit → tăng horizon/no_trade.
+  - Hết horizon: R<1 & chưa TP1 → đóng/chốt 50% + SL ≥+0,2R; R≥1 → trail.
+  - <60 phút từ chối.
 - **Checklist test:**
-  - [ ] "giữ 2–3h" → ATR 1h, stop 180', TP1 đúng.
-  - [ ] "giữ 3 ngày" → ATR 1d.
+  - [ ] "giữ 2–3h" + TP1 1,5×ATR cũ → reject vì vượt P75.
+  - [ ] 12h/24h/48h dùng đúng percentile và trail ATR tương ứng.
   - [ ] Horizon thiếu → mặc định 240, hiện trên ticket.
-- **Kết quả:** Kèo đúng khung thời gian người dùng hỏi.
-- **Ghi chú:** Không trộn ATR 4h cho kèo 2–3h.
+  - [ ] Time stop không để lãi 0,5R thành lỗ.
+- **Kết quả:** Kèo đúng horizon, target có xác suất chạm hợp lý.
+- **Ghi chú:** Không trộn ATR 4h cho kèo 2–3h; không tối ưu theo một lệnh.
+
+### P4b-07 · Chat widget toàn cục
+- **Giải thích:** Icon chat cố định góc phải dưới, tồn tại trên mọi trang; mở panel chat nhanh và có link sang trang Copilot để xem phiên.
+- **Tham chiếu:** PLAN §9, §9.1, §8.
+- **Yêu cầu:**
+  - Mount ở root layout, ngoài router; `position: fixed` bottom-right, safe-area; z-index dưới modal Confirm.
+  - Dùng chung chat store/SSE với `/copilot`; không mở 2 stream; session giữ khi đổi trang.
+  - Nút "Xem tất cả phiên" → `/copilot`; "Mở rộng" → `/copilot?session=<id>`.
+  - Unread badge khi stream xong lúc panel đóng; Esc đóng; focus trap; mobile full-screen.
+  - Ẩn FAB khi đang ở `/copilot` để tránh trùng.
+- **Checklist test:**
+  - [ ] FAB hiện mọi trang trừ `/copilot`; không che nút Confirm.
+  - [ ] Mở/đóng giữ session; không tạo stream thứ 2.
+  - [ ] Link sang `/copilot` đúng session; reload vẫn còn.
+  - [ ] Badge unread; Esc/focus; mobile full-screen.
+- **Kết quả:** Hỏi AI nhanh từ bất kỳ trang.
+- **Ghi chú:** Widget không đặt lệnh; confirm vẫn qua modal.
+
+### P4b-08 · Adaptive Playbook Engine
+- **Giải thích:** Chọn playbook/TP/SL/horizon theo dữ liệu thị trường thay vì bội số ATR cứng.
+- **Tham chiếu:** PLAN §10.7, §7 (Horizon), §10.5.
+- **Yêu cầu:**
+  - Feature: ATR/percentile, `expectedRange(h)`, P50/P75/P90 range, alignment, ADX/EMA slope, funding/OI, spread/depth, session/event.
+  - Playbook: `TREND_CONT`, `PULLBACK`, `BREAKOUT`, `RANGE_REVERSION`, `NO_TRADE`.
+  - Target fit: TP1 ≤0,7×P75(range); TP2 ≤1,0×P90; TP1 ≥ playbook.minRR; không fit → tăng horizon/no_trade.
+  - Code chọn playbook + số; AI chỉ đề xuất nhãn/lý do, không đổi qty/SL/TP.
+  - Log playbook/expectedRange/percentile vào `scan_runs`/`briefs`.
+- **Checklist test:**
+  - [ ] Horizon 3h: TP1 1,5×ATR cũ bị reject vì vượt P75.
+  - [ ] SOL/SAMSUNG fixture chọn TP1 ~1R, TP2 ~1,5R khi 3h.
+  - [ ] 12h/24h/48h dùng đúng P75/P90 và trail ATR tương ứng.
+  - [ ] AI đổi số → bị guardrail chặn.
+- **Kết quả:** Rule thích ứng, có kiểm chứng, không hardcode ATR.
+- **Ghi chú:** Không tối ưu theo một lệnh; cần 30–50 lệnh calibration.
 
 ---
 
@@ -505,7 +571,7 @@ curl http://127.0.0.1:8787/api/health
 - **Giải thích:** Đọc vị thế/lệnh/algo từ Binance demo mỗi 3s và expose API.
 - **Tham chiếu:** PLAN §10.4, §8.
 - **Yêu cầu:**
-  - `positionRisk` + `openOrders` + `algoOrders`.
+  - `positionRisk` + `openOrders` + `openAlgoOrders`.
   - Chuẩn hoá one-way/hedge.
   - Trả timestamp + trạng thái kết nối.
 - **Checklist test:**
@@ -519,13 +585,16 @@ curl http://127.0.0.1:8787/api/health
 - **Giải thích:** Rule BE, trail, structure gãy, time stop, tin ngược, funding/OI; dedupe.
 - **Tham chiếu:** PLAN §10.4.
 - **Yêu cầu:**
-  - BE tại R ≥ 1; trail tại R ≥ 1.5 × 1.5×ATR(1h).
-  - Time stop theo `horizon_minutes` (mặc định 12h).
+  - BE tại R ≥ 1; trail theo horizon: 1.5×ATR(1h) (2–4h), 1.5×ATR(4h) (24h), 1.0×ATR(1d) (48h).
+  - Hết horizon: R<1 & chưa TP1 → đóng/chốt 50% + SL ≥+0.2R; R≥1 → trail.
+  - Gap risk: giá nhảy >1.5×ATR(1h) trong 15' đầu mở cửa → alert đỏ; basis/EWMA cực đoan → alert.
   - Dedupe 1 alert/rule/lệnh/15 phút; severity rõ.
 - **Checklist test:**
   - [ ] BE kích hoạt đúng ±0.1R.
   - [ ] Không trùng alert trong 15 phút.
   - [ ] Time stop đúng horizon 3h và 12h.
+  - [ ] Time stop không để lãi 0,5R thành lỗ.
+  - [ ] Gap mở cửa tạo alert; off-hours basis cảnh báo.
 - **Kết quả:** Alert đúng, không spam.
 - **Ghi chú:** Monitor chỉ alert, không tự đóng (trừ fail-safe).
 
@@ -550,10 +619,12 @@ curl http://127.0.0.1:8787/api/health
   - Vị thế mất → ghi đóng ngoài hệ thống, không coi là lỗi.
   - Vị thế có trước → adopt nếu thuộc universe, gắn monitor.
   - Algo mất → alert + fail-safe theo rule.
+  - Vị thế đóng → cancel mọi algo order còn lại của symbol; position=0 mà còn TP/SL → alert + cancel.
 - **Checklist test:**
   - [ ] Đóng tay trên sàn → journal ghi đúng.
   - [ ] Restart khi có vị thế → adopt, không tạo trùng.
   - [ ] Xoá SL trên sàn → alert đỏ.
+  - [ ] Position=0 mà còn TP/SL → tự cancel + alert.
 - **Kết quả:** Trạng thái luôn khớp sàn.
 - **Ghi chú:** Không tự tạo lại SL đã bị xoá ngoài ý muốn.
 
@@ -567,11 +638,18 @@ curl http://127.0.0.1:8787/api/health
 - **Yêu cầu:**
   - Auto risk / notional / qty / risk USDT; làm tròn stepSize, tickSize.
   - Cap notional 100% equity, margin 20–25%, minNotional.
-  - R:R < 1.3 → khoá trừ override có cảnh báo.
+  - Cap tổng danh mục: notional ≤200% equity; margin ≤50%; kiểm tra trước khi tạo ticket.
+  - Ví dụ 5.000/3 vị thế: SL 1% → notional 5.000; 2% → 2.500; 4% → 1.250; tổng risk 150.
+  - TP/SL lấy từ §10.7; nếu entry khớp khác ticket → tính lại TP/SL/R:R, không giữ số cũ.
+  - Target fit: TP1 ≤0,7×P75(range); TP2 ≤1,0×P90; không fit → reject/tăng horizon.
+  - R:R < playbook.minRR → khoá trừ override có cảnh báo.
 - **Checklist test:**
   - [ ] 4 chế độ tính đúng ví dụ trong plan.
   - [ ] Không vượt cap.
   - [ ] Làm tròn không vượt risk.
+  - [ ] 3 vị thế 5.000: risk 150, notional 8.750, margin 1.750 @5x; vượt cap bị chặn.
+  - [ ] Entry khớp khác ticket → TP/SL/R:R được tính lại.
+  - [ ] TP1 1,5×ATR cho 3h bị reject nếu >P75.
 - **Kết quả:** Ticket chính xác trước khi đặt.
 - **Ghi chú:** Risk thực tế luôn hiển thị, kể cả override.
 
@@ -582,10 +660,16 @@ curl http://127.0.0.1:8787/api/health
   - `confirmToken` gắn ticket, hết hạn 2 phút, single-use.
   - Drift: MARKET 0.3%, LIMIT 0.5%.
   - TTL: hết `expires_at` → huỷ limit + khoá confirm.
+  - Re-check cap tổng danh mục trước khi gửi; vượt → chặn.
+  - Off-hours TradFi: chặn MARKET, chỉ LIMIT; size theo policy 0.5%.
+  - Confirm modal hiện summary + countdown + drift/off-hours; hết hạn có "Làm mới".
 - **Checklist test:**
   - [ ] Dùng lại token → bị chặn.
   - [ ] Quá 2 phút → bị chặn.
   - [ ] Giá lệch ngưỡng → không đặt, tính lại.
+  - [ ] Cap tổng vượt → chặn trước khi gửi.
+  - [ ] MARKET off-hours bị chặn; LIMIT vẫn đặt được với size 0.5%.
+  - [ ] Modal đủ summary/countdown; hết hạn có làm mới.
 - **Kết quả:** Không đặt lệnh trên ticket cũ.
 - **Ghi chú:** Token không lưu plaintext lâu dài.
 
@@ -596,10 +680,14 @@ curl http://127.0.0.1:8787/api/health
   - `newClientOrderId = hash(ticketId)`, không có `attempt`.
   - MARKET chờ RESULT; LIMIT poll 2s.
   - One-way mặc định; hedge gửi `positionSide`.
+  - Filter/leverage per symbol: đọc tick/step/minNotional; set 5x isolated và verify.
+  - MARKET chỉ khi spread/depth đủ; tradfi/illiquid dùng LIMIT; log slippage vs ticket.
 - **Checklist test:**
   - [ ] Retry không tạo lệnh trùng.
   - [ ] Filter sai bị chặn trước khi gửi.
   - [ ] Leverage/margin đúng cấu hình.
+  - [ ] Filter/leverage per symbol đúng; minNotional/step/tick khớp.
+  - [ ] Slippage MARKET ≤0.3% hoặc alert.
 - **Kết quả:** Lệnh vào sàn đúng 1 lần.
 - **Ghi chú:** Queue + backoff khi rate limit.
 
@@ -607,14 +695,21 @@ curl http://127.0.0.1:8787/api/health
 - **Giải thích:** Gắn SL/TP ngay sau khớp, xử lý partial fill, fail-safe nếu SL lỗi.
 - **Tham chiếu:** PLAN §10.3, §14, §0.
 - **Yêu cầu:**
-  - SL `/fapi/v1/algoOrder` STOP_MARKET; TP TAKE_PROFIT_MARKET/reduceOnly.
-  - Partial: SL/TP theo `filled_qty`; phần còn lại xử lý riêng.
+  - SL `/fapi/v1/algoOrder` STOP_MARKET: `algoType=CONDITIONAL`, `triggerPrice`, `closePosition=true`.
+  - TP TAKE_PROFIT_MARKET: `triggerPrice`, `quantity`, `reduceOnly=true`; 2 TP riêng.
+  - Partial entry: cancel phần còn lại, resize SL/TP theo `filled_qty`.
   - SL lỗi trong 2s → đóng vị thế + alert đỏ.
-  - Verify qua `/algoOrders`.
+  - Verify/cancel qua `/fapi/v1/openAlgoOrders` + `/fapi/v1/algoOrder` (`algoId`).
+  - SL gap/slippage: STOP_MARKET có thể khớp xa trigger; log slippage, alert nếu loss >1R.
+  - UI states: `submitting` → `filled` → `protecting` → `protected|failed`; toast + CTA vị thế.
 - **Checklist test:**
   - [ ] SL/TP có trong ≤ 3s sau khớp.
   - [ ] Không có vị thế trần protection > 3s.
   - [ ] Partial fill đúng qty bảo vệ.
+  - [ ] Partial entry → cancel remainder, SL/TP đúng filled_qty.
+  - [ ] `triggerPrice` + `openAlgoOrders` đúng; 2 TP reduceOnly.
+  - [ ] SL gap >0.3% hoặc loss >1R → alert + log.
+  - [ ] UI hiện đúng state; lỗi nói rõ bước thất bại.
 - **Kết quả:** Vị thế luôn được bảo vệ.
 - **Ghi chú:** Đây là fail-safe duy nhất được tự đóng.
 
@@ -639,11 +734,13 @@ curl http://127.0.0.1:8787/api/health
   - Mock API cho unit; demo thật cho integration.
   - Kịch bản SL lỗi, partial fill, retry, huỷ.
   - Không chạy test phá tài khoản.
+  - E2E UX: deep link, back/refresh, drawer, confirm modal, progress, không auto-navigate.
 - **Checklist test:**
   - [ ] 0 double-submit.
   - [ ] Fail-safe đóng trong 2s.
   - [ ] Partial fill đúng.
   - [ ] Cancel không đóng vị thế.
+  - [ ] Deep link/back giữ ticket; confirm → progress → CTA đúng.
 - **Kết quả:** Bộ test execution tái lập được.
 - **Ghi chú:** Chạy trên tài khoản demo riêng.
 
@@ -672,6 +769,8 @@ curl http://127.0.0.1:8787/api/health
   - Báo cáo win rate, PF, DD, expectancy R.
   - Calibration confidence vs kết quả.
   - Scan: hit rate theo dải điểm từ `scan_runs`.
+  - Calibration theo playbook × volatility bucket × session; tắt playbook nếu TP1 hit <30% trên 30–50 lệnh.
+  - Slippage vs ticket theo symbol/điều kiện; alert nếu >0.3% hoặc loss >1R.
 - **Checklist test:**
   - [ ] Số liệu khớp log thô.
   - [ ] Lọc theo regime/alignment đúng.
@@ -719,13 +818,32 @@ curl http://127.0.0.1:8787/api/health
   - Kill switch có xác nhận 2 bước; hiện trạng thái worker/DB/WS/AI.
   - Bảng cost/latency p50–p95 theo ngày; cảnh báo 70% budget.
   - Audit viewer lọc theo brief/order/chat/scan; không hiện secret.
+  - Hiện session calendar, `contractStatus`, off-hours pricing mode; cảnh báo lệch lịch.
 - **Checklist test:**
   - [ ] DB down/WS drop/AI lỗi hiện đúng trạng thái.
   - [ ] Kill switch chặn brief/scan, không huỷ SL/TP.
   - [ ] Cost khớp log; audit lọc đúng.
   - [ ] Trang không lộ token/key.
+  - [ ] Session hiện đúng; lịch lệch → alert.
 - **Kết quả:** Vận hành được từ UI, không cần SSH.
 - **Ghi chú:** Single-user; nếu public đặt sau Caddy basic auth/2FA.
+
+### P7-06 · Backtest ma trận entry methods
+- **Giải thích:** Kiểm định 5 cách vào lệnh (trend pullback, breakout-retest, momentum break, range reversion, liquidation reclaim) × 2 TF × 3 flow-gate × 3 horizon, có phí/slippage, IS/OOS và cluster theo ngày.
+- **Tham chiếu:** PLAN §10.7, §12.1; `docs/backtest-entry-methods.md`.
+- **Yêu cầu:**
+  - Engine tất định: entry nến kế tiếp, SL-first, TP1/TP2, time stop, phí 0.05–0.06%/side.
+  - Cache dữ liệu 15m, tổng hợp 1h/4h; universe lấy từ exchangeInfo (age + volume), không hardcode.
+  - Xuất `matrix.csv`, `report.md`, `exit-test.md`; tái lập bằng một lệnh.
+  - Kết quả phải có: grossR, netR, feeR, IS/OOS, CI95, day-cluster t, aligned vs non-aligned.
+- **Checklist test:**
+  - [x] Chạy 180 ô, 18 crypto + 12 tradfi, 240 ngày.
+  - [x] 0/162 ô n≥150 có net > 0; 0 ô CI95 dưới > 0.
+  - [x] Flow alignment +0.05R (15m) / +0.12R (1h) trên `TREND_PULLBACK`, Welch t 2.2–2.9.
+  - [x] Exit 1R/1.5R kém hơn 2R/3R và SL+time trên cùng tín hiệu.
+  - [ ] Chạy lại hằng tháng, lưu version; so sánh drift expectancy.
+- **Kết quả:** Có bằng chứng định lượng để bỏ 15m/tradfi 15m, đổi exit mặc định và thêm gate chi phí.
+- **Ghi chú:** Không suy rộng ra ngoài 240 ngày; cần forward-test 100+ lệnh trước khi bật playbook mới.
 
 ---
 
@@ -747,6 +865,8 @@ curl http://127.0.0.1:8787/api/health
 | P4b-03/04 | §8, §9.7 |
 | P4b-05 | §7 (explain), §1.7 |
 | P4b-06 | §7 (Horizon), §10.4 |
+| P4b-07 | §9, §9.1, §8 |
+| P4b-08 | §10.7, §7 (Horizon), §10.5 |
 | P5 | §10.4 |
 | P6 | §10.1–10.3 |
 | P7 | §6, §9.5, §13, §15 |
@@ -761,13 +881,18 @@ curl http://127.0.0.1:8787/api/health
 | AI bịa số | P4b-05 | Fact pack + numeric check + template |
 | Scan chọn kèo kém | P4b-02, P7-02 | Scoring deterministic + calibration |
 | Ticket cũ | P6-02 | Drift + TTL |
-| Tradfi ngoài giờ | P0-04, P4b-02 | `contractStatus` gate |
+| Tradfi ngoài giờ | P0-04, P4b-02 | Session policy: commodity 24/5, equity 24/7; off-hours limit-only |
+| Lịch TradFi đổi | P0-04, P7-05 | Config versioned + refresh + alert |
 | Prompt injection | P4b-03/05 | Intent khoá, không tool, log |
 | Rate limit | P0-03, P6-03 | Weight tracking + queue/backoff |
 | XSS output AI | P4b-04, P7-05 | Render block schema; không `{@html}` |
 | SSE buffer | P0-06, P4b-03 | `X-Accel-Buffering: no`, Caddy flush |
 | Build/TS lỗi | P0-01, P0-06 | `svelte-check` + `tsc --noEmit` trong CI |
 | Bundle phình | P0-06 | Chỉ lightweight-charts, không UI kit |
+| Demo universe khác production | P0-04 | Fetch cùng môi trường; không hardcode symbol |
+| Adaptive overfit | P4b-08, P7-02 | Walk-forward 100+ lệnh; calibration theo bucket |
+| Algo field sai | P6-04 | `triggerPrice`, `openAlgoOrders`, integration test |
+| Entry partial fill | P6-03/04 | Cancel remainder; resize SL/TP |
 
 ## Phụ lục C. Checklist trước khi coi là “xong toàn dự án”
 - [ ] `docker compose up -d` sạch từ máy mới.
@@ -776,6 +901,12 @@ curl http://127.0.0.1:8787/api/health
 - [ ] 3 chế độ Copilot chạy đúng, explain 0 số bịa.
 - [ ] Scan trả 1 kèo có trigger + TTL + horizon.
 - [ ] Execution: 0 vị thế trần protection, 0 double-submit.
+- [ ] 3 vị thế 5.000: risk 150/3%, notional 8.750/175%, margin 1.750/35%; vượt cap tổng bị chặn.
+- [ ] TradFi: commodity weekend no entry; equity off-hours only LIMIT, size 0.5%.
+- [ ] Luồng UX: deep link/back, drawer + confirm modal, không auto-navigate, CTA vị thế.
+- [ ] Chat widget hiện mọi trang (trừ Copilot), mở panel, link đúng phiên; không che Confirm.
+- [ ] Adaptive: TP1 ≤P75(range), TP2 ≤P90; playbook rõ; AI không đổi số.
+- [ ] Algo: `triggerPrice`, `openAlgoOrders`, 2 TP, partial entry đúng.
 - [ ] Journal + analytics khớp log.
 - [ ] Backup/restore đã test.
 - [ ] Shadow mode ≥ 30 brief, calibration đo được.
@@ -816,3 +947,99 @@ curl http://127.0.0.1:8787/api/health
 - [ ] Script `scripts/oc-auth-import.sh` đọc secret, import, không log.
 - [ ] Healthcheck gọi 1 prompt ngắn mỗi 15 phút (tránh tốn token).
 - [ ] Timeout riêng cho news (60–120s/batch) và chat (45s).
+
+## Phụ lục E. Kiểm chứng thực tế (09/12/2026)
+
+**Demo universe**
+- Demo `exchangeInfo`: **47** `TRADIFI_PERPETUAL`; production: **256**. Không trộn danh sách.
+- `BZUSDT` có trên production nhưng **không có trên demo** → phải lấy universe cùng môi trường.
+- Filter per symbol: ETH demo `minNotional=20`, SOL `5`; `tickSize/stepSize` phải đọc từ exchangeInfo.
+
+**Algo API**
+- `/fapi/v1/order` với `STOP_MARKET`/`TAKE_PROFIT_MARKET` → lỗi `-4120`.
+- `/fapi/v1/algoOrder`: bắt buộc `algoType=CONDITIONAL` + `triggerPrice`; `stopPrice` bị bỏ qua/thiếu.
+- SL full: `closePosition=true`; TP partial: `quantity + reduceOnly=true`; 2 TP = 2 lệnh.
+- Danh sách mở: `/fapi/v1/openAlgoOrders`; huỷ theo `algoId`.
+- Entry LIMIT có thể khớp một phần → huỷ phần còn lại, đặt SL/TP theo `filled_qty`.
+
+**Kiểm chứng 3h (1.500 nến 1h, short khi 1h downtrend, SL=1×ATR, tối đa 3 nến)**
+
+| Symbol | TP1 1R | TP1 1,5R | TP2 2,5R | SL trước TP1 | Không chạm | Median range 3h |
+|---|---|---|---|---|---|---|
+| SOL | 31,3% | 20,8% | 10,6% | 24,8–27,6% | 39,9–50,3% | 1,49% |
+| SAMSUNG | 28,3% | 15,2% | 6,4% | 25,1–28,5% | 40,6–53,8% | 1,73% |
+
+Kết luận: TP 1,5–2,5×ATR1h cho 2–4h là quá xa; phải dùng P50–P75 range, hạ TP hoặc tăng horizon.
+
+**Execution test thực tế**
+- ETH limit 1.413,50 không khớp → huỷ; vào lại 1.412,99; SL/TP ban đầu dùng `/order` bị `-4120`, fail-safe đóng; sau đó `/algoOrder` + `triggerPrice` thành công.
+- SOL limit khớp một phần 3,42/68,76 → reset; vào MARKET full 68,76.
+- SAMSUNG vào MARKET 36,10; TP chỉnh lại theo R:R thực tế.
+- 2 vị thế có 2 SL + 4 TP (`openAlgoOrders`), không lệnh thường treo.
+- **SL gap thực tế:** SOL SL trigger 59,93 nhưng khớp 60,40 trong cây 1m 07:08 UTC (BTC +1,6%, ETH +1,6%, SOL +1,7%); slippage 0,79%, lỗ ~78,4 USDT thay vì ~46.
+- **Market slippage tradfi:** SAMSUNG MARKET khớp 138,89 trong khi 1m high 138,58; slippage ~0,22%, lỗ thực ~23 USDT thay vì ~2,4.
+- **TP treo:** sau khi SOL đóng bởi SL, 2 TP SOL vẫn `NEW` → phải cancel thủ công; monitor phải tự dọn.
+
+---
+
+## P8. Hệ thống v2 — command + rule theo horizon + 2-AI
+
+Tham chiếu: `docs/system-v2.md`, `research/backtest/out/rule-calibration.json`, `range-by-horizon.json`.
+
+### P8-00 · Risk động + reachability
+- **Giải thích:** Bỏ risk cố định 1%. Size là output của stop width, chất lượng kèo, vol, drawdown.
+- **Yêu cầu:**
+  - `riskPct = clamp(min(1.0, 2.0×stopPct) × q × v × d, 0.15, 1.0)`.
+  - Gate `reach`: TP1 ≤ 0.7×P75(h), TP2 ≤ P90(h), SL ≤ 1.5×P75(h).
+  - 1R > TP1 max → reject hoặc tăng horizon.
+- **Checklist:**
+  - [ ] Stop 0.3% không bao giờ dùng risk 1%.
+  - [ ] Crypto 2h: 1R > 0.81% → reject.
+  - [ ] TradFi 4h: 1R > 0.89% → reject.
+- **Kết quả:** Không còn TP/SL "trên trời" không thể chạm.
+
+### P8-01 · Universe ≥30M + metadata
+- **Giải thích:** Quét toàn bộ perp + tradfi perp có quoteVolume 24h ≥ 30M.
+- **Yêu cầu:** Refresh 15 phút; loại symbol <20M trong 3 ngày; lưu tick/step/minNotional/leverage/onboardDate.
+- **Checklist:** [ ] `/allsymbol` trả 400+ symbol; [ ] không hardcode; [ ] symbol mới tự vào.
+- **Kết quả:** Universe tự động.
+
+### P8-02 · Fact pack builder
+- **Giải thích:** Một JSON chuẩn cho mỗi symbol, đủ trường ở `system-v2.md` §1.2.
+- **Yêu cầu:** Klines 1m/15m/1h/4h/1d; EMA/ATR/ADX/Donchian/VWAP; taker 1/3/15; CVD; funding; OI delta; long/short; depth 20/50; spread; BTC/ETH beta; phiên; tin timestamp.
+- **Checklist:** [ ] Thiếu trường → NO_TRADE; [ ] hash fact pack vào journal; [ ] build <2s/symbol.
+- **Kết quả:** Rule và AI dùng cùng nguồn số.
+
+### P8-03 · Rule engine theo class × horizon
+- **Giải thích:** `rules.v2.json` cho crypto/tradfi × 1-4h/4-8h/8-24h/24-48h; 2h chỉ probe 0.25%.
+- **Yêu cầu:** Gate chung (cost, reach, risk, data); gate riêng (trend4, flow3, sess, vol, mag0/mag03).
+- **Checklist:** [ ] Đổi horizon → đổi rule; [ ] gate fail → không tạo plan; [ ] config versioned.
+- **Kết quả:** Không còn một bộ 8 rule cho mọi trường hợp.
+
+### P8-04 · Analyst + Critic
+- **Giải thích:** 2 model: một phân tích, một phản biện; code quyết định cuối.
+- **Yêu cầu:** Schema JSON; Analyst không tạo số; Critic nêu 3 lý do không nên vào; verdict PASS/VETO.
+- **Checklist:** [ ] Numeric check khớp fact pack; [ ] VETO chặn được lệnh; [ ] log 2 memo.
+- **Kết quả:** Không có single point of hallucination.
+
+### P8-05 · Command router
+- **Giải thích:** `/allsymbol`, `/onesymbol`, `/plan`, `/enter`, `/ask`, `/status`, `/close`, `/risk`.
+- **Yêu cầu:** Chat tự do không đặt lệnh; `/enter` cần confirm + drift/TTL.
+- **Checklist:** [ ] `/ask` từ chối ngoài dữ liệu; [ ] `/plan` không đặt lệnh; [ ] `/enter` idempotent.
+- **Kết quả:** Quyết định tái lập được.
+
+### P8-06 · Execution + journal
+- **Giải thích:** LIMIT ưu tiên maker; partial fill resize; SL closePosition; 2 TP reduceOnly; position=0 → cancel algo.
+- **Checklist:** [ ] 0 algo mồ côi; [ ] slippage log; [ ] journal đủ fact pack → fill → kết quả.
+- **Kết quả:** Audit đầy đủ.
+
+### P8-07 · Forward test 4 tuần
+- **Giải thích:** Shadow/paper ≥100 lệnh theo rule v2.
+- **Yêu cầu:** Đo PF, expectancy, DD, TP1 hit, feeR; so calibrate.
+- **Checklist:** [ ] PF >1.2; [ ] DD <10R; [ ] không tháng nào <−5R.
+- **Kết quả:** Bật/tắt playbook theo số.
+
+### P8-08 · Recalibrate hằng tháng
+- **Giải thích:** Chạy lại `rule-calibrate.mjs` + `range-by-horizon.mjs`; alert drift.
+- **Checklist:** [ ] Rule đổi → version mới; [ ] cell mất edge → tắt.
+- **Kết quả:** Rule không lỗi thời.

@@ -1,0 +1,206 @@
+{
+  "startedAt": "2026-12-09T09:31:16.591Z",
+  "days": 240,
+  "cost": {
+    "crypto": {
+      "fee": 0.0005,
+      "slip": 0.0002
+    },
+    "tradfi": {
+      "fee": 0.0006,
+      "slip": 0.0006
+    }
+  },
+  "symbols": {
+    "BTCUSDT": {
+      "universe": "crypto",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "ETHUSDT": {
+      "universe": "crypto",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "SOLUSDT": {
+      "universe": "crypto",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "ZETAUSDT": {
+      "universe": "crypto",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "ZECUSDT": {
+      "universe": "crypto",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "EDENUSDT": {
+      "universe": "crypto",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "XRPUSDT": {
+      "universe": "crypto",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "HYPEUSDT": {
+      "universe": "crypto",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "ENAUSDT": {
+      "universe": "crypto",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "NEARUSDT": {
+      "universe": "crypto",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "STRKUSDT": {
+      "universe": "crypto",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "BNBUSDT": {
+      "universe": "crypto",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "1000PEPEUSDT": {
+      "universe": "crypto",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "DOGEUSDT": {
+      "universe": "crypto",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "RIVERUSDT": {
+      "universe": "crypto",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "INITUSDT": {
+      "universe": "crypto",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "AAVEUSDT": {
+      "universe": "crypto",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "NMRUSDT": {
+      "universe": "crypto",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "SOXLUSDT": {
+      "universe": "tradfi",
+      "bars": 19950,
+      "from": "2026-05-15T14:00:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "XAUUSDT": {
+      "universe": "tradfi",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "NVDAUSDT": {
+      "universe": "tradfi",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "SNDKUSDT": {
+      "universe": "tradfi",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "SKHYNIXUSDT": {
+      "universe": "tradfi",
+      "bars": 18266,
+      "from": "2026-06-02T03:00:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "XAGUSDT": {
+      "universe": "tradfi",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "MUUSDT": {
+      "universe": "tradfi",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "KORUUSDT": {
+      "universe": "tradfi",
+      "bars": 16303,
+      "from": "2026-06-22T13:45:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "QQQUSDT": {
+      "universe": "tradfi",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "SPCXUSDT": {
+      "universe": "tradfi",
+      "bars": 19411,
+      "from": "2026-05-21T04:45:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "BZUSDT": {
+      "universe": "tradfi",
+      "bars": 23040,
+      "from": "2026-04-13T09:30:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    },
+    "SKHYUSDT": {
+      "universe": "tradfi",
+      "bars": 14567,
+      "from": "2026-07-10T15:45:00.000Z",
+      "to": "2026-12-09T09:15:00.000Z"
+    }
+  },
+  "ranges": {
+    "crypto": {
+      "from": 1776072600000,
+      "to": 1796807700000
+    },
+    "tradfi": {
+      "from": 1776072600000,
+      "to": 1796807700000
+    }
+  }
+}

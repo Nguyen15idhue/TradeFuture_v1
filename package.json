@@ -12,6 +12,8 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "dev:web": "npm --workspace web run dev",
+    "backtest": "node research/backtest/run.mjs --days=240 --limit=18 --universe=both",
+    "backtest:exit": "node research/backtest/exit-test.mjs",
     "build": "npm run build:web && npm run build:server",
     "build:web": "npm --workspace web run build",
     "build:server": "tsc -p tsconfig.server.json",

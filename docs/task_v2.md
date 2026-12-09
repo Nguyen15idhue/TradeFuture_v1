@@ -1,0 +1,661 @@
+# Market Copilot v2 — Task breakdown (bản độc lập)
+
+Phiên bản: 2.0 · Ngày: 2026-12-09 · Kế hoạch nguồn: `docs/plan_v2.md`
+
+---
+
+## 0. Cách dùng
+
+- Mỗi task chỉ được đánh `[x]` khi **toàn bộ checklist** đã pass và test liên quan chạy xanh.
+- Task `[!]` = blocked; phải ghi rõ blocker.
+- Không bắt đầu phase sau khi phase trước chưa đạt exit criteria.
+- Mọi task phải có test hoặc bằng chứng chạy thực tế (log, screenshot, output).
+
+### Trạng thái
+`[ ]` todo · `[~]` đang làm · `[x]` xong · `[!]` blocked
+
+### Dependency
+```
+P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9
+                     └──────┘
+```
+
+---
+
+## 1. Tổng quan phase
+
+| Phase | Mục tiêu | Exit criteria |
+|---|---|---|
+| P0 | Nền tảng chạy được | Healthcheck + DB migrate + docker up |
+| P1 | Universe + dữ liệu | 400+ symbol, dữ liệu tươi <60s |
+| P2 | Fact pack | 1 JSON đủ trường, build <2s/symbol |
+| P3 | Rule + risk + reach | Golden tests pass; 1R vượt P75 bị reject |
+| P4 | 2 AI | 0 số bịa; VETO chặn được lệnh |
+| P5 | Command + API | 8 command chạy; chat tự do không đặt lệnh |
+| P6 | Execution + monitor | 0 orphan; SL/TP đúng sau fill |
+| P7 | Journal + calibrate | Metrics khớp log; recalibrate chạy |
+| P8 | UI | 8 trang dùng được |
+| P9 | Forward test + bàn giao | PF >1.2, DD <10R, runbook đủ |
+
+---
+
+# P0. Nền tảng
+
+### P0-01 · Repo & tooling
+- **Việc:** Khởi tạo Node 22 + Fastify + TypeBox + Svelte 5 + Vite + TypeScript + MySQL 8.4 + Docker Compose.
+- **Phụ thuộc:** —
+- **Yêu cầu:** `npm run build`, `npm run typecheck`, `npm test` chạy được; `.gitignore` chặn `.env`, `dist`, cache dữ liệu.
+- **Checklist:** [ ] Build xanh; [ ] Docker up; [ ] CI local script.
+- **Kết quả:** Repo chạy được từ clone sạch.
+- **Ghi chú:** Không commit secret.
+
+### P0-02 · Config & secrets
+- **Việc:** Load `.env`, validate schema, tách key đọc/trade nếu có.
+- **Phụ thuộc:** P0-01
+- **Yêu cầu:** Thiếu biến bắt buộc → fail fast; không log secret; mask key trong log.
+- **Checklist:** [ ] Startup fail khi thiếu key; [ ] log không chứa secret.
+- **Kết quả:** Cấu hình an toàn.
+
+### P0-03 · DB schema & migrations
+- **Việc:** Tạo bảng `symbols`, `fact_packs`, `scans`, `plans`, `orders`, `fills`, `positions`, `algos`, `alerts`, `journal`, `chat_messages`, `calibrations`, `audit`.
+- **Phụ thuộc:** P0-01
+- **Yêu cầu:** Migration idempotent; index theo `symbol, created_at`; append-only cho `journal`.
+- **Checklist:** [ ] Migrate DB trống; [ ] chạy lại không lỗi; [ ] rollback script.
+- **Kết quả:** Schema ổn định.
+
+### P0-04 · Logging & audit
+- **Việc:** Structured log (JSON), request id, audit trail.
+- **Phụ thuộc:** P0-03
+- **Yêu cầu:** Mỗi scan/plan/order/alert có id; không log secret.
+- **Checklist:** [ ] Trace được 1 lệnh từ scan → fill; [ ] log rotate.
+- **Kết quả:** Audit đầy đủ.
+
+### P0-05 · Error handling & retry
+- **Việc:** Chuẩn hoá lỗi Binance, retry có backoff, circuit breaker.
+- **Phụ thuộc:** P0-01
+- **Yêu cầu:** Phân biệt lỗi tạm thời / vĩnh viễn; retry không tạo lệnh trùng.
+- **Checklist:** [ ] 429/418 backoff; [ ] `-4120` map đúng; [ ] timeout xử lý.
+- **Kết quả:** Hệ thống chịu lỗi mạng.
+
+---
+
+# P1. Universe & collectors
+
+### P1-01 · exchangeInfo + ticker collector
+- **Việc:** Tải `exchangeInfo`, `ticker/24hr`, `bookTicker`, `premiumIndex`.
+- **Phụ thuộc:** P0
+- **Yêu cầu:** Cache 15 phút; chuẩn hoá số; lưu timestamp.
+- **Checklist:** [ ] 400+ symbol; [ ] không hardcode.
+- **Kết quả:** Nguồn universe.
+
+### P1-02 · Universe filter ≥30M
+- **Việc:** Lọc `PERPETUAL` + `TRADIFI_PERPETUAL`, USDT, TRADING, onboard ≥30 ngày, quoteVolume ≥30M.
+- **Phụ thuộc:** P1-01
+- **Yêu cầu:** Loại symbol <20M trong 3 ngày; log symbol vào/ra.
+- **Checklist:** [ ] `/api/universe` trả đúng; [ ] symbol mới tự vào.
+- **Kết quả:** Universe tự động.
+
+### P1-03 · Metadata cache
+- **Việc:** Lưu tick/step/minQty/minNotional/maxLeverage/contractType/onboardDate.
+- **Phụ thuộc:** P1-01
+- **Yêu cầu:** Dùng cho validate lệnh; refresh 15 phút.
+- **Checklist:** [ ] Filter per symbol đúng; [ ] lệch filter → chặn lệnh.
+- **Kết quả:** Đặt lệnh đúng định dạng.
+
+### P1-04 · Kline collector
+- **Việc:** Thu 1m/15m/1h/4h/1d, gồm taker buy base/quote, số trade.
+- **Phụ thuộc:** P1-02
+- **Yêu cầu:** Chỉ dùng nến đã đóng cho feature; backfill 240 ngày; incremental.
+- **Checklist:** [ ] Không dùng nến đang chạy; [ ] gap detection.
+- **Kết quả:** Dữ liệu giá sạch.
+
+### P1-05 · Derivatives collector
+- **Việc:** funding hiện tại + history, OI + delta, long/short ratio, top trader ratio, basis.
+- **Phụ thuộc:** P1-02
+- **Yêu cầu:** Snapshot 1 phút; lưu 90 ngày.
+- **Checklist:** [ ] Đủ trường; [ ] next funding time đúng.
+- **Kết quả:** Bối cảnh phái sinh.
+
+### P1-06 · Depth & spread collector
+- **Việc:** Order book top 20/50, spread, imbalance.
+- **Phụ thuộc:** P1-02
+- **Yêu cầu:** Snapshot 5s; tính USD depth.
+- **Checklist:** [ ] Spread <0.05% phát hiện đúng; [ ] depth mỏng → cờ.
+- **Kết quả:** Lọc thanh khoản.
+
+### P1-07 · News & events
+- **Việc:** Thu headline có timestamp, lịch sự kiện, funding time.
+- **Phụ thuộc:** P1-02
+- **Yêu cầu:** Đánh dấu `newsRisk` ±15 phút; không dùng tin để tạo tín hiệu.
+- **Checklist:** [ ] Tin có timestamp; [ ] chặn entry đúng cửa sổ.
+- **Kết quả:** Tránh vào lệnh quanh tin.
+
+### P1-08 · Data quality
+- **Việc:** Kiểm tra tươi/cũ/thiếu, timestamp lệch.
+- **Phụ thuộc:** P1-04..07
+- **Yêu cầu:** Giá cũ >60s → NO_TRADE; thiếu depth/funding/OI → NO_TRADE.
+- **Checklist:** [ ] Staleness chặn lệnh; [ ] alert khi data gap.
+- **Kết quả:** Không giao dịch trên dữ liệu rác.
+
+---
+
+### P1-09 · Env-aware symbol registry
+- **Việc:** Bảng `symbol_presence(env, symbol, contract_type, status, qv24h, filters_hash, first_seen, last_seen)`.
+- **Phụ thuộc:** P1-02
+- **Yêu cầu:** Mỗi env (demo/live) có registry riêng; không dùng lẫn; map chính xác theo symbol string.
+- **Checklist:** [ ] Demo ~47 tradfi, live ~256; [ ] symbol chỉ có một bên được đánh dấu `demo_only`/`prod_only`.
+- **Kết quả:** Biết symbol nào trade được ở đâu.
+
+### P1-10 · Env diff job
+- **Việc:** So sánh universe data vs exec hằng ngày.
+- **Phụ thuộc:** P1-09
+- **Yêu cầu:** Báo `missing_in_exec`, `missing_in_data`, `filter_changed`, `contract_type_changed`; alert nếu symbol đang có plan/vị thế biến mất.
+- **Checklist:** [ ] Diff chạy; [ ] alert đúng; [ ] log version.
+- **Kết quả:** Không dùng symbol đã biến mất.
+
+---
+
+# P2. Feature & fact pack
+
+### P2-01 · Indicators
+- **Việc:** EMA20/50/200, ATR14, ADX14, Donchian20/55, VWAP phiên.
+- **Phụ thuộc:** P1-04
+- **Yêu cầu:** Chỉ nến đóng; test với dữ liệu mẫu.
+- **Checklist:** [ ] Khớp công thức; [ ] không look-ahead.
+- **Kết quả:** Cấu trúc giá.
+
+### P2-02 · Range & swings
+- **Việc:** Vị trí trong range 20/55, swing high/low 6/20, khoảng cách EMA20 4h theo ATR.
+- **Phụ thuộc:** P2-01
+- **Yêu cầu:** Chuẩn hoá 0–1; xử lý range hẹp.
+- **Checklist:** [ ] Range hẹp không chia 0; [ ] vị trí đúng.
+- **Kết quả:** Đo vị trí entry.
+
+### P2-03 · Flow & CVD
+- **Việc:** taker ratio 1/3/15 nến, CVD từ aggTrades, delta slope, absorption.
+- **Phụ thuộc:** P1-04
+- **Yêu cầu:** Phân biệt 1 nến vs 3 nến; không dùng nến đang chạy.
+- **Checklist:** [ ] CVD khớp aggTrades; [ ] phát hiện divergence.
+- **Kết quả:** Đo sức mua/bán thật.
+
+### P2-04 · Correlation & beta
+- **Việc:** BTC/ETH change 1h/4h, beta symbol.
+- **Phụ thuộc:** P1-04
+- **Yêu cầu:** Cache theo phút.
+- **Checklist:** [ ] Beta đúng chiều; [ ] cờ correlation ngược.
+- **Kết quả:** Tránh chống beta.
+
+### P2-05 · Session calendar
+- **Việc:** Phiên Asia/EU/US, giờ TradFi, nghỉ lễ.
+- **Phụ thuộc:** P1-07
+- **Yêu cầu:** Config versioned; refresh 1h.
+- **Checklist:** [ ] Off-hours tradfi → chặn; [ ] lịch lệch → alert.
+- **Kết quả:** Đúng phiên.
+
+### P2-06 · Fact pack builder
+- **Việc:** Gộp tất cả thành JSON chuẩn + schema + hash.
+- **Phụ thuộc:** P2-01..05
+- **Yêu cầu:** Thiếu trường → invalid; build <2s/symbol; lưu hash.
+- **Checklist:** [ ] Schema validate; [ ] hash ổn định; [ ] log fact pack id.
+- **Kết quả:** Một nguồn số duy nhất.
+
+### P2-07 · Cache & versioning
+- **Việc:** Cache fact pack 15s; version schema.
+- **Phụ thuộc:** P2-06
+- **Yêu cầu:** Không trả fact pack cũ >60s.
+- **Checklist:** [ ] TTL đúng; [ ] version trong journal.
+- **Kết quả:** Hiệu năng + tái lập.
+
+---
+
+### P2-08 · Data provenance
+- **Việc:** Gắn `env` + `source` cho mọi bản ghi; backtest ghi `data_env`, `exec_env`, `universe_hash`.
+- **Phụ thuộc:** P2-06, P1-09
+- **Yêu cầu:** Composite key `(env, symbol, ts)`; không trộn metrics; slippage demo không dùng cho live.
+- **Checklist:** [ ] Query tách env; [ ] báo cáo ghi rõ nguồn.
+- **Kết quả:** Không lẫn dữ liệu hai sàn.
+
+---
+
+# P3. Rule engine
+
+### P3-01 · Gate framework
+- **Việc:** Framework gate config-driven, trả pass/fail + lý do.
+- **Phụ thuộc:** P2-06
+- **Yêu cầu:** Gate thuần hàm; không I/O; log từng gate.
+- **Checklist:** [ ] Thêm gate không sửa core; [ ] fail có mã lý do.
+- **Kết quả:** Rule minh bạch.
+
+### P3-02 · Cost gate
+- **Việc:** `feeR = 2×fee/stopPct`; ngưỡng crypto 0.10, tradfi 0.12.
+- **Phụ thuộc:** P3-01
+- **Yêu cầu:** Fee theo loại lệnh (maker/taker); slip theo class.
+- **Checklist:** [ ] Stop 0.3% → fail; [ ] stop 1% → pass.
+- **Kết quả:** Không vào kèo phí ăn hết edge.
+
+### P3-03 · Reachability gate
+- **Việc:** TP1 ≤0.7×P75(h), TP2 ≤P90(h), SL ≤1.5×P75(h).
+- **Phụ thuộc:** P3-01
+- **Yêu cầu:** Bảng P50/P75/P90 theo class×horizon, cập nhật tháng.
+- **Checklist:** [ ] Crypto 2h, 1R 1% → reject; [ ] tradfi 4h, 1R 1% → reject; [ ] crypto 4h, 1R 1% → pass.
+- **Kết quả:** Không còn TP bất khả thi.
+
+### P3-04 · Risk engine
+- **Việc:** `riskPct = clamp(min(1.0, 2.0×stopPct)×q×v×d, 0.15, 1.0)`.
+- **Phụ thuộc:** P3-01
+- **Yêu cầu:** q theo gate pass; v theo ATR; d theo DD; cap notional 200%, margin 50%.
+- **Checklist:** [ ] Stop 0.3% không bao giờ risk 1%; [ ] DD>10% → risk 0; [ ] tổng risk ≤3%.
+- **Kết quả:** Size linh động theo thực tế.
+
+### P3-05 · Rule sets theo class×horizon
+- **Việc:** `rules.v2.json` cho crypto/tradfi × 1-4h/4-8h/8-24h/24-48h; 2h probe.
+- **Phụ thuộc:** P3-02..04
+- **Yêu cầu:** Gate set như bảng trong `plan_v2.md`; version + hash.
+- **Checklist:** [ ] Đổi horizon → đổi rule; [ ] 2h không dùng rule mặc định.
+- **Kết quả:** Rule đúng ngữ cảnh.
+
+### P3-06 · Scenario matrix
+- **Việc:** Xử lý vol thấp/cao, spread rộng, depth mỏng, off-hours, gap, news, funding, DD.
+- **Phụ thuộc:** P3-05
+- **Yêu cầu:** Mỗi tình huống có hành vi rõ (skip / size×k / horizon+).
+- **Checklist:** [ ] Bảng scenario phủ 10 case; [ ] test từng case.
+- **Kết quả:** Linh động mọi tình huống.
+
+### P3-07 · Plan builder
+- **Việc:** Sinh entry/SL/TP1/TP2/qty/timeStop/expires.
+- **Phụ thuộc:** P3-04..06
+- **Yêu cầu:** Entry maker; SL ngoài cấu trúc; TP theo reach; qty theo risk.
+- **Checklist:** [ ] Plan qua reach; [ ] plan fail → không tạo id.
+- **Kết quả:** Plan chuẩn hoá.
+
+### P3-08 · Golden tests
+- **Việc:** Bộ case cố định cho gate/risk/reach/plan.
+- **Phụ thuộc:** P3-07
+- **Yêu cầu:** Tối thiểu 30 case, gồm case biên.
+- **Checklist:** [ ] 30/30 pass; [ ] case BNB 2026-12-09 bị chặn.
+- **Kết quả:** Không regression.
+
+---
+
+### P3-09 · Env guard trong plan/enter
+- **Việc:** Chặn plan/enter nếu symbol không Tradeable ở `EXEC_ENV` hoặc filters đã cũ.
+- **Phụ thuộc:** P1-09, P3-07
+- **Yêu cầu:** Trả `SYMBOL_NOT_TRADEABLE` / `FILTER_STALE` / `UNCALIBRATED`; gợi ý symbol tương đương nếu có.
+- **Checklist:** [ ] BZUSDT trên demo bị chặn; [ ] filter cũ >15 phút bị chặn; [ ] symbol `uncalibrated` chỉ probe 0.25%.
+- **Kết quả:** Không đặt lệnh vào symbol không tồn tại.
+
+---
+
+# P4. Lớp AI
+
+### P4-01 · Model router
+- **Việc:** Chọn model Analyst/Critic, timeout, fallback.
+- **Phụ thuộc:** P0-02
+- **Yêu cầu:** Analyst/Critic khác prompt hệ thống; 1 model lỗi → NO_TRADE.
+- **Checklist:** [ ] Timeout 20s; [ ] log model/latency/cost.
+- **Kết quả:** 2 AI độc lập.
+
+### P4-02 · Analyst prompt
+- **Việc:** Prompt grounded: chỉ dùng fact pack, bắt buộc citations.
+- **Phụ thuộc:** P2-06
+- **Yêu cầu:** Không cho phép số ngoài fact pack; temperature thấp.
+- **Checklist:** [ ] 20 câu test không bịa số; [ ] từ chối khi thiếu dữ liệu.
+- **Kết quả:** Memo trung thực.
+
+### P4-03 · Analyst schema
+- **Việc:** Validate JSON: thesis, why_now, why_not_wait, risks[3], invalidation, confidence, citations.
+- **Phụ thuộc:** P4-02
+- **Yêu cầu:** Sai schema → reject, không retry vô hạn.
+- **Checklist:** [ ] Schema check; [ ] confidence 0–100.
+- **Kết quả:** Output chuẩn.
+
+### P4-04 · Critic prompt
+- **Việc:** Prompt phản biện: bắt buộc 3 lý do không nên vào.
+- **Phụ thuộc:** P4-02
+- **Yêu cầu:** Nhận fact pack + gate + analyst memo; không được nâng size.
+- **Checklist:** [ ] 3 counter; [ ] VETO khi gate fail.
+- **Kết quả:** Red team hiệu quả.
+
+### P4-05 · Critic schema
+- **Việc:** Validate verdict PASS/VETO, counter[3], gate_conflicts, numeric_issues.
+- **Phụ thuộc:** P4-04
+- **Yêu cầu:** Verdict thiếu → coi như VETO.
+- **Checklist:** [ ] Schema check; [ ] fail-safe VETO.
+- **Kết quả:** Không lọt lệnh xấu.
+
+### P4-06 · Numeric check
+- **Việc:** Mọi số trong memo phải khớp fact pack (sai số cho phép).
+- **Phụ thuộc:** P4-03, P4-05
+- **Yêu cầu:** Sai → reject memo; log số lệch.
+- **Checklist:** [ ] 0 số bịa trong 50 test; [ ] citation không tồn tại → reject.
+- **Kết quả:** Chặn hallucination.
+
+### P4-07 · Veto integration
+- **Việc:** Nối gate + analyst + critic thành decision.
+- **Phụ thuộc:** P4-05, P4-06
+- **Yêu cầu:** ENTER chỉ khi 8/8 + confidence ≥70 + PASS + numeric OK.
+- **Checklist:** [ ] VETO chặn lệnh; [ ] log lý do.
+- **Kết quả:** Quyết định cuối do code.
+
+### P4-08 · Cost/latency/log
+- **Việc:** Đo token, latency, fallback rate.
+- **Phụ thuộc:** P4-01
+- **Yêu cầu:** Dashboard ops hiển thị.
+- **Checklist:** [ ] p50/p95; [ ] alert vượt budget.
+- **Kết quả:** Kiểm soát chi phí AI.
+
+### P4-09 · Injection defense
+- **Việc:** Tách dữ liệu khỏi chỉ dẫn; không thực thi text từ news.
+- **Phụ thuộc:** P4-02
+- **Yêu cầu:** News chỉ là dữ liệu; bỏ qua mệnh lệnh trong nội dung.
+- **Checklist:** [ ] 10 test injection đều fail-safe.
+- **Kết quả:** Không bị thao túng.
+
+---
+
+# P5. Command & API
+
+### P5-01 · Command parser
+- **Việc:** Parse `/allsymbol`, `/onesymbol`, `/plan`, `/enter`, `/ask`, `/status`, `/close`, `/risk`.
+- **Phụ thuộc:** P3-07
+- **Yêu cầu:** Chat tự do không đặt lệnh; command sai → hướng dẫn.
+- **Checklist:** [ ] 8 command; [ ] free text không tạo order.
+- **Kết quả:** Giao diện điều khiển rõ ràng.
+
+### P5-02 · /allsymbol
+- **Việc:** Quét universe, trả bảng gate.
+- **Phụ thuộc:** P5-01
+- **Yêu cầu:** <10s cho 479 symbol; cache 60s.
+- **Checklist:** [ ] Bảng đúng; [ ] không đặt lệnh.
+- **Kết quả:** Tìm cơ hội nhanh.
+
+### P5-03 · /onesymbol
+- **Việc:** Fact pack + 2-AI memo cho 1 symbol.
+- **Phụ thuộc:** P4-07, P5-01
+- **Yêu cầu:** Trả gate fail + memo + verdict.
+- **Checklist:** [ ] Đủ trường; [ ] nêu rõ lý do NO_TRADE.
+- **Kết quả:** Soi kỹ một kèo.
+
+### P5-04 · /plan
+- **Việc:** Dựng plan theo horizon.
+- **Phụ thuộc:** P3-07, P5-01
+- **Yêu cầu:** Không đặt lệnh; plan có TTL.
+- **Checklist:** [ ] Reach check hiển thị; [ ] plan id.
+- **Kết quả:** Chuẩn bị lệnh.
+
+### P5-05 · /enter
+- **Việc:** Thực thi plan đã duyệt.
+- **Phụ thuộc:** P6-02
+- **Yêu cầu:** Confirm + drift/TTL; idempotent.
+- **Checklist:** [ ] Không tạo lệnh trùng; [ ] plan hết hạn bị chặn.
+- **Kết quả:** Vào lệnh an toàn.
+
+### P5-06 · /ask
+- **Việc:** Q&A trên fact pack.
+- **Phụ thuộc:** P4-06
+- **Yêu cầu:** Từ chối câu ngoài dữ liệu; không đặt lệnh.
+- **Checklist:** [ ] 20 câu test; [ ] 0 bịa số.
+- **Kết quả:** Giải thích minh bạch.
+
+### P5-07 · /status /close /risk
+- **Việc:** Trạng thái, đóng vị thế, hạn mức.
+- **Phụ thuộc:** P6
+- **Yêu cầu:** `/close` dọn algo; `/risk` hiển thị budget còn lại.
+- **Checklist:** [ ] Close sạch; [ ] risk đúng.
+- **Kết quả:** Kiểm soát vận hành.
+
+### P5-08 · API routes
+- **Việc:** 12 route theo `plan_v2.md` §14.
+- **Phụ thuộc:** P5-02..07
+- **Yêu cầu:** TypeBox schema; lỗi chuẩn.
+- **Checklist:** [ ] Route đúng; [ ] 401 khi thiếu token.
+- **Kết quả:** API ổn định.
+
+### P5-09 · SSE
+- **Việc:** Đẩy alert/scan/position realtime.
+- **Phụ thuộc:** P5-08
+- **Yêu cầu:** Không buffer; reconnect không trùng.
+- **Checklist:** [ ] <5s; [ ] reconnect sạch.
+- **Kết quả:** UI realtime.
+
+### P5-10 · Auth & rate limit
+- **Việc:** Token cho command/API; rate limit.
+- **Phụ thuộc:** P5-08
+- **Yêu cầu:** Không lộ token; log truy cập.
+- **Checklist:** [ ] 401/429 đúng.
+- **Kết quả:** An toàn.
+
+---
+
+# P6. Execution & monitor
+
+### P6-01 · Filters & leverage
+- **Việc:** Set 5x isolated; validate tick/step/minNotional.
+- **Phụ thuộc:** P1-03
+- **Yêu cầu:** Verify sau khi set; sai → chặn lệnh.
+- **Checklist:** [ ] Leverage đúng; [ ] filter sai bị chặn.
+- **Kết quả:** Lệnh hợp lệ.
+
+### P6-02 · Entry
+- **Việc:** LIMIT maker; fallback marketable limit; partial fill.
+- **Phụ thuộc:** P6-01
+- **Yêu cầu:** `clientOrderId` cố định; retry không trùng.
+- **Checklist:** [ ] Maker ưu tiên; [ ] partial xử lý đúng.
+- **Kết quả:** Khớp lệnh sạch.
+
+### P6-03 · SL/TP
+- **Việc:** `/fapi/v1/algoOrder` STOP_MARKET closePosition + 2 TAKE_PROFIT reduceOnly.
+- **Phụ thuộc:** P6-02
+- **Yêu cầu:** `triggerPrice`; verify `openAlgoOrders`.
+- **Checklist:** [ ] 3 algo NEW; [ ] fail-safe nếu SL lỗi.
+- **Kết quả:** Vị thế luôn được bảo vệ.
+
+### P6-04 · Partial fill
+- **Việc:** Cancel remainder; resize SL/TP theo filled.
+- **Phụ thuộc:** P6-03
+- **Yêu cầu:** Không để qty lệch.
+- **Checklist:** [ ] Partial → SL/TP khớp qty; [ ] không orphan.
+- **Kết quả:** Không lệch size.
+
+### P6-05 · Orphan cleanup
+- **Việc:** Position=0 → cancel toàn bộ algo symbol.
+- **Phụ thuộc:** P6-03
+- **Yêu cầu:** Chạy mỗi 15s + sau mỗi close.
+- **Checklist:** [ ] 0 orphan sau SL/TP; [ ] alert nếu lặp.
+- **Kết quả:** Sạch lệnh treo.
+
+### P6-06 · Idempotency / drift / TTL
+- **Việc:** Chống double-submit; drift giá >0.3% → huỷ; plan TTL 5 phút.
+- **Phụ thuộc:** P6-02
+- **Yêu cầu:** Unique key theo planId.
+- **Checklist:** [ ] Retry không trùng; [ ] drift chặn.
+- **Kết quả:** Không vào sai giá.
+
+### P6-07 · Slippage guard
+- **Việc:** Log slippage vs plan; alert >0.3%.
+- **Phụ thuộc:** P6-02
+- **Yêu cầu:** Tính cả phí.
+- **Checklist:** [ ] Slippage trong journal; [ ] alert đúng.
+- **Kết quả:** Đo được chất lượng khớp.
+
+### P6-08 · Monitor loop
+- **Việc:** 15s: SL/TP presence, position, PnL, funding, news.
+- **Phụ thuộc:** P6-03
+- **Yêu cầu:** Không tự đóng trừ fail-safe.
+- **Checklist:** [ ] Alert <5s; [ ] không spam.
+- **Kết quả:** Giám sát liên tục.
+
+### P6-09 · Time stop & checkpoint
+- **Việc:** Đóng khi hết horizon; checkpoint 3h nếu âm.
+- **Phụ thuộc:** P6-08
+- **Yêu cầu:** Time stop theo plan, không theo cảm tính.
+- **Checklist:** [ ] Đóng đúng giờ; [ ] log lý do.
+- **Kết quả:** Không giữ quá hạn.
+
+### P6-10 · Kill switch
+- **Việc:** Dừng worker/monitor, chặn plan mới.
+- **Phụ thuộc:** P6-08
+- **Yêu cầu:** Không huỷ SL/TP đã đặt; 2 bước xác nhận.
+- **Checklist:** [ ] Dừng đúng; [ ] SL/TP còn nguyên.
+- **Kết quả:** Dừng khẩn cấp an toàn.
+
+---
+
+# P7. Journal & analytics
+
+### P7-01 · Journal append-only
+- **Việc:** Ghi fact pack hash, gate, memo, order, fill, kết quả.
+- **Phụ thuộc:** P6
+- **Yêu cầu:** Không sửa trade đã đóng.
+- **Checklist:** [ ] Trace đủ; [ ] export được.
+- **Kết quả:** Dữ liệu học.
+
+### P7-02 · Metrics
+- **Việc:** Expectancy, win rate, PF, DD, TP1 hit, SL rate, slippage.
+- **Phụ thuộc:** P7-01
+- **Yêu cầu:** Khớp log thô.
+- **Checklist:** [ ] Số khớp; [ ] lọc theo class/horizon.
+- **Kết quả:** Biết edge đến từ đâu.
+
+### P7-03 · Calibration
+- **Việc:** Calibrate theo class × playbook × horizon × vol bucket.
+- **Phụ thuộc:** P7-02
+- **Yêu cầu:** Tắt cell nếu TP1 hit <30% trên 30–50 lệnh.
+- **Checklist:** [ ] Báo cáo tháng; [ ] alert cell mất edge.
+- **Kết quả:** Rule tự điều chỉnh.
+
+### P7-04 · Recalibrate job
+- **Việc:** Chạy lại calibrate + range theo horizon hằng tháng.
+- **Phụ thuộc:** P7-03
+- **Yêu cầu:** Version rule mới; không tự đổi khi chưa review.
+- **Checklist:** [ ] Job chạy; [ ] diff rule.
+- **Kết quả:** Rule không lỗi thời.
+
+---
+
+# P8. UI
+
+### P8-01 · Dashboard
+- **Việc:** Equity, risk, vị thế, alert.
+- **Phụ thuộc:** P5-08
+- **Checklist:** [ ] Số realtime; [ ] không lộ secret.
+- **Kết quả:** Nhìn nhanh trạng thái.
+
+### P8-02 · Scan
+- **Việc:** Bảng `/allsymbol`, gate pass/fail.
+- **Phụ thuộc:** P5-02
+- **Checklist:** [ ] Sort/filter; [ ] click sang symbol.
+- **Kết quả:** Tìm kèo.
+
+### P8-03 · Symbol
+- **Việc:** Chart + fact pack + memo.
+- **Phụ thuộc:** P5-03
+- **Checklist:** [ ] Chart đúng; [ ] memo hiển thị.
+- **Kết quả:** Soi kỹ.
+
+### P8-04 · Plan & confirm
+- **Việc:** Entry/SL/TP/size, reach check, countdown TTL.
+- **Phụ thuộc:** P5-04
+- **Checklist:** [ ] Confirm 2 bước; [ ] hết hạn tự huỷ.
+- **Kết quả:** Vào lệnh có kiểm soát.
+
+### P8-05 · Positions & alerts
+- **Việc:** Vị thế, SL/TP, PnL, ack alert.
+- **Phụ thuộc:** P6-08
+- **Checklist:** [ ] Realtime; [ ] ack không mất alert.
+- **Kết quả:** Quản lý vị thế.
+
+### P8-06 · Journal
+- **Việc:** Lịch sử lệnh, slippage, kết quả.
+- **Phụ thuộc:** P7-01
+- **Checklist:** [ ] Lọc; [ ] export.
+- **Kết quả:** Review.
+
+### P8-07 · Ops
+- **Việc:** Health, cost AI, kill switch, backup.
+- **Phụ thuộc:** P5-08, P6-10
+- **Checklist:** [ ] Kill switch 2 bước; [ ] cost đúng.
+- **Kết quả:** Vận hành từ UI.
+
+### P8-08 · Chat commands
+- **Việc:** Ô chat chỉ nhận command + `/ask`.
+- **Phụ thuộc:** P5-01
+- **Checklist:** [ ] Gợi ý command; [ ] free text bị hướng dẫn.
+- **Kết quả:** Không đặt lệnh bằng chat tự do.
+
+---
+
+# P9. Hardening & forward
+
+### P9-01 · Unit tests
+- **Việc:** Gate, risk, reach, plan, parser.
+- **Phụ thuộc:** P3, P5
+- **Checklist:** [ ] Coverage >80%; [ ] golden cases.
+- **Kết quả:** Không regression.
+
+### P9-02 · Integration tests
+- **Việc:** Execution mock, algo order, partial fill, orphan.
+- **Phụ thuộc:** P6
+- **Checklist:** [ ] 0 lệnh trùng; [ ] 0 orphan.
+- **Kết quả:** Execution tin cậy.
+
+### P9-03 · E2E demo
+- **Việc:** Scan → plan → enter → monitor → close trên demo.
+- **Phụ thuộc:** P8
+- **Checklist:** [ ] 10 vòng; [ ] không lỗi.
+- **Kết quả:** Luồng hoàn chỉnh.
+
+### P9-04 · Shadow 4 tuần
+- **Việc:** Chạy ≥100 lệnh theo rule v2.
+- **Phụ thuộc:** P9-03
+- **Checklist:** [ ] PF >1.2; [ ] DD <10R; [ ] không tháng <−5R.
+- **Kết quả:** Quyết định bật/tắt.
+
+### P9-05 · Runbook
+- **Việc:** Hướng dẫn lỗi thường gặp, mã lỗi Binance, quy trình close.
+- **Phụ thuộc:** P9-03
+- **Checklist:** [ ] `-4120`, `-1102`, orphan, gap.
+- **Kết quả:** Vận hành được.
+
+### P9-06 · Backup/restore
+- **Việc:** Backup DB hằng ngày; test restore.
+- **Phụ thuộc:** P0-03
+- **Checklist:** [ ] Restore DB trống; [ ] retention.
+- **Kết quả:** Không mất dữ liệu.
+
+### P9-07 · Security review
+- **Việc:** Key, token, log, CSP, dependency.
+- **Phụ thuộc:** P9-03
+- **Checklist:** [ ] Không lộ secret; [ ] audit pass.
+- **Kết quả:** An toàn.
+
+### P9-08 · Handover
+- **Việc:** README, kiến trúc, cách chạy, cách calibrate.
+- **Phụ thuộc:** P9-05..07
+- **Checklist:** [ ] Người mới chạy được; [ ] tài liệu đủ.
+- **Kết quả:** Bàn giao.
+
+---
+
+### P9-09 · Live switch checklist
+- **Việc:** Quy trình chuyển `EXEC_ENV=demo` → `live`.
+- **Phụ thuộc:** P9-03, P9-04
+- **Yêu cầu:**
+  - Giữ `DATA_ENV=prod`; đổi `EXEC_ENV=live`.
+  - So sánh universe/filters/leverage giữa demo và live; chạy lại calibration trên fills live.
+  - Không mang slippage/fill demo sang live; shadow 2 tuần trước full size.
+- **Checklist:** [ ] Universe live mở rộng đúng; [ ] filters đọc từ live; [ ] calibration live chạy; [ ] shadow 2 tuần pass.
+- **Kết quả:** Chuyển sàn không tạo lỗi symbol/filter.
+
+---
+
+## Phụ lục — Tiêu chí chất lượng toàn hệ thống
+
+- 0 lệnh vào khi gate fail.
+- 0 lệnh có 1R > TP1 max của horizon.
+- 0 lệnh dùng risk 1% khi stop <0.5%.
+- 0 algo order mồ côi sau position=0.
+- 100% lệnh có SL/TP trước khi khớp.
+- 100% memo AI khớp fact pack (numeric check).
+- Forward test: PF >1.2, DD <10R, TP1 hit >35%, <20% lệnh có feeR >0.25.
+- Sau 50 lệnh nếu expectancy <−0.05R → tắt playbook.

@@ -85,6 +85,27 @@ data: {"type":"error","message":"..."}
 - Chat **không** đặt lệnh. Nếu có ticket, response chỉ chứa `ticketId`.
 - Đặt lệnh vẫn qua `POST /api/orders` + `confirmToken` (2 phút, dùng 1 lần).
 
+## Conditional orders (Binance USD-M)
+
+STOP/TP của Binance Futures **không** đặt qua `/fapi/v1/order` (trả `-4120`). Dùng:
+
+```text
+POST /fapi/v1/algoOrder
+algoType=CONDITIONAL
+triggerPrice=<giá kích hoạt>   // KHÔNG dùng stopPrice
+clientAlgoId=<id>
+```
+
+- **SL toàn vị thế:** `STOP_MARKET`, `closePosition=true`, không gửi `quantity`/`reduceOnly`.
+- **TP từng phần:** `TAKE_PROFIT_MARKET`, `quantity`, `reduceOnly=true`; 2 TP = 2 lệnh riêng.
+- **Trigger:** `STOP_MARKET BUY` khi giá ≥ trigger; `TAKE_PROFIT_MARKET BUY` khi giá ≤ trigger.
+- **Danh sách mở:** `GET /fapi/v1/openAlgoOrders`.
+- **Huỷ:** `DELETE /fapi/v1/algoOrder?symbol=&algoId=`.
+- `workingType=MARK_PRICE`, `priceProtect=true`; giá trigger phải đúng `tickSize`.
+- **Partial entry:** nếu LIMIT chỉ khớp một phần, huỷ phần còn lại và đặt SL/TP theo `filled_qty`.
+
+**Demo universe:** lấy `exchangeInfo`/ticker từ cùng môi trường. Demo hiện ~47 `TRADIFI_PERPETUAL`, production 250+; symbol như BZUSDT có thể không tồn tại trên demo. Không hardcode symbol/filter; đọc `minNotional`, `stepSize`, `tickSize` từng symbol.
+
 ## Quy ước
 
 - Thời gian: epoch ms UTC.

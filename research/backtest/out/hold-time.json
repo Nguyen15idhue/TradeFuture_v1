@@ -1,0 +1,194 @@
+{
+  "at": "2026-12-09T10:23:16.111Z",
+  "setup": "crypto 1h SHORT, 4h downtrend, pullback EMA20, taker 3-bar sell >=55%, SL above swing, TP1 1R (40%), TP2 2R (60%)",
+  "traderHold": {
+    "medianWinMin": 481,
+    "medianLossMin": 180,
+    "buckets": [
+      {
+        "bucket": "<1h",
+        "n": 20,
+        "win": 60,
+        "pnl": -46.79,
+        "avg": -2.34
+      },
+      {
+        "bucket": "1-4h",
+        "n": 35,
+        "win": 88.6,
+        "pnl": 214.5,
+        "avg": 6.13
+      },
+      {
+        "bucket": "4-8h",
+        "n": 19,
+        "win": 94.7,
+        "pnl": 316.12,
+        "avg": 16.64
+      },
+      {
+        "bucket": "8-24h",
+        "n": 41,
+        "win": 85.4,
+        "pnl": 545.1,
+        "avg": 13.3
+      },
+      {
+        "bucket": ">24h",
+        "n": 27,
+        "win": 96.3,
+        "pnl": 545.57,
+        "avg": 20.21
+      }
+    ]
+  },
+  "curve": [
+    {
+      "holdH": 1,
+      "n": 500,
+      "winPct": 42,
+      "avgR": -0.067,
+      "tp1FirstPct": 9.6,
+      "tp2Pct": 2.4,
+      "bePct": 0.4,
+      "slPct": 8.8,
+      "timePct": 88.4,
+      "medianTp1H": 1
+    },
+    {
+      "holdH": 2,
+      "n": 500,
+      "winPct": 45.8,
+      "avgR": -0.031,
+      "tp1FirstPct": 17.6,
+      "tp2Pct": 6.2,
+      "bePct": 1.6,
+      "slPct": 13.4,
+      "timePct": 78.8,
+      "medianTp1H": 1
+    },
+    {
+      "holdH": 3,
+      "n": 500,
+      "winPct": 47.4,
+      "avgR": -0.029,
+      "tp1FirstPct": 21.6,
+      "tp2Pct": 6.4,
+      "bePct": 2.8,
+      "slPct": 17.8,
+      "timePct": 73,
+      "medianTp1H": 2
+    },
+    {
+      "holdH": 4,
+      "n": 500,
+      "winPct": 49.4,
+      "avgR": -0.022,
+      "tp1FirstPct": 26,
+      "tp2Pct": 8.6,
+      "bePct": 4.4,
+      "slPct": 21.8,
+      "timePct": 65.2,
+      "medianTp1H": 2
+    },
+    {
+      "holdH": 6,
+      "n": 500,
+      "winPct": 48.4,
+      "avgR": -0.038,
+      "tp1FirstPct": 33,
+      "tp2Pct": 11.4,
+      "bePct": 7.8,
+      "slPct": 27.8,
+      "timePct": 53,
+      "medianTp1H": 2
+    },
+    {
+      "holdH": 8,
+      "n": 500,
+      "winPct": 50.4,
+      "avgR": -0.006,
+      "tp1FirstPct": 37.6,
+      "tp2Pct": 13.2,
+      "bePct": 10,
+      "slPct": 30.6,
+      "timePct": 46.2,
+      "medianTp1H": 3
+    },
+    {
+      "holdH": 12,
+      "n": 500,
+      "winPct": 50,
+      "avgR": -0.01,
+      "tp1FirstPct": 41.8,
+      "tp2Pct": 17.6,
+      "bePct": 13.8,
+      "slPct": 37,
+      "timePct": 31.6,
+      "medianTp1H": 3
+    },
+    {
+      "holdH": 16,
+      "n": 500,
+      "winPct": 51.2,
+      "avgR": -0.006,
+      "tp1FirstPct": 46.2,
+      "tp2Pct": 19.8,
+      "bePct": 16,
+      "slPct": 39.2,
+      "timePct": 25,
+      "medianTp1H": 4
+    },
+    {
+      "holdH": 24,
+      "n": 500,
+      "winPct": 52,
+      "avgR": -0.008,
+      "tp1FirstPct": 49,
+      "tp2Pct": 22.4,
+      "bePct": 19.4,
+      "slPct": 42.8,
+      "timePct": 15.4,
+      "medianTp1H": 4
+    },
+    {
+      "holdH": 36,
+      "n": 500,
+      "winPct": 52.8,
+      "avgR": 0,
+      "tp1FirstPct": 50.2,
+      "tp2Pct": 24.4,
+      "bePct": 21.4,
+      "slPct": 44.6,
+      "timePct": 9.6,
+      "medianTp1H": 4
+    },
+    {
+      "holdH": 48,
+      "n": 500,
+      "winPct": 53.4,
+      "avgR": 0.002,
+      "tp1FirstPct": 51.4,
+      "tp2Pct": 26.2,
+      "bePct": 23,
+      "slPct": 45.2,
+      "timePct": 5.6,
+      "medianTp1H": 4
+    }
+  ],
+  "conditionalAt3h": {
+    "positive": {
+      "n": 237,
+      "finalAvgR": 0.577,
+      "finalWin": 80.6,
+      "avgR3": 0.614
+    },
+    "negative": {
+      "n": 263,
+      "finalAvgR": -0.517,
+      "finalWin": 28.9,
+      "avgR3": -0.607
+    },
+    "note": "final = hold up to 48h; negative group shows what holding a losing trade is worth"
+  }
+}

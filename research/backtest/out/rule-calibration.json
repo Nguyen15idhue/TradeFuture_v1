@@ -1,0 +1,5666 @@
+{
+  "at": "2026-12-09T11:04:34.486Z",
+  "rows": 21976,
+  "horizons": [
+    2,
+    4,
+    8,
+    24,
+    48
+  ],
+  "report": {
+    "crypto": {
+      "TREND_PULLBACK": {
+        "2": {
+          "n": 2749,
+          "baseIS": -0.105,
+          "baseOOS": -0.07,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 2322,
+              "avgOn": -0.069,
+              "avgOff": -0.233,
+              "delta": 0.164
+            },
+            {
+              "gate": "flow3",
+              "n": 329,
+              "avgOn": -0.045,
+              "avgOff": -0.101,
+              "delta": 0.056
+            },
+            {
+              "gate": "flow1",
+              "n": 1030,
+              "avgOn": -0.076,
+              "avgOff": -0.105,
+              "delta": 0.029
+            },
+            {
+              "gate": "mag03",
+              "n": 407,
+              "avgOn": -0.094,
+              "avgOff": -0.095,
+              "delta": 0
+            },
+            {
+              "gate": "vol",
+              "n": 2425,
+              "avgOn": -0.096,
+              "avgOff": -0.08,
+              "delta": -0.017
+            },
+            {
+              "gate": "sess",
+              "n": 1102,
+              "avgOn": -0.109,
+              "avgOff": -0.085,
+              "delta": -0.024
+            },
+            {
+              "gate": "mag0",
+              "n": 1060,
+              "avgOn": -0.122,
+              "avgOff": -0.077,
+              "delta": -0.045
+            },
+            {
+              "gate": "rr",
+              "n": 1613,
+              "avgOn": -0.115,
+              "avgOff": -0.065,
+              "delta": -0.049
+            },
+            {
+              "gate": "loc",
+              "n": 2031,
+              "avgOn": -0.11,
+              "avgOff": -0.05,
+              "delta": -0.06
+            },
+            {
+              "gate": "corr",
+              "n": 1976,
+              "avgOn": -0.118,
+              "avgOff": -0.036,
+              "delta": -0.082
+            },
+            {
+              "gate": "trend4",
+              "n": 2749,
+              "avgOn": -0.095,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trend1",
+              "n": 2749,
+              "avgOn": -0.095,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 2749,
+              "avgOn": -0.095,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "mag03",
+              "isN": 304,
+              "isAvgR": -0.069
+            }
+          ],
+          "chosen": [
+            "mag03"
+          ],
+          "chosenN": 407,
+          "chosenIS": -0.069,
+          "chosenOOS": -0.17,
+          "chosenOOSn": 103,
+          "symPos": 2,
+          "symN": 18,
+          "allGatesN": 4
+        },
+        "4": {
+          "n": 2749,
+          "baseIS": -0.11,
+          "baseOOS": -0.093,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 2322,
+              "avgOn": -0.082,
+              "avgOff": -0.231,
+              "delta": 0.149
+            },
+            {
+              "gate": "flow3",
+              "n": 329,
+              "avgOn": -0.002,
+              "avgOff": -0.119,
+              "delta": 0.116
+            },
+            {
+              "gate": "flow1",
+              "n": 1030,
+              "avgOn": -0.074,
+              "avgOff": -0.123,
+              "delta": 0.049
+            },
+            {
+              "gate": "sess",
+              "n": 1102,
+              "avgOn": -0.106,
+              "avgOff": -0.104,
+              "delta": -0.003
+            },
+            {
+              "gate": "vol",
+              "n": 2425,
+              "avgOn": -0.107,
+              "avgOff": -0.092,
+              "delta": -0.015
+            },
+            {
+              "gate": "mag03",
+              "n": 407,
+              "avgOn": -0.122,
+              "avgOff": -0.102,
+              "delta": -0.02
+            },
+            {
+              "gate": "rr",
+              "n": 1613,
+              "avgOn": -0.126,
+              "avgOff": -0.075,
+              "delta": -0.051
+            },
+            {
+              "gate": "mag0",
+              "n": 1060,
+              "avgOn": -0.138,
+              "avgOff": -0.084,
+              "delta": -0.055
+            },
+            {
+              "gate": "loc",
+              "n": 2031,
+              "avgOn": -0.12,
+              "avgOff": -0.062,
+              "delta": -0.058
+            },
+            {
+              "gate": "corr",
+              "n": 1976,
+              "avgOn": -0.128,
+              "avgOff": -0.046,
+              "delta": -0.082
+            },
+            {
+              "gate": "trend4",
+              "n": 2749,
+              "avgOn": -0.105,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trend1",
+              "n": 2749,
+              "avgOn": -0.105,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 2749,
+              "avgOn": -0.105,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "flow3",
+              "isN": 215,
+              "isAvgR": -0.025
+            },
+            {
+              "add": "flow1",
+              "isN": 178,
+              "isAvgR": 0.005
+            },
+            {
+              "add": "cost",
+              "isN": 155,
+              "isAvgR": 0.028
+            }
+          ],
+          "chosen": [
+            "flow3",
+            "flow1",
+            "cost"
+          ],
+          "chosenN": 245,
+          "chosenIS": 0.028,
+          "chosenOOS": -0.024,
+          "chosenOOSn": 90,
+          "symPos": 10,
+          "symN": 17,
+          "allGatesN": 4
+        },
+        "8": {
+          "n": 2749,
+          "baseIS": -0.115,
+          "baseOOS": -0.096,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 2322,
+              "avgOn": -0.084,
+              "avgOff": -0.248,
+              "delta": 0.164
+            },
+            {
+              "gate": "flow3",
+              "n": 329,
+              "avgOn": -0.003,
+              "avgOff": -0.124,
+              "delta": 0.121
+            },
+            {
+              "gate": "flow1",
+              "n": 1030,
+              "avgOn": -0.079,
+              "avgOff": -0.127,
+              "delta": 0.048
+            },
+            {
+              "gate": "sess",
+              "n": 1102,
+              "avgOn": -0.096,
+              "avgOff": -0.118,
+              "delta": 0.023
+            },
+            {
+              "gate": "vol",
+              "n": 2425,
+              "avgOn": -0.109,
+              "avgOff": -0.114,
+              "delta": 0.006
+            },
+            {
+              "gate": "mag03",
+              "n": 407,
+              "avgOn": -0.124,
+              "avgOff": -0.107,
+              "delta": -0.017
+            },
+            {
+              "gate": "rr",
+              "n": 1613,
+              "avgOn": -0.123,
+              "avgOff": -0.09,
+              "delta": -0.034
+            },
+            {
+              "gate": "mag0",
+              "n": 1060,
+              "avgOn": -0.14,
+              "avgOff": -0.09,
+              "delta": -0.051
+            },
+            {
+              "gate": "corr",
+              "n": 1976,
+              "avgOn": -0.133,
+              "avgOff": -0.048,
+              "delta": -0.085
+            },
+            {
+              "gate": "loc",
+              "n": 2031,
+              "avgOn": -0.133,
+              "avgOff": -0.041,
+              "delta": -0.092
+            },
+            {
+              "gate": "trend4",
+              "n": 2749,
+              "avgOn": -0.109,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trend1",
+              "n": 2749,
+              "avgOn": -0.109,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 2749,
+              "avgOn": -0.109,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "flow3",
+              "isN": 215,
+              "isAvgR": 0.014
+            },
+            {
+              "add": "flow1",
+              "isN": 178,
+              "isAvgR": 0.07
+            },
+            {
+              "add": "cost",
+              "isN": 155,
+              "isAvgR": 0.1
+            }
+          ],
+          "chosen": [
+            "flow3",
+            "flow1",
+            "cost"
+          ],
+          "chosenN": 245,
+          "chosenIS": 0.1,
+          "chosenOOS": -0.143,
+          "chosenOOSn": 90,
+          "symPos": 7,
+          "symN": 17,
+          "allGatesN": 4
+        },
+        "24": {
+          "n": 2749,
+          "baseIS": -0.12,
+          "baseOOS": -0.041,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 2322,
+              "avgOn": -0.072,
+              "avgOff": -0.225,
+              "delta": 0.153
+            },
+            {
+              "gate": "flow3",
+              "n": 329,
+              "avgOn": -0.008,
+              "avgOff": -0.108,
+              "delta": 0.101
+            },
+            {
+              "gate": "sess",
+              "n": 1102,
+              "avgOn": -0.081,
+              "avgOff": -0.106,
+              "delta": 0.026
+            },
+            {
+              "gate": "flow1",
+              "n": 1030,
+              "avgOn": -0.082,
+              "avgOff": -0.105,
+              "delta": 0.023
+            },
+            {
+              "gate": "vol",
+              "n": 2425,
+              "avgOn": -0.094,
+              "avgOff": -0.11,
+              "delta": 0.015
+            },
+            {
+              "gate": "rr",
+              "n": 1613,
+              "avgOn": -0.106,
+              "avgOff": -0.082,
+              "delta": -0.024
+            },
+            {
+              "gate": "mag0",
+              "n": 1060,
+              "avgOn": -0.118,
+              "avgOff": -0.083,
+              "delta": -0.035
+            },
+            {
+              "gate": "mag03",
+              "n": 407,
+              "avgOn": -0.135,
+              "avgOff": -0.089,
+              "delta": -0.045
+            },
+            {
+              "gate": "corr",
+              "n": 1976,
+              "avgOn": -0.116,
+              "avgOff": -0.046,
+              "delta": -0.07
+            },
+            {
+              "gate": "loc",
+              "n": 2031,
+              "avgOn": -0.123,
+              "avgOff": -0.021,
+              "delta": -0.102
+            },
+            {
+              "gate": "trend4",
+              "n": 2749,
+              "avgOn": -0.096,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trend1",
+              "n": 2749,
+              "avgOn": -0.096,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 2749,
+              "avgOn": -0.096,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "flow3",
+              "isN": 215,
+              "isAvgR": 0.014
+            },
+            {
+              "add": "flow1",
+              "isN": 178,
+              "isAvgR": 0.052
+            },
+            {
+              "add": "cost",
+              "isN": 155,
+              "isAvgR": 0.076
+            }
+          ],
+          "chosen": [
+            "flow3",
+            "flow1",
+            "cost"
+          ],
+          "chosenN": 245,
+          "chosenIS": 0.076,
+          "chosenOOS": -0.18,
+          "chosenOOSn": 90,
+          "symPos": 5,
+          "symN": 17,
+          "allGatesN": 4
+        },
+        "48": {
+          "n": 2749,
+          "baseIS": -0.127,
+          "baseOOS": -0.037,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 2322,
+              "avgOn": -0.076,
+              "avgOff": -0.226,
+              "delta": 0.15
+            },
+            {
+              "gate": "flow3",
+              "n": 329,
+              "avgOn": 0.01,
+              "avgOff": -0.114,
+              "delta": 0.124
+            },
+            {
+              "gate": "flow1",
+              "n": 1030,
+              "avgOn": -0.083,
+              "avgOff": -0.109,
+              "delta": 0.027
+            },
+            {
+              "gate": "sess",
+              "n": 1102,
+              "avgOn": -0.083,
+              "avgOff": -0.11,
+              "delta": 0.027
+            },
+            {
+              "gate": "vol",
+              "n": 2425,
+              "avgOn": -0.098,
+              "avgOff": -0.106,
+              "delta": 0.008
+            },
+            {
+              "gate": "rr",
+              "n": 1613,
+              "avgOn": -0.105,
+              "avgOff": -0.091,
+              "delta": -0.013
+            },
+            {
+              "gate": "mag0",
+              "n": 1060,
+              "avgOn": -0.114,
+              "avgOff": -0.09,
+              "delta": -0.024
+            },
+            {
+              "gate": "mag03",
+              "n": 407,
+              "avgOn": -0.125,
+              "avgOff": -0.095,
+              "delta": -0.03
+            },
+            {
+              "gate": "corr",
+              "n": 1976,
+              "avgOn": -0.119,
+              "avgOff": -0.048,
+              "delta": -0.072
+            },
+            {
+              "gate": "loc",
+              "n": 2031,
+              "avgOn": -0.127,
+              "avgOff": -0.021,
+              "delta": -0.106
+            },
+            {
+              "gate": "trend4",
+              "n": 2749,
+              "avgOn": -0.099,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trend1",
+              "n": 2749,
+              "avgOn": -0.099,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 2749,
+              "avgOn": -0.099,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "flow3",
+              "isN": 215,
+              "isAvgR": 0.03
+            },
+            {
+              "add": "cost",
+              "isN": 180,
+              "isAvgR": 0.071
+            },
+            {
+              "add": "flow1",
+              "isN": 155,
+              "isAvgR": 0.093
+            }
+          ],
+          "chosen": [
+            "flow3",
+            "cost",
+            "flow1"
+          ],
+          "chosenN": 245,
+          "chosenIS": 0.093,
+          "chosenOOS": -0.169,
+          "chosenOOSn": 90,
+          "symPos": 5,
+          "symN": 17,
+          "allGatesN": 4
+        }
+      },
+      "BREAKOUT_RETEST": {
+        "2": {
+          "n": 4082,
+          "baseIS": -0.146,
+          "baseOOS": -0.089,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 2760,
+              "avgOn": -0.088,
+              "avgOff": -0.216,
+              "delta": 0.127
+            },
+            {
+              "gate": "sess",
+              "n": 1978,
+              "avgOn": -0.096,
+              "avgOff": -0.161,
+              "delta": 0.064
+            },
+            {
+              "gate": "flow3",
+              "n": 1392,
+              "avgOn": -0.098,
+              "avgOff": -0.146,
+              "delta": 0.047
+            },
+            {
+              "gate": "vol",
+              "n": 3617,
+              "avgOn": -0.125,
+              "avgOff": -0.167,
+              "delta": 0.042
+            },
+            {
+              "gate": "trend1",
+              "n": 2826,
+              "avgOn": -0.127,
+              "avgOff": -0.136,
+              "delta": 0.009
+            },
+            {
+              "gate": "rr",
+              "n": 2850,
+              "avgOn": -0.129,
+              "avgOff": -0.131,
+              "delta": 0.002
+            },
+            {
+              "gate": "mag0",
+              "n": 785,
+              "avgOn": -0.131,
+              "avgOff": -0.129,
+              "delta": -0.001
+            },
+            {
+              "gate": "corr",
+              "n": 3778,
+              "avgOn": -0.13,
+              "avgOff": -0.127,
+              "delta": -0.003
+            },
+            {
+              "gate": "trend4",
+              "n": 1846,
+              "avgOn": -0.136,
+              "avgOff": -0.124,
+              "delta": -0.012
+            },
+            {
+              "gate": "mag03",
+              "n": 420,
+              "avgOn": -0.148,
+              "avgOff": -0.127,
+              "delta": -0.021
+            },
+            {
+              "gate": "flow1",
+              "n": 2089,
+              "avgOn": -0.14,
+              "avgOff": -0.119,
+              "delta": -0.021
+            },
+            {
+              "gate": "loc",
+              "n": 4082,
+              "avgOn": -0.13,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 4082,
+              "avgOn": -0.13,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 1858,
+              "isAvgR": -0.106
+            },
+            {
+              "add": "sess",
+              "isN": 853,
+              "isAvgR": -0.081
+            },
+            {
+              "add": "trend4",
+              "isN": 368,
+              "isAvgR": -0.026
+            }
+          ],
+          "chosen": [
+            "cost",
+            "sess",
+            "trend4"
+          ],
+          "chosenN": 574,
+          "chosenIS": -0.026,
+          "chosenOOS": -0.012,
+          "chosenOOSn": 206,
+          "symPos": 7,
+          "symN": 18,
+          "allGatesN": 0
+        },
+        "4": {
+          "n": 4082,
+          "baseIS": -0.158,
+          "baseOOS": -0.076,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 2760,
+              "avgOn": -0.094,
+              "avgOff": -0.216,
+              "delta": 0.121
+            },
+            {
+              "gate": "vol",
+              "n": 3617,
+              "avgOn": -0.127,
+              "avgOff": -0.184,
+              "delta": 0.057
+            },
+            {
+              "gate": "sess",
+              "n": 1978,
+              "avgOn": -0.11,
+              "avgOff": -0.156,
+              "delta": 0.047
+            },
+            {
+              "gate": "flow3",
+              "n": 1392,
+              "avgOn": -0.104,
+              "avgOff": -0.149,
+              "delta": 0.046
+            },
+            {
+              "gate": "rr",
+              "n": 2850,
+              "avgOn": -0.133,
+              "avgOff": -0.136,
+              "delta": 0.004
+            },
+            {
+              "gate": "trend1",
+              "n": 2826,
+              "avgOn": -0.133,
+              "avgOff": -0.136,
+              "delta": 0.003
+            },
+            {
+              "gate": "mag0",
+              "n": 785,
+              "avgOn": -0.132,
+              "avgOff": -0.134,
+              "delta": 0.002
+            },
+            {
+              "gate": "trend4",
+              "n": 1846,
+              "avgOn": -0.136,
+              "avgOff": -0.132,
+              "delta": -0.004
+            },
+            {
+              "gate": "mag03",
+              "n": 420,
+              "avgOn": -0.139,
+              "avgOff": -0.133,
+              "delta": -0.006
+            },
+            {
+              "gate": "corr",
+              "n": 3778,
+              "avgOn": -0.134,
+              "avgOff": -0.127,
+              "delta": -0.007
+            },
+            {
+              "gate": "flow1",
+              "n": 2089,
+              "avgOn": -0.147,
+              "avgOff": -0.12,
+              "delta": -0.026
+            },
+            {
+              "gate": "loc",
+              "n": 4082,
+              "avgOn": -0.134,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 4082,
+              "avgOn": -0.134,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 1858,
+              "isAvgR": -0.124
+            },
+            {
+              "add": "sess",
+              "isN": 853,
+              "isAvgR": -0.096
+            },
+            {
+              "add": "trend4",
+              "isN": 368,
+              "isAvgR": -0.049
+            }
+          ],
+          "chosen": [
+            "cost",
+            "sess",
+            "trend4"
+          ],
+          "chosenN": 574,
+          "chosenIS": -0.049,
+          "chosenOOS": 0.029,
+          "chosenOOSn": 206,
+          "symPos": 7,
+          "symN": 18,
+          "allGatesN": 0
+        },
+        "8": {
+          "n": 4082,
+          "baseIS": -0.149,
+          "baseOOS": -0.073,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 2760,
+              "avgOn": -0.09,
+              "avgOff": -0.203,
+              "delta": 0.113
+            },
+            {
+              "gate": "vol",
+              "n": 3617,
+              "avgOn": -0.117,
+              "avgOff": -0.203,
+              "delta": 0.087
+            },
+            {
+              "gate": "flow3",
+              "n": 1392,
+              "avgOn": -0.098,
+              "avgOff": -0.141,
+              "delta": 0.043
+            },
+            {
+              "gate": "rr",
+              "n": 2850,
+              "avgOn": -0.116,
+              "avgOff": -0.152,
+              "delta": 0.036
+            },
+            {
+              "gate": "sess",
+              "n": 1978,
+              "avgOn": -0.109,
+              "avgOff": -0.143,
+              "delta": 0.034
+            },
+            {
+              "gate": "trend1",
+              "n": 2826,
+              "avgOn": -0.123,
+              "avgOff": -0.133,
+              "delta": 0.01
+            },
+            {
+              "gate": "mag0",
+              "n": 785,
+              "avgOn": -0.125,
+              "avgOff": -0.127,
+              "delta": 0.002
+            },
+            {
+              "gate": "corr",
+              "n": 3778,
+              "avgOn": -0.127,
+              "avgOff": -0.124,
+              "delta": -0.003
+            },
+            {
+              "gate": "mag03",
+              "n": 420,
+              "avgOn": -0.133,
+              "avgOff": -0.126,
+              "delta": -0.007
+            },
+            {
+              "gate": "trend4",
+              "n": 1846,
+              "avgOn": -0.132,
+              "avgOff": -0.122,
+              "delta": -0.01
+            },
+            {
+              "gate": "flow1",
+              "n": 2089,
+              "avgOn": -0.136,
+              "avgOff": -0.116,
+              "delta": -0.02
+            },
+            {
+              "gate": "loc",
+              "n": 4082,
+              "avgOn": -0.126,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 4082,
+              "avgOn": -0.126,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 1858,
+              "isAvgR": -0.116
+            },
+            {
+              "add": "sess",
+              "isN": 853,
+              "isAvgR": -0.09
+            },
+            {
+              "add": "flow3",
+              "isN": 260,
+              "isAvgR": -0.051
+            }
+          ],
+          "chosen": [
+            "cost",
+            "sess",
+            "flow3"
+          ],
+          "chosenN": 376,
+          "chosenIS": -0.051,
+          "chosenOOS": 0.07,
+          "chosenOOSn": 116,
+          "symPos": 9,
+          "symN": 18,
+          "allGatesN": 0
+        },
+        "24": {
+          "n": 4082,
+          "baseIS": -0.147,
+          "baseOOS": -0.058,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 2760,
+              "avgOn": -0.081,
+              "avgOff": -0.205,
+              "delta": 0.124
+            },
+            {
+              "gate": "vol",
+              "n": 3617,
+              "avgOn": -0.112,
+              "avgOff": -0.194,
+              "delta": 0.082
+            },
+            {
+              "gate": "flow3",
+              "n": 1392,
+              "avgOn": -0.092,
+              "avgOff": -0.136,
+              "delta": 0.045
+            },
+            {
+              "gate": "sess",
+              "n": 1978,
+              "avgOn": -0.099,
+              "avgOff": -0.142,
+              "delta": 0.043
+            },
+            {
+              "gate": "trend1",
+              "n": 2826,
+              "avgOn": -0.11,
+              "avgOff": -0.146,
+              "delta": 0.035
+            },
+            {
+              "gate": "rr",
+              "n": 2850,
+              "avgOn": -0.111,
+              "avgOff": -0.144,
+              "delta": 0.033
+            },
+            {
+              "gate": "trend4",
+              "n": 1846,
+              "avgOn": -0.112,
+              "avgOff": -0.128,
+              "delta": 0.016
+            },
+            {
+              "gate": "corr",
+              "n": 3778,
+              "avgOn": -0.121,
+              "avgOff": -0.117,
+              "delta": -0.005
+            },
+            {
+              "gate": "flow1",
+              "n": 2089,
+              "avgOn": -0.131,
+              "avgOff": -0.111,
+              "delta": -0.02
+            },
+            {
+              "gate": "mag0",
+              "n": 785,
+              "avgOn": -0.151,
+              "avgOff": -0.114,
+              "delta": -0.037
+            },
+            {
+              "gate": "mag03",
+              "n": 420,
+              "avgOn": -0.168,
+              "avgOff": -0.116,
+              "delta": -0.053
+            },
+            {
+              "gate": "loc",
+              "n": 4082,
+              "avgOn": -0.121,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 4082,
+              "avgOn": -0.121,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 1858,
+              "isAvgR": -0.112
+            },
+            {
+              "add": "trend1",
+              "isN": 1317,
+              "isAvgR": -0.083
+            }
+          ],
+          "chosen": [
+            "cost",
+            "trend1"
+          ],
+          "chosenN": 1961,
+          "chosenIS": -0.083,
+          "chosenOOS": -0.03,
+          "chosenOOSn": 644,
+          "symPos": 4,
+          "symN": 18,
+          "allGatesN": 0
+        },
+        "48": {
+          "n": 4082,
+          "baseIS": -0.146,
+          "baseOOS": -0.058,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 2760,
+              "avgOn": -0.079,
+              "avgOff": -0.205,
+              "delta": 0.127
+            },
+            {
+              "gate": "vol",
+              "n": 3617,
+              "avgOn": -0.11,
+              "avgOff": -0.198,
+              "delta": 0.088
+            },
+            {
+              "gate": "flow3",
+              "n": 1392,
+              "avgOn": -0.089,
+              "avgOff": -0.136,
+              "delta": 0.047
+            },
+            {
+              "gate": "trend1",
+              "n": 2826,
+              "avgOn": -0.11,
+              "avgOff": -0.142,
+              "delta": 0.033
+            },
+            {
+              "gate": "sess",
+              "n": 1978,
+              "avgOn": -0.106,
+              "avgOff": -0.133,
+              "delta": 0.027
+            },
+            {
+              "gate": "rr",
+              "n": 2850,
+              "avgOn": -0.112,
+              "avgOff": -0.138,
+              "delta": 0.027
+            },
+            {
+              "gate": "trend4",
+              "n": 1846,
+              "avgOn": -0.11,
+              "avgOff": -0.128,
+              "delta": 0.018
+            },
+            {
+              "gate": "corr",
+              "n": 3778,
+              "avgOn": -0.12,
+              "avgOff": -0.12,
+              "delta": 0.001
+            },
+            {
+              "gate": "flow1",
+              "n": 2089,
+              "avgOn": -0.128,
+              "avgOff": -0.111,
+              "delta": -0.017
+            },
+            {
+              "gate": "mag0",
+              "n": 785,
+              "avgOn": -0.15,
+              "avgOff": -0.112,
+              "delta": -0.038
+            },
+            {
+              "gate": "mag03",
+              "n": 420,
+              "avgOn": -0.168,
+              "avgOff": -0.114,
+              "delta": -0.054
+            },
+            {
+              "gate": "loc",
+              "n": 4082,
+              "avgOn": -0.12,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 4082,
+              "avgOn": -0.12,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 1858,
+              "isAvgR": -0.109
+            },
+            {
+              "add": "trend1",
+              "isN": 1317,
+              "isAvgR": -0.082
+            }
+          ],
+          "chosen": [
+            "cost",
+            "trend1"
+          ],
+          "chosenN": 1961,
+          "chosenIS": -0.082,
+          "chosenOOS": -0.03,
+          "chosenOOSn": 644,
+          "symPos": 3,
+          "symN": 18,
+          "allGatesN": 0
+        }
+      },
+      "MOMENTUM_BREAK": {
+        "2": {
+          "n": 3942,
+          "baseIS": -0.125,
+          "baseOOS": -0.049,
+          "uni": [
+            {
+              "gate": "sess",
+              "n": 1978,
+              "avgOn": -0.064,
+              "avgOff": -0.141,
+              "delta": 0.077
+            },
+            {
+              "gate": "cost",
+              "n": 2857,
+              "avgOn": -0.084,
+              "avgOff": -0.15,
+              "delta": 0.066
+            },
+            {
+              "gate": "mag03",
+              "n": 410,
+              "avgOn": -0.075,
+              "avgOff": -0.105,
+              "delta": 0.03
+            },
+            {
+              "gate": "trend1",
+              "n": 2787,
+              "avgOn": -0.094,
+              "avgOff": -0.122,
+              "delta": 0.029
+            },
+            {
+              "gate": "vol",
+              "n": 3472,
+              "avgOn": -0.1,
+              "avgOff": -0.119,
+              "delta": 0.019
+            },
+            {
+              "gate": "trend4",
+              "n": 1851,
+              "avgOn": -0.096,
+              "avgOff": -0.108,
+              "delta": 0.012
+            },
+            {
+              "gate": "flow3",
+              "n": 1359,
+              "avgOn": -0.098,
+              "avgOff": -0.105,
+              "delta": 0.007
+            },
+            {
+              "gate": "flow1",
+              "n": 2036,
+              "avgOn": -0.1,
+              "avgOff": -0.105,
+              "delta": 0.005
+            },
+            {
+              "gate": "mag0",
+              "n": 672,
+              "avgOn": -0.106,
+              "avgOff": -0.102,
+              "delta": -0.004
+            },
+            {
+              "gate": "rr",
+              "n": 3142,
+              "avgOn": -0.104,
+              "avgOff": -0.095,
+              "delta": -0.009
+            },
+            {
+              "gate": "corr",
+              "n": 3642,
+              "avgOn": -0.105,
+              "avgOff": -0.075,
+              "delta": -0.029
+            },
+            {
+              "gate": "loc",
+              "n": 3942,
+              "avgOn": -0.102,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 3942,
+              "avgOn": -0.102,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "sess",
+              "isN": 1357,
+              "isAvgR": -0.097
+            },
+            {
+              "add": "trend4",
+              "isN": 574,
+              "isAvgR": -0.05
+            }
+          ],
+          "chosen": [
+            "sess",
+            "trend4"
+          ],
+          "chosenN": 863,
+          "chosenIS": -0.05,
+          "chosenOOS": 0.028,
+          "chosenOOSn": 289,
+          "symPos": 7,
+          "symN": 18,
+          "allGatesN": 0
+        },
+        "4": {
+          "n": 3942,
+          "baseIS": -0.124,
+          "baseOOS": -0.048,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 2857,
+              "avgOn": -0.08,
+              "avgOff": -0.158,
+              "delta": 0.078
+            },
+            {
+              "gate": "sess",
+              "n": 1978,
+              "avgOn": -0.068,
+              "avgOff": -0.134,
+              "delta": 0.065
+            },
+            {
+              "gate": "mag03",
+              "n": 410,
+              "avgOn": -0.062,
+              "avgOff": -0.105,
+              "delta": 0.043
+            },
+            {
+              "gate": "trend1",
+              "n": 2787,
+              "avgOn": -0.095,
+              "avgOff": -0.115,
+              "delta": 0.019
+            },
+            {
+              "gate": "trend4",
+              "n": 1851,
+              "avgOn": -0.092,
+              "avgOff": -0.109,
+              "delta": 0.016
+            },
+            {
+              "gate": "mag0",
+              "n": 672,
+              "avgOn": -0.093,
+              "avgOff": -0.103,
+              "delta": 0.01
+            },
+            {
+              "gate": "flow3",
+              "n": 1359,
+              "avgOn": -0.098,
+              "avgOff": -0.103,
+              "delta": 0.005
+            },
+            {
+              "gate": "flow1",
+              "n": 2036,
+              "avgOn": -0.098,
+              "avgOff": -0.104,
+              "delta": 0.005
+            },
+            {
+              "gate": "vol",
+              "n": 3472,
+              "avgOn": -0.1,
+              "avgOff": -0.106,
+              "delta": 0.005
+            },
+            {
+              "gate": "corr",
+              "n": 3642,
+              "avgOn": -0.103,
+              "avgOff": -0.08,
+              "delta": -0.023
+            },
+            {
+              "gate": "rr",
+              "n": 3142,
+              "avgOn": -0.107,
+              "avgOff": -0.076,
+              "delta": -0.031
+            },
+            {
+              "gate": "loc",
+              "n": 3942,
+              "avgOn": -0.101,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 3942,
+              "avgOn": -0.101,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "mag03",
+              "isN": 291,
+              "isAvgR": -0.081
+            }
+          ],
+          "chosen": [
+            "mag03"
+          ],
+          "chosenN": 410,
+          "chosenIS": -0.081,
+          "chosenOOS": -0.016,
+          "chosenOOSn": 119,
+          "symPos": 8,
+          "symN": 18,
+          "allGatesN": 0
+        },
+        "8": {
+          "n": 3942,
+          "baseIS": -0.12,
+          "baseOOS": -0.039,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 2857,
+              "avgOn": -0.074,
+              "avgOff": -0.155,
+              "delta": 0.081
+            },
+            {
+              "gate": "sess",
+              "n": 1978,
+              "avgOn": -0.076,
+              "avgOff": -0.116,
+              "delta": 0.04
+            },
+            {
+              "gate": "mag03",
+              "n": 410,
+              "avgOn": -0.064,
+              "avgOff": -0.1,
+              "delta": 0.035
+            },
+            {
+              "gate": "trend1",
+              "n": 2787,
+              "avgOn": -0.087,
+              "avgOff": -0.117,
+              "delta": 0.03
+            },
+            {
+              "gate": "trend4",
+              "n": 1851,
+              "avgOn": -0.084,
+              "avgOff": -0.106,
+              "delta": 0.022
+            },
+            {
+              "gate": "vol",
+              "n": 3472,
+              "avgOn": -0.093,
+              "avgOff": -0.115,
+              "delta": 0.021
+            },
+            {
+              "gate": "flow1",
+              "n": 2036,
+              "avgOn": -0.088,
+              "avgOff": -0.104,
+              "delta": 0.016
+            },
+            {
+              "gate": "mag0",
+              "n": 672,
+              "avgOn": -0.099,
+              "avgOff": -0.095,
+              "delta": -0.003
+            },
+            {
+              "gate": "flow3",
+              "n": 1359,
+              "avgOn": -0.101,
+              "avgOff": -0.093,
+              "delta": -0.008
+            },
+            {
+              "gate": "corr",
+              "n": 3642,
+              "avgOn": -0.097,
+              "avgOff": -0.077,
+              "delta": -0.02
+            },
+            {
+              "gate": "rr",
+              "n": 3142,
+              "avgOn": -0.1,
+              "avgOff": -0.078,
+              "delta": -0.022
+            },
+            {
+              "gate": "loc",
+              "n": 3942,
+              "avgOn": -0.096,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 3942,
+              "avgOn": -0.096,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "mag03",
+              "isN": 291,
+              "isAvgR": -0.078
+            },
+            {
+              "add": "vol",
+              "isN": 260,
+              "isAvgR": -0.047
+            },
+            {
+              "add": "cost",
+              "isN": 171,
+              "isAvgR": -0.011
+            }
+          ],
+          "chosen": [
+            "mag03",
+            "vol",
+            "cost"
+          ],
+          "chosenN": 254,
+          "chosenIS": -0.011,
+          "chosenOOS": -0.01,
+          "chosenOOSn": 83,
+          "symPos": 9,
+          "symN": 16,
+          "allGatesN": 0
+        },
+        "24": {
+          "n": 3942,
+          "baseIS": -0.116,
+          "baseOOS": -0.02,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 2857,
+              "avgOn": -0.064,
+              "avgOff": -0.147,
+              "delta": 0.082
+            },
+            {
+              "gate": "trend1",
+              "n": 2787,
+              "avgOn": -0.073,
+              "avgOff": -0.119,
+              "delta": 0.046
+            },
+            {
+              "gate": "sess",
+              "n": 1978,
+              "avgOn": -0.067,
+              "avgOff": -0.107,
+              "delta": 0.04
+            },
+            {
+              "gate": "trend4",
+              "n": 1851,
+              "avgOn": -0.068,
+              "avgOff": -0.103,
+              "delta": 0.035
+            },
+            {
+              "gate": "vol",
+              "n": 3472,
+              "avgOn": -0.084,
+              "avgOff": -0.108,
+              "delta": 0.024
+            },
+            {
+              "gate": "flow1",
+              "n": 2036,
+              "avgOn": -0.077,
+              "avgOff": -0.098,
+              "delta": 0.021
+            },
+            {
+              "gate": "mag03",
+              "n": 410,
+              "avgOn": -0.076,
+              "avgOff": -0.088,
+              "delta": 0.012
+            },
+            {
+              "gate": "flow3",
+              "n": 1359,
+              "avgOn": -0.083,
+              "avgOff": -0.089,
+              "delta": 0.005
+            },
+            {
+              "gate": "corr",
+              "n": 3642,
+              "avgOn": -0.088,
+              "avgOff": -0.076,
+              "delta": -0.012
+            },
+            {
+              "gate": "mag0",
+              "n": 672,
+              "avgOn": -0.106,
+              "avgOff": -0.083,
+              "delta": -0.024
+            },
+            {
+              "gate": "rr",
+              "n": 3142,
+              "avgOn": -0.092,
+              "avgOff": -0.065,
+              "delta": -0.028
+            },
+            {
+              "gate": "loc",
+              "n": 3942,
+              "avgOn": -0.087,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 3942,
+              "avgOn": -0.087,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [],
+          "chosen": [],
+          "chosenN": 3942,
+          "chosenIS": -0.116,
+          "chosenOOS": -0.02,
+          "chosenOOSn": 1183,
+          "symPos": 1,
+          "symN": 18,
+          "allGatesN": 0
+        },
+        "48": {
+          "n": 3942,
+          "baseIS": -0.116,
+          "baseOOS": -0.019,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 2857,
+              "avgOn": -0.064,
+              "avgOff": -0.146,
+              "delta": 0.081
+            },
+            {
+              "gate": "trend1",
+              "n": 2787,
+              "avgOn": -0.073,
+              "avgOff": -0.119,
+              "delta": 0.046
+            },
+            {
+              "gate": "sess",
+              "n": 1978,
+              "avgOn": -0.067,
+              "avgOff": -0.107,
+              "delta": 0.04
+            },
+            {
+              "gate": "trend4",
+              "n": 1851,
+              "avgOn": -0.068,
+              "avgOff": -0.103,
+              "delta": 0.036
+            },
+            {
+              "gate": "vol",
+              "n": 3472,
+              "avgOn": -0.084,
+              "avgOff": -0.107,
+              "delta": 0.023
+            },
+            {
+              "gate": "flow1",
+              "n": 2036,
+              "avgOn": -0.077,
+              "avgOff": -0.098,
+              "delta": 0.021
+            },
+            {
+              "gate": "mag03",
+              "n": 410,
+              "avgOn": -0.075,
+              "avgOff": -0.088,
+              "delta": 0.013
+            },
+            {
+              "gate": "flow3",
+              "n": 1359,
+              "avgOn": -0.083,
+              "avgOff": -0.089,
+              "delta": 0.006
+            },
+            {
+              "gate": "corr",
+              "n": 3642,
+              "avgOn": -0.088,
+              "avgOff": -0.076,
+              "delta": -0.012
+            },
+            {
+              "gate": "mag0",
+              "n": 672,
+              "avgOn": -0.106,
+              "avgOff": -0.083,
+              "delta": -0.023
+            },
+            {
+              "gate": "rr",
+              "n": 3142,
+              "avgOn": -0.093,
+              "avgOff": -0.064,
+              "delta": -0.029
+            },
+            {
+              "gate": "loc",
+              "n": 3942,
+              "avgOn": -0.087,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 3942,
+              "avgOn": -0.087,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [],
+          "chosen": [],
+          "chosenN": 3942,
+          "chosenIS": -0.116,
+          "chosenOOS": -0.019,
+          "chosenOOSn": 1183,
+          "symPos": 1,
+          "symN": 18,
+          "allGatesN": 0
+        }
+      },
+      "RANGE_REVERSION": {
+        "2": {
+          "n": 1941,
+          "baseIS": -0.17,
+          "baseOOS": -0.1,
+          "uni": [
+            {
+              "gate": "mag0",
+              "n": 1758,
+              "avgOn": -0.138,
+              "avgOff": -0.296,
+              "delta": 0.157
+            },
+            {
+              "gate": "vol",
+              "n": 1834,
+              "avgOn": -0.146,
+              "avgOff": -0.283,
+              "delta": 0.138
+            },
+            {
+              "gate": "mag03",
+              "n": 1591,
+              "avgOn": -0.13,
+              "avgOff": -0.26,
+              "delta": 0.131
+            },
+            {
+              "gate": "cost",
+              "n": 1169,
+              "avgOn": -0.12,
+              "avgOff": -0.203,
+              "delta": 0.082
+            },
+            {
+              "gate": "rr",
+              "n": 1720,
+              "avgOn": -0.148,
+              "avgOff": -0.194,
+              "delta": 0.046
+            },
+            {
+              "gate": "flow1",
+              "n": 495,
+              "avgOn": -0.155,
+              "avgOff": -0.153,
+              "delta": -0.002
+            },
+            {
+              "gate": "trend4",
+              "n": 487,
+              "avgOn": -0.161,
+              "avgOff": -0.15,
+              "delta": -0.011
+            },
+            {
+              "gate": "sess",
+              "n": 803,
+              "avgOn": -0.159,
+              "avgOff": -0.149,
+              "delta": -0.011
+            },
+            {
+              "gate": "loc",
+              "n": 1916,
+              "avgOn": -0.154,
+              "avgOff": -0.087,
+              "delta": -0.067
+            },
+            {
+              "gate": "corr",
+              "n": 969,
+              "avgOn": -0.189,
+              "avgOff": -0.118,
+              "delta": -0.071
+            },
+            {
+              "gate": "flow3",
+              "n": 103,
+              "avgOn": -0.227,
+              "avgOff": -0.149,
+              "delta": -0.078
+            },
+            {
+              "gate": "trig",
+              "n": 1941,
+              "avgOn": -0.153,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 877,
+              "isAvgR": -0.139
+            },
+            {
+              "add": "sess",
+              "isN": 373,
+              "isAvgR": -0.107
+            }
+          ],
+          "chosen": [
+            "cost",
+            "sess"
+          ],
+          "chosenN": 504,
+          "chosenIS": -0.107,
+          "chosenOOS": -0.089,
+          "chosenOOSn": 131,
+          "symPos": 3,
+          "symN": 18,
+          "allGatesN": 0
+        },
+        "4": {
+          "n": 1941,
+          "baseIS": -0.185,
+          "baseOOS": -0.079,
+          "uni": [
+            {
+              "gate": "mag0",
+              "n": 1758,
+              "avgOn": -0.14,
+              "avgOff": -0.339,
+              "delta": 0.199
+            },
+            {
+              "gate": "mag03",
+              "n": 1591,
+              "avgOn": -0.125,
+              "avgOff": -0.314,
+              "delta": 0.189
+            },
+            {
+              "gate": "vol",
+              "n": 1834,
+              "avgOn": -0.153,
+              "avgOff": -0.259,
+              "delta": 0.106
+            },
+            {
+              "gate": "rr",
+              "n": 1720,
+              "avgOn": -0.149,
+              "avgOff": -0.239,
+              "delta": 0.09
+            },
+            {
+              "gate": "cost",
+              "n": 1169,
+              "avgOn": -0.127,
+              "avgOff": -0.207,
+              "delta": 0.08
+            },
+            {
+              "gate": "sess",
+              "n": 803,
+              "avgOn": -0.155,
+              "avgOff": -0.162,
+              "delta": 0.007
+            },
+            {
+              "gate": "flow3",
+              "n": 103,
+              "avgOn": -0.164,
+              "avgOff": -0.159,
+              "delta": -0.005
+            },
+            {
+              "gate": "flow1",
+              "n": 495,
+              "avgOn": -0.169,
+              "avgOff": -0.156,
+              "delta": -0.013
+            },
+            {
+              "gate": "trend4",
+              "n": 487,
+              "avgOn": -0.191,
+              "avgOff": -0.148,
+              "delta": -0.043
+            },
+            {
+              "gate": "corr",
+              "n": 969,
+              "avgOn": -0.199,
+              "avgOff": -0.12,
+              "delta": -0.079
+            },
+            {
+              "gate": "loc",
+              "n": 1916,
+              "avgOn": -0.161,
+              "avgOff": -0.03,
+              "delta": -0.131
+            },
+            {
+              "gate": "trig",
+              "n": 1941,
+              "avgOn": -0.159,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "mag03",
+              "isN": 1218,
+              "isAvgR": -0.15
+            },
+            {
+              "add": "trend4",
+              "isN": 163,
+              "isAvgR": -0.109
+            }
+          ],
+          "chosen": [
+            "mag03",
+            "trend4"
+          ],
+          "chosenN": 208,
+          "chosenIS": -0.109,
+          "chosenOOS": 0.171,
+          "chosenOOSn": 45,
+          "symPos": 6,
+          "symN": 12,
+          "allGatesN": 0
+        },
+        "8": {
+          "n": 1941,
+          "baseIS": -0.193,
+          "baseOOS": -0.058,
+          "uni": [
+            {
+              "gate": "mag03",
+              "n": 1591,
+              "avgOn": -0.122,
+              "avgOff": -0.336,
+              "delta": 0.214
+            },
+            {
+              "gate": "mag0",
+              "n": 1758,
+              "avgOn": -0.14,
+              "avgOff": -0.353,
+              "delta": 0.213
+            },
+            {
+              "gate": "rr",
+              "n": 1720,
+              "avgOn": -0.146,
+              "avgOff": -0.274,
+              "delta": 0.129
+            },
+            {
+              "gate": "vol",
+              "n": 1834,
+              "avgOn": -0.155,
+              "avgOff": -0.259,
+              "delta": 0.105
+            },
+            {
+              "gate": "cost",
+              "n": 1169,
+              "avgOn": -0.124,
+              "avgOff": -0.215,
+              "delta": 0.09
+            },
+            {
+              "gate": "sess",
+              "n": 803,
+              "avgOn": -0.148,
+              "avgOff": -0.169,
+              "delta": 0.021
+            },
+            {
+              "gate": "flow3",
+              "n": 103,
+              "avgOn": -0.152,
+              "avgOff": -0.161,
+              "delta": 0.009
+            },
+            {
+              "gate": "flow1",
+              "n": 495,
+              "avgOn": -0.159,
+              "avgOff": -0.161,
+              "delta": 0.001
+            },
+            {
+              "gate": "trend4",
+              "n": 487,
+              "avgOn": -0.212,
+              "avgOff": -0.143,
+              "delta": -0.069
+            },
+            {
+              "gate": "loc",
+              "n": 1916,
+              "avgOn": -0.161,
+              "avgOff": -0.085,
+              "delta": -0.076
+            },
+            {
+              "gate": "corr",
+              "n": 969,
+              "avgOn": -0.221,
+              "avgOff": -0.099,
+              "delta": -0.122
+            },
+            {
+              "gate": "trig",
+              "n": 1941,
+              "avgOn": -0.16,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "mag03",
+              "isN": 1218,
+              "isAvgR": -0.154
+            },
+            {
+              "add": "flow1",
+              "isN": 313,
+              "isAvgR": -0.101
+            }
+          ],
+          "chosen": [
+            "mag03",
+            "flow1"
+          ],
+          "chosenN": 395,
+          "chosenIS": -0.101,
+          "chosenOOS": -0.088,
+          "chosenOOSn": 82,
+          "symPos": 5,
+          "symN": 17,
+          "allGatesN": 0
+        },
+        "24": {
+          "n": 1941,
+          "baseIS": -0.191,
+          "baseOOS": -0.026,
+          "uni": [
+            {
+              "gate": "mag0",
+              "n": 1758,
+              "avgOn": -0.132,
+              "avgOff": -0.332,
+              "delta": 0.2
+            },
+            {
+              "gate": "mag03",
+              "n": 1591,
+              "avgOn": -0.116,
+              "avgOff": -0.312,
+              "delta": 0.196
+            },
+            {
+              "gate": "rr",
+              "n": 1720,
+              "avgOn": -0.135,
+              "avgOff": -0.277,
+              "delta": 0.142
+            },
+            {
+              "gate": "cost",
+              "n": 1169,
+              "avgOn": -0.112,
+              "avgOff": -0.21,
+              "delta": 0.098
+            },
+            {
+              "gate": "vol",
+              "n": 1834,
+              "avgOn": -0.147,
+              "avgOff": -0.225,
+              "delta": 0.078
+            },
+            {
+              "gate": "flow1",
+              "n": 495,
+              "avgOn": -0.143,
+              "avgOff": -0.154,
+              "delta": 0.011
+            },
+            {
+              "gate": "sess",
+              "n": 803,
+              "avgOn": -0.146,
+              "avgOff": -0.155,
+              "delta": 0.009
+            },
+            {
+              "gate": "flow3",
+              "n": 103,
+              "avgOn": -0.158,
+              "avgOff": -0.151,
+              "delta": -0.007
+            },
+            {
+              "gate": "trend4",
+              "n": 487,
+              "avgOn": -0.196,
+              "avgOff": -0.136,
+              "delta": -0.06
+            },
+            {
+              "gate": "corr",
+              "n": 969,
+              "avgOn": -0.193,
+              "avgOff": -0.109,
+              "delta": -0.084
+            },
+            {
+              "gate": "loc",
+              "n": 1916,
+              "avgOn": -0.154,
+              "avgOff": 0.105,
+              "delta": -0.26
+            },
+            {
+              "gate": "trig",
+              "n": 1941,
+              "avgOn": -0.151,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "flow1",
+              "isN": 385,
+              "isAvgR": -0.14
+            },
+            {
+              "add": "sess",
+              "isN": 156,
+              "isAvgR": -0.078
+            }
+          ],
+          "chosen": [
+            "flow1",
+            "sess"
+          ],
+          "chosenN": 205,
+          "chosenIS": -0.078,
+          "chosenOOS": -0.286,
+          "chosenOOSn": 49,
+          "symPos": 6,
+          "symN": 13,
+          "allGatesN": 0
+        },
+        "48": {
+          "n": 1941,
+          "baseIS": -0.191,
+          "baseOOS": -0.039,
+          "uni": [
+            {
+              "gate": "mag0",
+              "n": 1758,
+              "avgOn": -0.134,
+              "avgOff": -0.347,
+              "delta": 0.213
+            },
+            {
+              "gate": "mag03",
+              "n": 1591,
+              "avgOn": -0.117,
+              "avgOff": -0.324,
+              "delta": 0.206
+            },
+            {
+              "gate": "rr",
+              "n": 1720,
+              "avgOn": -0.134,
+              "avgOff": -0.312,
+              "delta": 0.178
+            },
+            {
+              "gate": "cost",
+              "n": 1169,
+              "avgOn": -0.117,
+              "avgOff": -0.211,
+              "delta": 0.094
+            },
+            {
+              "gate": "vol",
+              "n": 1834,
+              "avgOn": -0.15,
+              "avgOff": -0.225,
+              "delta": 0.075
+            },
+            {
+              "gate": "flow1",
+              "n": 495,
+              "avgOn": -0.149,
+              "avgOff": -0.156,
+              "delta": 0.007
+            },
+            {
+              "gate": "sess",
+              "n": 803,
+              "avgOn": -0.152,
+              "avgOff": -0.156,
+              "delta": 0.004
+            },
+            {
+              "gate": "flow3",
+              "n": 103,
+              "avgOn": -0.165,
+              "avgOff": -0.154,
+              "delta": -0.012
+            },
+            {
+              "gate": "trend4",
+              "n": 487,
+              "avgOn": -0.197,
+              "avgOff": -0.14,
+              "delta": -0.057
+            },
+            {
+              "gate": "corr",
+              "n": 969,
+              "avgOn": -0.195,
+              "avgOff": -0.114,
+              "delta": -0.081
+            },
+            {
+              "gate": "loc",
+              "n": 1916,
+              "avgOn": -0.156,
+              "avgOff": 0.001,
+              "delta": -0.157
+            },
+            {
+              "gate": "trig",
+              "n": 1941,
+              "avgOn": -0.154,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "flow1",
+              "isN": 385,
+              "isAvgR": -0.142
+            },
+            {
+              "add": "sess",
+              "isN": 156,
+              "isAvgR": -0.074
+            }
+          ],
+          "chosen": [
+            "flow1",
+            "sess"
+          ],
+          "chosenN": 205,
+          "chosenIS": -0.074,
+          "chosenOOS": -0.29,
+          "chosenOOSn": 49,
+          "symPos": 6,
+          "symN": 13,
+          "allGatesN": 0
+        }
+      },
+      "LIQUIDATION_RECLAIM": {
+        "2": {
+          "n": 598,
+          "baseIS": -0.026,
+          "baseOOS": 0.021,
+          "uni": [
+            {
+              "gate": "vol",
+              "n": 492,
+              "avgOn": 0.002,
+              "avgOff": -0.059,
+              "delta": 0.061
+            },
+            {
+              "gate": "sess",
+              "n": 308,
+              "avgOn": 0.02,
+              "avgOff": -0.039,
+              "delta": 0.059
+            },
+            {
+              "gate": "cost",
+              "n": 529,
+              "avgOn": -0.004,
+              "avgOff": -0.045,
+              "delta": 0.041
+            },
+            {
+              "gate": "trig",
+              "n": 218,
+              "avgOn": 0.009,
+              "avgOff": -0.019,
+              "delta": 0.028
+            },
+            {
+              "gate": "rr",
+              "n": 290,
+              "avgOn": -0.019,
+              "avgOff": 0.001,
+              "delta": -0.02
+            },
+            {
+              "gate": "corr",
+              "n": 147,
+              "avgOn": -0.036,
+              "avgOff": 0,
+              "delta": -0.036
+            },
+            {
+              "gate": "mag03",
+              "n": 583,
+              "avgOn": -0.011,
+              "avgOff": 0.092,
+              "delta": -0.103
+            },
+            {
+              "gate": "mag0",
+              "n": 590,
+              "avgOn": -0.011,
+              "avgOff": 0.166,
+              "delta": -0.177
+            },
+            {
+              "gate": "loc",
+              "n": 598,
+              "avgOn": -0.009,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "sess",
+              "isN": 202,
+              "isAvgR": -0.004
+            }
+          ],
+          "chosen": [
+            "sess"
+          ],
+          "chosenN": 308,
+          "chosenIS": -0.004,
+          "chosenOOS": 0.066,
+          "chosenOOSn": 106,
+          "symPos": 10,
+          "symN": 18,
+          "allGatesN": 0
+        },
+        "4": {
+          "n": 598,
+          "baseIS": -0.062,
+          "baseOOS": 0.057,
+          "uni": [
+            {
+              "gate": "trig",
+              "n": 218,
+              "avgOn": 0.028,
+              "avgOff": -0.043,
+              "delta": 0.071
+            },
+            {
+              "gate": "sess",
+              "n": 308,
+              "avgOn": 0.002,
+              "avgOff": -0.038,
+              "delta": 0.04
+            },
+            {
+              "gate": "cost",
+              "n": 529,
+              "avgOn": -0.013,
+              "avgOff": -0.046,
+              "delta": 0.032
+            },
+            {
+              "gate": "rr",
+              "n": 290,
+              "avgOn": -0.027,
+              "avgOff": -0.008,
+              "delta": -0.019
+            },
+            {
+              "gate": "vol",
+              "n": 492,
+              "avgOn": -0.022,
+              "avgOff": 0.004,
+              "delta": -0.025
+            },
+            {
+              "gate": "corr",
+              "n": 147,
+              "avgOn": -0.062,
+              "avgOff": -0.002,
+              "delta": -0.06
+            },
+            {
+              "gate": "mag03",
+              "n": 583,
+              "avgOn": -0.021,
+              "avgOff": 0.122,
+              "delta": -0.143
+            },
+            {
+              "gate": "mag0",
+              "n": 590,
+              "avgOn": -0.02,
+              "avgOff": 0.176,
+              "delta": -0.196
+            },
+            {
+              "gate": "loc",
+              "n": 598,
+              "avgOn": -0.017,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "rr",
+              "isN": 212,
+              "isAvgR": -0.026
+            }
+          ],
+          "chosen": [
+            "rr"
+          ],
+          "chosenN": 290,
+          "chosenIS": -0.026,
+          "chosenOOS": -0.028,
+          "chosenOOSn": 78,
+          "symPos": 7,
+          "symN": 14,
+          "allGatesN": 0
+        },
+        "8": {
+          "n": 598,
+          "baseIS": -0.067,
+          "baseOOS": 0.065,
+          "uni": [
+            {
+              "gate": "trig",
+              "n": 218,
+              "avgOn": 0.048,
+              "avgOff": -0.054,
+              "delta": 0.102
+            },
+            {
+              "gate": "sess",
+              "n": 308,
+              "avgOn": 0.025,
+              "avgOff": -0.062,
+              "delta": 0.087
+            },
+            {
+              "gate": "cost",
+              "n": 529,
+              "avgOn": -0.009,
+              "avgOff": -0.077,
+              "delta": 0.068
+            },
+            {
+              "gate": "rr",
+              "n": 290,
+              "avgOn": -0.013,
+              "avgOff": -0.021,
+              "delta": 0.008
+            },
+            {
+              "gate": "mag03",
+              "n": 583,
+              "avgOn": -0.019,
+              "avgOff": 0.043,
+              "delta": -0.062
+            },
+            {
+              "gate": "mag0",
+              "n": 590,
+              "avgOn": -0.018,
+              "avgOff": 0.048,
+              "delta": -0.066
+            },
+            {
+              "gate": "corr",
+              "n": 147,
+              "avgOn": -0.071,
+              "avgOff": 0.001,
+              "delta": -0.071
+            },
+            {
+              "gate": "vol",
+              "n": 492,
+              "avgOn": -0.034,
+              "avgOff": 0.062,
+              "delta": -0.096
+            },
+            {
+              "gate": "loc",
+              "n": 598,
+              "avgOn": -0.017,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "rr",
+              "isN": 212,
+              "isAvgR": -0.015
+            }
+          ],
+          "chosen": [
+            "rr"
+          ],
+          "chosenN": 290,
+          "chosenIS": -0.015,
+          "chosenOOS": -0.007,
+          "chosenOOSn": 78,
+          "symPos": 9,
+          "symN": 14,
+          "allGatesN": 0
+        },
+        "24": {
+          "n": 598,
+          "baseIS": -0.071,
+          "baseOOS": 0.025,
+          "uni": [
+            {
+              "gate": "trig",
+              "n": 218,
+              "avgOn": 0.038,
+              "avgOff": -0.077,
+              "delta": 0.115
+            },
+            {
+              "gate": "sess",
+              "n": 308,
+              "avgOn": 0.017,
+              "avgOff": -0.091,
+              "delta": 0.108
+            },
+            {
+              "gate": "rr",
+              "n": 290,
+              "avgOn": -0.003,
+              "avgOff": -0.065,
+              "delta": 0.062
+            },
+            {
+              "gate": "mag03",
+              "n": 583,
+              "avgOn": -0.034,
+              "avgOff": -0.08,
+              "delta": 0.046
+            },
+            {
+              "gate": "cost",
+              "n": 529,
+              "avgOn": -0.035,
+              "avgOff": -0.037,
+              "delta": 0.002
+            },
+            {
+              "gate": "corr",
+              "n": 147,
+              "avgOn": -0.073,
+              "avgOff": -0.023,
+              "delta": -0.05
+            },
+            {
+              "gate": "vol",
+              "n": 492,
+              "avgOn": -0.052,
+              "avgOff": 0.042,
+              "delta": -0.094
+            },
+            {
+              "gate": "mag0",
+              "n": 590,
+              "avgOn": -0.037,
+              "avgOff": 0.12,
+              "delta": -0.157
+            },
+            {
+              "gate": "loc",
+              "n": 598,
+              "avgOn": -0.035,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "rr",
+              "isN": 212,
+              "isAvgR": -0.007
+            }
+          ],
+          "chosen": [
+            "rr"
+          ],
+          "chosenN": 290,
+          "chosenIS": -0.007,
+          "chosenOOS": 0.007,
+          "chosenOOSn": 78,
+          "symPos": 8,
+          "symN": 14,
+          "allGatesN": 0
+        },
+        "48": {
+          "n": 598,
+          "baseIS": -0.058,
+          "baseOOS": 0.034,
+          "uni": [
+            {
+              "gate": "trig",
+              "n": 218,
+              "avgOn": 0.054,
+              "avgOff": -0.068,
+              "delta": 0.123
+            },
+            {
+              "gate": "sess",
+              "n": 308,
+              "avgOn": 0.023,
+              "avgOff": -0.073,
+              "delta": 0.095
+            },
+            {
+              "gate": "rr",
+              "n": 290,
+              "avgOn": 0.016,
+              "avgOff": -0.061,
+              "delta": 0.076
+            },
+            {
+              "gate": "mag03",
+              "n": 583,
+              "avgOn": -0.022,
+              "avgOff": -0.08,
+              "delta": 0.058
+            },
+            {
+              "gate": "cost",
+              "n": 529,
+              "avgOn": -0.025,
+              "avgOff": -0.011,
+              "delta": -0.014
+            },
+            {
+              "gate": "corr",
+              "n": 147,
+              "avgOn": -0.061,
+              "avgOff": -0.011,
+              "delta": -0.05
+            },
+            {
+              "gate": "mag0",
+              "n": 590,
+              "avgOn": -0.025,
+              "avgOff": 0.12,
+              "delta": -0.145
+            },
+            {
+              "gate": "vol",
+              "n": 492,
+              "avgOn": -0.049,
+              "avgOff": 0.096,
+              "delta": -0.145
+            },
+            {
+              "gate": "loc",
+              "n": 598,
+              "avgOn": -0.024,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "rr",
+              "isN": 212,
+              "isAvgR": 0.019
+            }
+          ],
+          "chosen": [
+            "rr"
+          ],
+          "chosenN": 290,
+          "chosenIS": 0.019,
+          "chosenOOS": 0.008,
+          "chosenOOSn": 78,
+          "symPos": 7,
+          "symN": 14,
+          "allGatesN": 0
+        }
+      }
+    },
+    "tradfi": {
+      "TREND_PULLBACK": {
+        "2": {
+          "n": 1477,
+          "baseIS": -0.241,
+          "baseOOS": -0.161,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 770,
+              "avgOn": -0.072,
+              "avgOff": -0.373,
+              "delta": 0.301
+            },
+            {
+              "gate": "vol",
+              "n": 964,
+              "avgOn": -0.147,
+              "avgOff": -0.344,
+              "delta": 0.197
+            },
+            {
+              "gate": "mag03",
+              "n": 210,
+              "avgOn": -0.147,
+              "avgOff": -0.227,
+              "delta": 0.08
+            },
+            {
+              "gate": "mag0",
+              "n": 459,
+              "avgOn": -0.173,
+              "avgOff": -0.235,
+              "delta": 0.061
+            },
+            {
+              "gate": "rr",
+              "n": 820,
+              "avgOn": -0.227,
+              "avgOff": -0.202,
+              "delta": -0.025
+            },
+            {
+              "gate": "loc",
+              "n": 1035,
+              "avgOn": -0.224,
+              "avgOff": -0.197,
+              "delta": -0.027
+            },
+            {
+              "gate": "sess",
+              "n": 385,
+              "avgOn": -0.253,
+              "avgOff": -0.203,
+              "delta": -0.05
+            },
+            {
+              "gate": "corr",
+              "n": 993,
+              "avgOn": -0.24,
+              "avgOff": -0.167,
+              "delta": -0.073
+            },
+            {
+              "gate": "flow3",
+              "n": 161,
+              "avgOn": -0.334,
+              "avgOff": -0.201,
+              "delta": -0.133
+            },
+            {
+              "gate": "flow1",
+              "n": 479,
+              "avgOn": -0.333,
+              "avgOff": -0.159,
+              "delta": -0.174
+            },
+            {
+              "gate": "trend4",
+              "n": 1477,
+              "avgOn": -0.216,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trend1",
+              "n": 1477,
+              "avgOn": -0.216,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 1477,
+              "avgOn": -0.216,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 508,
+              "isAvgR": -0.094
+            }
+          ],
+          "chosen": [
+            "cost"
+          ],
+          "chosenN": 770,
+          "chosenIS": -0.094,
+          "chosenOOS": -0.028,
+          "chosenOOSn": 262,
+          "symPos": 2,
+          "symN": 12,
+          "allGatesN": 1
+        },
+        "4": {
+          "n": 1477,
+          "baseIS": -0.227,
+          "baseOOS": -0.188,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 770,
+              "avgOn": -0.048,
+              "avgOff": -0.397,
+              "delta": 0.349
+            },
+            {
+              "gate": "vol",
+              "n": 964,
+              "avgOn": -0.133,
+              "avgOff": -0.368,
+              "delta": 0.235
+            },
+            {
+              "gate": "mag03",
+              "n": 210,
+              "avgOn": -0.128,
+              "avgOff": -0.229,
+              "delta": 0.101
+            },
+            {
+              "gate": "mag0",
+              "n": 459,
+              "avgOn": -0.16,
+              "avgOff": -0.24,
+              "delta": 0.079
+            },
+            {
+              "gate": "loc",
+              "n": 1035,
+              "avgOn": -0.221,
+              "avgOff": -0.202,
+              "delta": -0.019
+            },
+            {
+              "gate": "rr",
+              "n": 820,
+              "avgOn": -0.236,
+              "avgOff": -0.189,
+              "delta": -0.047
+            },
+            {
+              "gate": "corr",
+              "n": 993,
+              "avgOn": -0.244,
+              "avgOff": -0.156,
+              "delta": -0.087
+            },
+            {
+              "gate": "sess",
+              "n": 385,
+              "avgOn": -0.316,
+              "avgOff": -0.179,
+              "delta": -0.137
+            },
+            {
+              "gate": "flow3",
+              "n": 161,
+              "avgOn": -0.357,
+              "avgOff": -0.198,
+              "delta": -0.159
+            },
+            {
+              "gate": "flow1",
+              "n": 479,
+              "avgOn": -0.346,
+              "avgOff": -0.152,
+              "delta": -0.194
+            },
+            {
+              "gate": "trend4",
+              "n": 1477,
+              "avgOn": -0.215,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trend1",
+              "n": 1477,
+              "avgOn": -0.215,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 1477,
+              "avgOn": -0.215,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 508,
+              "isAvgR": -0.059
+            },
+            {
+              "add": "mag0",
+              "isN": 200,
+              "isAvgR": -0.037
+            }
+          ],
+          "chosen": [
+            "cost",
+            "mag0"
+          ],
+          "chosenN": 290,
+          "chosenIS": -0.037,
+          "chosenOOS": -0.134,
+          "chosenOOSn": 90,
+          "symPos": 3,
+          "symN": 11,
+          "allGatesN": 1
+        },
+        "8": {
+          "n": 1477,
+          "baseIS": -0.226,
+          "baseOOS": -0.193,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 770,
+              "avgOn": -0.044,
+              "avgOff": -0.403,
+              "delta": 0.359
+            },
+            {
+              "gate": "vol",
+              "n": 964,
+              "avgOn": -0.136,
+              "avgOff": -0.366,
+              "delta": 0.229
+            },
+            {
+              "gate": "mag0",
+              "n": 459,
+              "avgOn": -0.149,
+              "avgOff": -0.246,
+              "delta": 0.097
+            },
+            {
+              "gate": "mag03",
+              "n": 210,
+              "avgOn": -0.133,
+              "avgOff": -0.23,
+              "delta": 0.097
+            },
+            {
+              "gate": "loc",
+              "n": 1035,
+              "avgOn": -0.215,
+              "avgOff": -0.219,
+              "delta": 0.004
+            },
+            {
+              "gate": "corr",
+              "n": 993,
+              "avgOn": -0.232,
+              "avgOff": -0.184,
+              "delta": -0.047
+            },
+            {
+              "gate": "flow3",
+              "n": 161,
+              "avgOn": -0.263,
+              "avgOff": -0.21,
+              "delta": -0.052
+            },
+            {
+              "gate": "rr",
+              "n": 820,
+              "avgOn": -0.24,
+              "avgOff": -0.186,
+              "delta": -0.054
+            },
+            {
+              "gate": "sess",
+              "n": 385,
+              "avgOn": -0.291,
+              "avgOff": -0.19,
+              "delta": -0.102
+            },
+            {
+              "gate": "flow1",
+              "n": 479,
+              "avgOn": -0.317,
+              "avgOff": -0.167,
+              "delta": -0.15
+            },
+            {
+              "gate": "trend4",
+              "n": 1477,
+              "avgOn": -0.216,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trend1",
+              "n": 1477,
+              "avgOn": -0.216,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 1477,
+              "avgOn": -0.216,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 508,
+              "isAvgR": -0.066
+            },
+            {
+              "add": "mag0",
+              "isN": 200,
+              "isAvgR": -0.025
+            }
+          ],
+          "chosen": [
+            "cost",
+            "mag0"
+          ],
+          "chosenN": 290,
+          "chosenIS": -0.025,
+          "chosenOOS": -0.076,
+          "chosenOOSn": 90,
+          "symPos": 4,
+          "symN": 11,
+          "allGatesN": 1
+        },
+        "24": {
+          "n": 1477,
+          "baseIS": -0.207,
+          "baseOOS": -0.208,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 770,
+              "avgOn": -0.031,
+              "avgOff": -0.4,
+              "delta": 0.368
+            },
+            {
+              "gate": "vol",
+              "n": 964,
+              "avgOn": -0.12,
+              "avgOff": -0.373,
+              "delta": 0.253
+            },
+            {
+              "gate": "mag0",
+              "n": 459,
+              "avgOn": -0.134,
+              "avgOff": -0.241,
+              "delta": 0.106
+            },
+            {
+              "gate": "mag03",
+              "n": 210,
+              "avgOn": -0.118,
+              "avgOff": -0.222,
+              "delta": 0.104
+            },
+            {
+              "gate": "loc",
+              "n": 1035,
+              "avgOn": -0.203,
+              "avgOff": -0.218,
+              "delta": 0.015
+            },
+            {
+              "gate": "flow3",
+              "n": 161,
+              "avgOn": -0.228,
+              "avgOff": -0.205,
+              "delta": -0.023
+            },
+            {
+              "gate": "rr",
+              "n": 820,
+              "avgOn": -0.225,
+              "avgOff": -0.187,
+              "delta": -0.038
+            },
+            {
+              "gate": "corr",
+              "n": 993,
+              "avgOn": -0.221,
+              "avgOff": -0.18,
+              "delta": -0.041
+            },
+            {
+              "gate": "sess",
+              "n": 385,
+              "avgOn": -0.257,
+              "avgOff": -0.19,
+              "delta": -0.066
+            },
+            {
+              "gate": "flow1",
+              "n": 479,
+              "avgOn": -0.28,
+              "avgOff": -0.173,
+              "delta": -0.108
+            },
+            {
+              "gate": "trend4",
+              "n": 1477,
+              "avgOn": -0.208,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trend1",
+              "n": 1477,
+              "avgOn": -0.208,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 1477,
+              "avgOn": -0.208,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 508,
+              "isAvgR": -0.052
+            },
+            {
+              "add": "mag0",
+              "isN": 200,
+              "isAvgR": -0.004
+            }
+          ],
+          "chosen": [
+            "cost",
+            "mag0"
+          ],
+          "chosenN": 290,
+          "chosenIS": -0.004,
+          "chosenOOS": -0.087,
+          "chosenOOSn": 90,
+          "symPos": 7,
+          "symN": 11,
+          "allGatesN": 1
+        },
+        "48": {
+          "n": 1477,
+          "baseIS": -0.215,
+          "baseOOS": -0.206,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 770,
+              "avgOn": -0.048,
+              "avgOff": -0.392,
+              "delta": 0.344
+            },
+            {
+              "gate": "vol",
+              "n": 964,
+              "avgOn": -0.123,
+              "avgOff": -0.38,
+              "delta": 0.256
+            },
+            {
+              "gate": "mag03",
+              "n": 210,
+              "avgOn": -0.115,
+              "avgOff": -0.229,
+              "delta": 0.113
+            },
+            {
+              "gate": "mag0",
+              "n": 459,
+              "avgOn": -0.151,
+              "avgOff": -0.24,
+              "delta": 0.089
+            },
+            {
+              "gate": "loc",
+              "n": 1035,
+              "avgOn": -0.201,
+              "avgOff": -0.24,
+              "delta": 0.039
+            },
+            {
+              "gate": "flow3",
+              "n": 161,
+              "avgOn": -0.216,
+              "avgOff": -0.212,
+              "delta": -0.005
+            },
+            {
+              "gate": "corr",
+              "n": 993,
+              "avgOn": -0.22,
+              "avgOff": -0.197,
+              "delta": -0.023
+            },
+            {
+              "gate": "rr",
+              "n": 820,
+              "avgOn": -0.222,
+              "avgOff": -0.2,
+              "delta": -0.023
+            },
+            {
+              "gate": "sess",
+              "n": 385,
+              "avgOn": -0.263,
+              "avgOff": -0.195,
+              "delta": -0.069
+            },
+            {
+              "gate": "flow1",
+              "n": 479,
+              "avgOn": -0.287,
+              "avgOff": -0.176,
+              "delta": -0.111
+            },
+            {
+              "gate": "trend4",
+              "n": 1477,
+              "avgOn": -0.212,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trend1",
+              "n": 1477,
+              "avgOn": -0.212,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 1477,
+              "avgOn": -0.212,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 508,
+              "isAvgR": -0.071
+            },
+            {
+              "add": "loc",
+              "isN": 336,
+              "isAvgR": -0.013
+            }
+          ],
+          "chosen": [
+            "cost",
+            "loc"
+          ],
+          "chosenN": 521,
+          "chosenIS": -0.013,
+          "chosenOOS": -0.001,
+          "chosenOOSn": 185,
+          "symPos": 5,
+          "symN": 11,
+          "allGatesN": 1
+        }
+      },
+      "BREAKOUT_RETEST": {
+        "2": {
+          "n": 2526,
+          "baseIS": -0.297,
+          "baseOOS": -0.255,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 965,
+              "avgOn": -0.07,
+              "avgOff": -0.416,
+              "delta": 0.346
+            },
+            {
+              "gate": "vol",
+              "n": 1694,
+              "avgOn": -0.178,
+              "avgOff": -0.5,
+              "delta": 0.322
+            },
+            {
+              "gate": "rr",
+              "n": 1523,
+              "avgOn": -0.221,
+              "avgOff": -0.38,
+              "delta": 0.159
+            },
+            {
+              "gate": "trend1",
+              "n": 1664,
+              "avgOn": -0.259,
+              "avgOff": -0.331,
+              "delta": 0.072
+            },
+            {
+              "gate": "trend4",
+              "n": 1082,
+              "avgOn": -0.274,
+              "avgOff": -0.291,
+              "delta": 0.018
+            },
+            {
+              "gate": "corr",
+              "n": 1992,
+              "avgOn": -0.288,
+              "avgOff": -0.268,
+              "delta": -0.02
+            },
+            {
+              "gate": "mag0",
+              "n": 612,
+              "avgOn": -0.346,
+              "avgOff": -0.264,
+              "delta": -0.082
+            },
+            {
+              "gate": "sess",
+              "n": 607,
+              "avgOn": -0.349,
+              "avgOff": -0.263,
+              "delta": -0.085
+            },
+            {
+              "gate": "mag03",
+              "n": 397,
+              "avgOn": -0.367,
+              "avgOff": -0.268,
+              "delta": -0.099
+            },
+            {
+              "gate": "flow3",
+              "n": 516,
+              "avgOn": -0.382,
+              "avgOff": -0.259,
+              "delta": -0.123
+            },
+            {
+              "gate": "flow1",
+              "n": 788,
+              "avgOn": -0.376,
+              "avgOff": -0.242,
+              "delta": -0.133
+            },
+            {
+              "gate": "loc",
+              "n": 2526,
+              "avgOn": -0.284,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 2526,
+              "avgOn": -0.284,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 654,
+              "isAvgR": -0.095
+            },
+            {
+              "add": "trend4",
+              "isN": 271,
+              "isAvgR": -0.037
+            }
+          ],
+          "chosen": [
+            "cost",
+            "trend4"
+          ],
+          "chosenN": 411,
+          "chosenIS": -0.037,
+          "chosenOOS": -0.018,
+          "chosenOOSn": 140,
+          "symPos": 4,
+          "symN": 10,
+          "allGatesN": 0
+        },
+        "4": {
+          "n": 2526,
+          "baseIS": -0.303,
+          "baseOOS": -0.213,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 965,
+              "avgOn": -0.054,
+              "avgOff": -0.413,
+              "delta": 0.359
+            },
+            {
+              "gate": "vol",
+              "n": 1694,
+              "avgOn": -0.171,
+              "avgOff": -0.489,
+              "delta": 0.317
+            },
+            {
+              "gate": "rr",
+              "n": 1523,
+              "avgOn": -0.223,
+              "avgOff": -0.356,
+              "delta": 0.132
+            },
+            {
+              "gate": "trend1",
+              "n": 1664,
+              "avgOn": -0.254,
+              "avgOff": -0.318,
+              "delta": 0.064
+            },
+            {
+              "gate": "trend4",
+              "n": 1082,
+              "avgOn": -0.262,
+              "avgOff": -0.287,
+              "delta": 0.025
+            },
+            {
+              "gate": "corr",
+              "n": 1992,
+              "avgOn": -0.282,
+              "avgOff": -0.254,
+              "delta": -0.028
+            },
+            {
+              "gate": "mag0",
+              "n": 612,
+              "avgOn": -0.331,
+              "avgOff": -0.258,
+              "delta": -0.073
+            },
+            {
+              "gate": "mag03",
+              "n": 397,
+              "avgOn": -0.338,
+              "avgOff": -0.264,
+              "delta": -0.074
+            },
+            {
+              "gate": "sess",
+              "n": 607,
+              "avgOn": -0.355,
+              "avgOff": -0.251,
+              "delta": -0.104
+            },
+            {
+              "gate": "flow3",
+              "n": 516,
+              "avgOn": -0.371,
+              "avgOff": -0.252,
+              "delta": -0.119
+            },
+            {
+              "gate": "flow1",
+              "n": 788,
+              "avgOn": -0.375,
+              "avgOff": -0.231,
+              "delta": -0.144
+            },
+            {
+              "gate": "loc",
+              "n": 2526,
+              "avgOn": -0.276,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 2526,
+              "avgOn": -0.276,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 654,
+              "isAvgR": -0.093
+            },
+            {
+              "add": "trend4",
+              "isN": 271,
+              "isAvgR": -0.048
+            }
+          ],
+          "chosen": [
+            "cost",
+            "trend4"
+          ],
+          "chosenN": 411,
+          "chosenIS": -0.048,
+          "chosenOOS": 0.084,
+          "chosenOOSn": 140,
+          "symPos": 5,
+          "symN": 10,
+          "allGatesN": 0
+        },
+        "8": {
+          "n": 2526,
+          "baseIS": -0.297,
+          "baseOOS": -0.221,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 965,
+              "avgOn": -0.026,
+              "avgOff": -0.427,
+              "delta": 0.4
+            },
+            {
+              "gate": "vol",
+              "n": 1694,
+              "avgOn": -0.165,
+              "avgOff": -0.495,
+              "delta": 0.33
+            },
+            {
+              "gate": "rr",
+              "n": 1523,
+              "avgOn": -0.227,
+              "avgOff": -0.345,
+              "delta": 0.118
+            },
+            {
+              "gate": "trend1",
+              "n": 1664,
+              "avgOn": -0.249,
+              "avgOff": -0.321,
+              "delta": 0.071
+            },
+            {
+              "gate": "trend4",
+              "n": 1082,
+              "avgOn": -0.253,
+              "avgOff": -0.289,
+              "delta": 0.035
+            },
+            {
+              "gate": "corr",
+              "n": 1992,
+              "avgOn": -0.285,
+              "avgOff": -0.233,
+              "delta": -0.051
+            },
+            {
+              "gate": "mag0",
+              "n": 612,
+              "avgOn": -0.337,
+              "avgOff": -0.253,
+              "delta": -0.084
+            },
+            {
+              "gate": "mag03",
+              "n": 397,
+              "avgOn": -0.35,
+              "avgOff": -0.26,
+              "delta": -0.09
+            },
+            {
+              "gate": "sess",
+              "n": 607,
+              "avgOn": -0.36,
+              "avgOff": -0.247,
+              "delta": -0.113
+            },
+            {
+              "gate": "flow3",
+              "n": 516,
+              "avgOn": -0.399,
+              "avgOff": -0.242,
+              "delta": -0.158
+            },
+            {
+              "gate": "flow1",
+              "n": 788,
+              "avgOn": -0.384,
+              "avgOff": -0.224,
+              "delta": -0.161
+            },
+            {
+              "gate": "loc",
+              "n": 2526,
+              "avgOn": -0.274,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 2526,
+              "avgOn": -0.274,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 654,
+              "isAvgR": -0.064
+            },
+            {
+              "add": "trend4",
+              "isN": 271,
+              "isAvgR": -0.026
+            }
+          ],
+          "chosen": [
+            "cost",
+            "trend4"
+          ],
+          "chosenN": 411,
+          "chosenIS": -0.026,
+          "chosenOOS": 0.116,
+          "chosenOOSn": 140,
+          "symPos": 5,
+          "symN": 10,
+          "allGatesN": 0
+        },
+        "24": {
+          "n": 2526,
+          "baseIS": -0.28,
+          "baseOOS": -0.216,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 965,
+              "avgOn": -0.002,
+              "avgOff": -0.42,
+              "delta": 0.418
+            },
+            {
+              "gate": "vol",
+              "n": 1694,
+              "avgOn": -0.152,
+              "avgOff": -0.481,
+              "delta": 0.329
+            },
+            {
+              "gate": "trend1",
+              "n": 1664,
+              "avgOn": -0.23,
+              "avgOff": -0.32,
+              "delta": 0.089
+            },
+            {
+              "gate": "rr",
+              "n": 1523,
+              "avgOn": -0.227,
+              "avgOff": -0.312,
+              "delta": 0.085
+            },
+            {
+              "gate": "trend4",
+              "n": 1082,
+              "avgOn": -0.234,
+              "avgOff": -0.281,
+              "delta": 0.047
+            },
+            {
+              "gate": "corr",
+              "n": 1992,
+              "avgOn": -0.267,
+              "avgOff": -0.236,
+              "delta": -0.031
+            },
+            {
+              "gate": "sess",
+              "n": 607,
+              "avgOn": -0.34,
+              "avgOff": -0.235,
+              "delta": -0.105
+            },
+            {
+              "gate": "mag0",
+              "n": 612,
+              "avgOn": -0.342,
+              "avgOff": -0.235,
+              "delta": -0.107
+            },
+            {
+              "gate": "mag03",
+              "n": 397,
+              "avgOn": -0.358,
+              "avgOff": -0.243,
+              "delta": -0.115
+            },
+            {
+              "gate": "flow1",
+              "n": 788,
+              "avgOn": -0.356,
+              "avgOff": -0.217,
+              "delta": -0.139
+            },
+            {
+              "gate": "flow3",
+              "n": 516,
+              "avgOn": -0.378,
+              "avgOff": -0.231,
+              "delta": -0.147
+            },
+            {
+              "gate": "loc",
+              "n": 2526,
+              "avgOn": -0.261,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 2526,
+              "avgOn": -0.261,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 654,
+              "isAvgR": -0.036
+            },
+            {
+              "add": "flow1",
+              "isN": 168,
+              "isAvgR": 0.016
+            }
+          ],
+          "chosen": [
+            "cost",
+            "flow1"
+          ],
+          "chosenN": 225,
+          "chosenIS": 0.016,
+          "chosenOOS": 0.104,
+          "chosenOOSn": 57,
+          "symPos": 5,
+          "symN": 10,
+          "allGatesN": 0
+        },
+        "48": {
+          "n": 2526,
+          "baseIS": -0.284,
+          "baseOOS": -0.216,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 965,
+              "avgOn": -0.004,
+              "avgOff": -0.424,
+              "delta": 0.42
+            },
+            {
+              "gate": "vol",
+              "n": 1694,
+              "avgOn": -0.151,
+              "avgOff": -0.492,
+              "delta": 0.342
+            },
+            {
+              "gate": "trend1",
+              "n": 1664,
+              "avgOn": -0.232,
+              "avgOff": -0.324,
+              "delta": 0.092
+            },
+            {
+              "gate": "rr",
+              "n": 1523,
+              "avgOn": -0.227,
+              "avgOff": -0.319,
+              "delta": 0.092
+            },
+            {
+              "gate": "trend4",
+              "n": 1082,
+              "avgOn": -0.229,
+              "avgOff": -0.288,
+              "delta": 0.059
+            },
+            {
+              "gate": "corr",
+              "n": 1992,
+              "avgOn": -0.271,
+              "avgOff": -0.235,
+              "delta": -0.035
+            },
+            {
+              "gate": "mag03",
+              "n": 397,
+              "avgOn": -0.351,
+              "avgOff": -0.247,
+              "delta": -0.104
+            },
+            {
+              "gate": "mag0",
+              "n": 612,
+              "avgOn": -0.344,
+              "avgOff": -0.237,
+              "delta": -0.107
+            },
+            {
+              "gate": "sess",
+              "n": 607,
+              "avgOn": -0.351,
+              "avgOff": -0.236,
+              "delta": -0.115
+            },
+            {
+              "gate": "flow1",
+              "n": 788,
+              "avgOn": -0.361,
+              "avgOff": -0.219,
+              "delta": -0.142
+            },
+            {
+              "gate": "flow3",
+              "n": 516,
+              "avgOn": -0.385,
+              "avgOff": -0.232,
+              "delta": -0.153
+            },
+            {
+              "gate": "loc",
+              "n": 2526,
+              "avgOn": -0.263,
+              "avgOff": null,
+              "delta": null
+            },
+            {
+              "gate": "trig",
+              "n": 2526,
+              "avgOn": -0.263,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 654,
+              "isAvgR": -0.037
+            },
+            {
+              "add": "flow1",
+              "isN": 168,
+              "isAvgR": 0.02
+            }
+          ],
+          "chosen": [
+            "cost",
+            "flow1"
+          ],
+          "chosenN": 225,
+          "chosenIS": 0.02,
+          "chosenOOS": 0.091,
+          "chosenOOSn": 57,
+          "symPos": 5,
+          "symN": 10,
+          "allGatesN": 0
+        }
+      },
+      "MOMENTUM_BREAK": {
+        "2": {
+          "n": 2591,
+          "baseIS": -0.307,
+          "baseOOS": -0.257,
+          "uni": [
+            {
+              "gate": "trig",
+              "n": 2590,
+              "avgOn": -0.291,
+              "avgOff": -1.054,
+              "delta": 0.763
+            },
+            {
+              "gate": "vol",
+              "n": 1770,
+              "avgOn": -0.198,
+              "avgOff": -0.495,
+              "delta": 0.297
+            },
+            {
+              "gate": "cost",
+              "n": 827,
+              "avgOn": -0.104,
+              "avgOff": -0.38,
+              "delta": 0.276
+            },
+            {
+              "gate": "rr",
+              "n": 1760,
+              "avgOn": -0.22,
+              "avgOff": -0.443,
+              "delta": 0.223
+            },
+            {
+              "gate": "trend1",
+              "n": 1736,
+              "avgOn": -0.283,
+              "avgOff": -0.309,
+              "delta": 0.026
+            },
+            {
+              "gate": "trend4",
+              "n": 1149,
+              "avgOn": -0.311,
+              "avgOff": -0.276,
+              "delta": -0.035
+            },
+            {
+              "gate": "corr",
+              "n": 2054,
+              "avgOn": -0.3,
+              "avgOff": -0.259,
+              "delta": -0.041
+            },
+            {
+              "gate": "sess",
+              "n": 612,
+              "avgOn": -0.325,
+              "avgOff": -0.281,
+              "delta": -0.044
+            },
+            {
+              "gate": "mag0",
+              "n": 556,
+              "avgOn": -0.368,
+              "avgOff": -0.271,
+              "delta": -0.097
+            },
+            {
+              "gate": "mag03",
+              "n": 385,
+              "avgOn": -0.406,
+              "avgOff": -0.272,
+              "delta": -0.134
+            },
+            {
+              "gate": "flow3",
+              "n": 527,
+              "avgOn": -0.401,
+              "avgOff": -0.264,
+              "delta": -0.137
+            },
+            {
+              "gate": "flow1",
+              "n": 790,
+              "avgOn": -0.401,
+              "avgOff": -0.244,
+              "delta": -0.157
+            },
+            {
+              "gate": "loc",
+              "n": 2591,
+              "avgOn": -0.292,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 522,
+              "isAvgR": -0.128
+            }
+          ],
+          "chosen": [
+            "cost"
+          ],
+          "chosenN": 827,
+          "chosenIS": -0.128,
+          "chosenOOS": -0.063,
+          "chosenOOSn": 305,
+          "symPos": 1,
+          "symN": 10,
+          "allGatesN": 0
+        },
+        "4": {
+          "n": 2591,
+          "baseIS": -0.304,
+          "baseOOS": -0.227,
+          "uni": [
+            {
+              "gate": "trig",
+              "n": 2590,
+              "avgOn": -0.28,
+              "avgOff": -1.054,
+              "delta": 0.774
+            },
+            {
+              "gate": "vol",
+              "n": 1770,
+              "avgOn": -0.187,
+              "avgOff": -0.481,
+              "delta": 0.294
+            },
+            {
+              "gate": "cost",
+              "n": 827,
+              "avgOn": -0.102,
+              "avgOff": -0.364,
+              "delta": 0.262
+            },
+            {
+              "gate": "rr",
+              "n": 1760,
+              "avgOn": -0.21,
+              "avgOff": -0.43,
+              "delta": 0.22
+            },
+            {
+              "gate": "trend1",
+              "n": 1736,
+              "avgOn": -0.278,
+              "avgOff": -0.284,
+              "delta": 0.006
+            },
+            {
+              "gate": "trend4",
+              "n": 1149,
+              "avgOn": -0.303,
+              "avgOff": -0.262,
+              "delta": -0.04
+            },
+            {
+              "gate": "corr",
+              "n": 2054,
+              "avgOn": -0.29,
+              "avgOff": -0.242,
+              "delta": -0.049
+            },
+            {
+              "gate": "mag0",
+              "n": 556,
+              "avgOn": -0.331,
+              "avgOff": -0.267,
+              "delta": -0.064
+            },
+            {
+              "gate": "sess",
+              "n": 612,
+              "avgOn": -0.344,
+              "avgOff": -0.261,
+              "delta": -0.083
+            },
+            {
+              "gate": "mag03",
+              "n": 385,
+              "avgOn": -0.366,
+              "avgOff": -0.265,
+              "delta": -0.101
+            },
+            {
+              "gate": "flow3",
+              "n": 527,
+              "avgOn": -0.378,
+              "avgOff": -0.255,
+              "delta": -0.122
+            },
+            {
+              "gate": "flow1",
+              "n": 790,
+              "avgOn": -0.396,
+              "avgOff": -0.23,
+              "delta": -0.166
+            },
+            {
+              "gate": "loc",
+              "n": 2591,
+              "avgOn": -0.28,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 522,
+              "isAvgR": -0.141
+            }
+          ],
+          "chosen": [
+            "cost"
+          ],
+          "chosenN": 827,
+          "chosenIS": -0.141,
+          "chosenOOS": -0.035,
+          "chosenOOSn": 305,
+          "symPos": 2,
+          "symN": 10,
+          "allGatesN": 0
+        },
+        "8": {
+          "n": 2591,
+          "baseIS": -0.295,
+          "baseOOS": -0.231,
+          "uni": [
+            {
+              "gate": "trig",
+              "n": 2590,
+              "avgOn": -0.275,
+              "avgOff": -1.054,
+              "delta": 0.779
+            },
+            {
+              "gate": "cost",
+              "n": 827,
+              "avgOn": -0.082,
+              "avgOff": -0.366,
+              "delta": 0.284
+            },
+            {
+              "gate": "vol",
+              "n": 1770,
+              "avgOn": -0.186,
+              "avgOff": -0.466,
+              "delta": 0.28
+            },
+            {
+              "gate": "rr",
+              "n": 1760,
+              "avgOn": -0.211,
+              "avgOff": -0.411,
+              "delta": 0.199
+            },
+            {
+              "gate": "trend1",
+              "n": 1736,
+              "avgOn": -0.278,
+              "avgOff": -0.27,
+              "delta": -0.008
+            },
+            {
+              "gate": "trend4",
+              "n": 1149,
+              "avgOn": -0.296,
+              "avgOff": -0.259,
+              "delta": -0.037
+            },
+            {
+              "gate": "mag0",
+              "n": 556,
+              "avgOn": -0.317,
+              "avgOff": -0.264,
+              "delta": -0.054
+            },
+            {
+              "gate": "corr",
+              "n": 2054,
+              "avgOn": -0.288,
+              "avgOff": -0.225,
+              "delta": -0.064
+            },
+            {
+              "gate": "mag03",
+              "n": 385,
+              "avgOn": -0.34,
+              "avgOff": -0.264,
+              "delta": -0.076
+            },
+            {
+              "gate": "sess",
+              "n": 612,
+              "avgOn": -0.338,
+              "avgOff": -0.256,
+              "delta": -0.083
+            },
+            {
+              "gate": "flow3",
+              "n": 527,
+              "avgOn": -0.394,
+              "avgOff": -0.245,
+              "delta": -0.15
+            },
+            {
+              "gate": "flow1",
+              "n": 790,
+              "avgOn": -0.394,
+              "avgOff": -0.223,
+              "delta": -0.172
+            },
+            {
+              "gate": "loc",
+              "n": 2591,
+              "avgOn": -0.275,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 522,
+              "isAvgR": -0.121
+            }
+          ],
+          "chosen": [
+            "cost"
+          ],
+          "chosenN": 827,
+          "chosenIS": -0.121,
+          "chosenOOS": -0.014,
+          "chosenOOSn": 305,
+          "symPos": 2,
+          "symN": 10,
+          "allGatesN": 0
+        },
+        "24": {
+          "n": 2591,
+          "baseIS": -0.281,
+          "baseOOS": -0.239,
+          "uni": [
+            {
+              "gate": "trig",
+              "n": 2590,
+              "avgOn": -0.268,
+              "avgOff": -1.054,
+              "delta": 0.787
+            },
+            {
+              "gate": "cost",
+              "n": 827,
+              "avgOn": -0.073,
+              "avgOff": -0.359,
+              "delta": 0.286
+            },
+            {
+              "gate": "vol",
+              "n": 1770,
+              "avgOn": -0.184,
+              "avgOff": -0.448,
+              "delta": 0.264
+            },
+            {
+              "gate": "rr",
+              "n": 1760,
+              "avgOn": -0.212,
+              "avgOff": -0.387,
+              "delta": 0.175
+            },
+            {
+              "gate": "trend1",
+              "n": 1736,
+              "avgOn": -0.268,
+              "avgOff": -0.267,
+              "delta": -0.001
+            },
+            {
+              "gate": "trend4",
+              "n": 1149,
+              "avgOn": -0.286,
+              "avgOff": -0.254,
+              "delta": -0.032
+            },
+            {
+              "gate": "mag0",
+              "n": 556,
+              "avgOn": -0.298,
+              "avgOff": -0.26,
+              "delta": -0.039
+            },
+            {
+              "gate": "corr",
+              "n": 2054,
+              "avgOn": -0.282,
+              "avgOff": -0.216,
+              "delta": -0.066
+            },
+            {
+              "gate": "mag03",
+              "n": 385,
+              "avgOn": -0.326,
+              "avgOff": -0.258,
+              "delta": -0.068
+            },
+            {
+              "gate": "sess",
+              "n": 612,
+              "avgOn": -0.331,
+              "avgOff": -0.248,
+              "delta": -0.083
+            },
+            {
+              "gate": "flow3",
+              "n": 527,
+              "avgOn": -0.375,
+              "avgOff": -0.24,
+              "delta": -0.135
+            },
+            {
+              "gate": "flow1",
+              "n": 790,
+              "avgOn": -0.378,
+              "avgOff": -0.22,
+              "delta": -0.158
+            },
+            {
+              "gate": "loc",
+              "n": 2591,
+              "avgOn": -0.268,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 522,
+              "isAvgR": -0.113
+            }
+          ],
+          "chosen": [
+            "cost"
+          ],
+          "chosenN": 827,
+          "chosenIS": -0.113,
+          "chosenOOS": -0.006,
+          "chosenOOSn": 305,
+          "symPos": 3,
+          "symN": 10,
+          "allGatesN": 0
+        },
+        "48": {
+          "n": 2591,
+          "baseIS": -0.284,
+          "baseOOS": -0.236,
+          "uni": [
+            {
+              "gate": "trig",
+              "n": 2590,
+              "avgOn": -0.269,
+              "avgOff": -1.054,
+              "delta": 0.785
+            },
+            {
+              "gate": "cost",
+              "n": 827,
+              "avgOn": -0.076,
+              "avgOff": -0.36,
+              "delta": 0.284
+            },
+            {
+              "gate": "vol",
+              "n": 1770,
+              "avgOn": -0.186,
+              "avgOff": -0.45,
+              "delta": 0.265
+            },
+            {
+              "gate": "rr",
+              "n": 1760,
+              "avgOn": -0.212,
+              "avgOff": -0.39,
+              "delta": 0.178
+            },
+            {
+              "gate": "trend1",
+              "n": 1736,
+              "avgOn": -0.269,
+              "avgOff": -0.269,
+              "delta": 0
+            },
+            {
+              "gate": "trend4",
+              "n": 1149,
+              "avgOn": -0.285,
+              "avgOff": -0.257,
+              "delta": -0.028
+            },
+            {
+              "gate": "mag0",
+              "n": 556,
+              "avgOn": -0.298,
+              "avgOff": -0.261,
+              "delta": -0.037
+            },
+            {
+              "gate": "corr",
+              "n": 2054,
+              "avgOn": -0.283,
+              "avgOff": -0.217,
+              "delta": -0.066
+            },
+            {
+              "gate": "mag03",
+              "n": 385,
+              "avgOn": -0.326,
+              "avgOff": -0.26,
+              "delta": -0.067
+            },
+            {
+              "gate": "sess",
+              "n": 612,
+              "avgOn": -0.337,
+              "avgOff": -0.249,
+              "delta": -0.088
+            },
+            {
+              "gate": "flow3",
+              "n": 527,
+              "avgOn": -0.377,
+              "avgOff": -0.242,
+              "delta": -0.135
+            },
+            {
+              "gate": "flow1",
+              "n": 790,
+              "avgOn": -0.382,
+              "avgOff": -0.22,
+              "delta": -0.162
+            },
+            {
+              "gate": "loc",
+              "n": 2591,
+              "avgOn": -0.269,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 522,
+              "isAvgR": -0.122
+            }
+          ],
+          "chosen": [
+            "cost"
+          ],
+          "chosenN": 827,
+          "chosenIS": -0.122,
+          "chosenOOS": 0.002,
+          "chosenOOSn": 305,
+          "symPos": 3,
+          "symN": 10,
+          "allGatesN": 0
+        }
+      },
+      "RANGE_REVERSION": {
+        "2": {
+          "n": 1616,
+          "baseIS": -0.333,
+          "baseOOS": -0.349,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 320,
+              "avgOn": -0.089,
+              "avgOff": -0.399,
+              "delta": 0.31
+            },
+            {
+              "gate": "vol",
+              "n": 956,
+              "avgOn": -0.216,
+              "avgOff": -0.514,
+              "delta": 0.299
+            },
+            {
+              "gate": "rr",
+              "n": 1165,
+              "avgOn": -0.267,
+              "avgOff": -0.52,
+              "delta": 0.253
+            },
+            {
+              "gate": "trend1",
+              "n": 119,
+              "avgOn": -0.25,
+              "avgOff": -0.344,
+              "delta": 0.094
+            },
+            {
+              "gate": "mag03",
+              "n": 1262,
+              "avgOn": -0.321,
+              "avgOff": -0.396,
+              "delta": 0.075
+            },
+            {
+              "gate": "mag0",
+              "n": 1349,
+              "avgOn": -0.33,
+              "avgOff": -0.373,
+              "delta": 0.043
+            },
+            {
+              "gate": "sess",
+              "n": 464,
+              "avgOn": -0.311,
+              "avgOff": -0.348,
+              "delta": 0.038
+            },
+            {
+              "gate": "trend4",
+              "n": 426,
+              "avgOn": -0.324,
+              "avgOff": -0.342,
+              "delta": 0.018
+            },
+            {
+              "gate": "flow1",
+              "n": 465,
+              "avgOn": -0.361,
+              "avgOff": -0.328,
+              "delta": -0.033
+            },
+            {
+              "gate": "flow3",
+              "n": 121,
+              "avgOn": -0.375,
+              "avgOff": -0.334,
+              "delta": -0.041
+            },
+            {
+              "gate": "corr",
+              "n": 884,
+              "avgOn": -0.356,
+              "avgOff": -0.315,
+              "delta": -0.042
+            },
+            {
+              "gate": "loc",
+              "n": 1543,
+              "avgOn": -0.347,
+              "avgOff": -0.138,
+              "delta": -0.209
+            },
+            {
+              "gate": "trig",
+              "n": 1616,
+              "avgOn": -0.337,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 240,
+              "isAvgR": -0.089
+            }
+          ],
+          "chosen": [
+            "cost"
+          ],
+          "chosenN": 320,
+          "chosenIS": -0.089,
+          "chosenOOS": -0.086,
+          "chosenOOSn": 80,
+          "symPos": 2,
+          "symN": 11,
+          "allGatesN": 0
+        },
+        "4": {
+          "n": 1616,
+          "baseIS": -0.336,
+          "baseOOS": -0.367,
+          "uni": [
+            {
+              "gate": "vol",
+              "n": 956,
+              "avgOn": -0.211,
+              "avgOff": -0.539,
+              "delta": 0.328
+            },
+            {
+              "gate": "cost",
+              "n": 320,
+              "avgOn": -0.11,
+              "avgOff": -0.403,
+              "delta": 0.293
+            },
+            {
+              "gate": "rr",
+              "n": 1165,
+              "avgOn": -0.27,
+              "avgOff": -0.539,
+              "delta": 0.269
+            },
+            {
+              "gate": "trend1",
+              "n": 119,
+              "avgOn": -0.259,
+              "avgOff": -0.352,
+              "delta": 0.093
+            },
+            {
+              "gate": "mag03",
+              "n": 1262,
+              "avgOn": -0.326,
+              "avgOff": -0.412,
+              "delta": 0.086
+            },
+            {
+              "gate": "sess",
+              "n": 464,
+              "avgOn": -0.309,
+              "avgOff": -0.359,
+              "delta": 0.05
+            },
+            {
+              "gate": "mag0",
+              "n": 1349,
+              "avgOn": -0.337,
+              "avgOff": -0.386,
+              "delta": 0.049
+            },
+            {
+              "gate": "corr",
+              "n": 884,
+              "avgOn": -0.344,
+              "avgOff": -0.347,
+              "delta": 0.003
+            },
+            {
+              "gate": "trend4",
+              "n": 426,
+              "avgOn": -0.346,
+              "avgOff": -0.345,
+              "delta": -0.002
+            },
+            {
+              "gate": "flow3",
+              "n": 121,
+              "avgOn": -0.364,
+              "avgOff": -0.344,
+              "delta": -0.02
+            },
+            {
+              "gate": "flow1",
+              "n": 465,
+              "avgOn": -0.364,
+              "avgOff": -0.337,
+              "delta": -0.027
+            },
+            {
+              "gate": "loc",
+              "n": 1543,
+              "avgOn": -0.354,
+              "avgOff": -0.146,
+              "delta": -0.208
+            },
+            {
+              "gate": "trig",
+              "n": 1616,
+              "avgOn": -0.345,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 240,
+              "isAvgR": -0.106
+            }
+          ],
+          "chosen": [
+            "cost"
+          ],
+          "chosenN": 320,
+          "chosenIS": -0.106,
+          "chosenOOS": -0.124,
+          "chosenOOSn": 80,
+          "symPos": 2,
+          "symN": 11,
+          "allGatesN": 0
+        },
+        "8": {
+          "n": 1616,
+          "baseIS": -0.346,
+          "baseOOS": -0.377,
+          "uni": [
+            {
+              "gate": "vol",
+              "n": 956,
+              "avgOn": -0.218,
+              "avgOff": -0.554,
+              "delta": 0.336
+            },
+            {
+              "gate": "cost",
+              "n": 320,
+              "avgOn": -0.122,
+              "avgOff": -0.413,
+              "delta": 0.291
+            },
+            {
+              "gate": "rr",
+              "n": 1165,
+              "avgOn": -0.29,
+              "avgOff": -0.523,
+              "delta": 0.232
+            },
+            {
+              "gate": "mag03",
+              "n": 1262,
+              "avgOn": -0.327,
+              "avgOff": -0.456,
+              "delta": 0.13
+            },
+            {
+              "gate": "mag0",
+              "n": 1349,
+              "avgOn": -0.339,
+              "avgOff": -0.437,
+              "delta": 0.098
+            },
+            {
+              "gate": "sess",
+              "n": 464,
+              "avgOn": -0.288,
+              "avgOff": -0.382,
+              "delta": 0.095
+            },
+            {
+              "gate": "trend1",
+              "n": 119,
+              "avgOn": -0.311,
+              "avgOff": -0.359,
+              "delta": 0.048
+            },
+            {
+              "gate": "corr",
+              "n": 884,
+              "avgOn": -0.364,
+              "avgOff": -0.344,
+              "delta": -0.02
+            },
+            {
+              "gate": "flow1",
+              "n": 465,
+              "avgOn": -0.384,
+              "avgOff": -0.344,
+              "delta": -0.04
+            },
+            {
+              "gate": "trend4",
+              "n": 426,
+              "avgOn": -0.393,
+              "avgOff": -0.342,
+              "delta": -0.051
+            },
+            {
+              "gate": "flow3",
+              "n": 121,
+              "avgOn": -0.461,
+              "avgOff": -0.347,
+              "delta": -0.115
+            },
+            {
+              "gate": "loc",
+              "n": 1543,
+              "avgOn": -0.363,
+              "avgOff": -0.18,
+              "delta": -0.183
+            },
+            {
+              "gate": "trig",
+              "n": 1616,
+              "avgOn": -0.355,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 240,
+              "isAvgR": -0.124
+            },
+            {
+              "add": "mag0",
+              "isN": 201,
+              "isAvgR": -0.095
+            }
+          ],
+          "chosen": [
+            "cost",
+            "mag0"
+          ],
+          "chosenN": 271,
+          "chosenIS": -0.095,
+          "chosenOOS": -0.126,
+          "chosenOOSn": 70,
+          "symPos": 1,
+          "symN": 9,
+          "allGatesN": 0
+        },
+        "24": {
+          "n": 1616,
+          "baseIS": -0.339,
+          "baseOOS": -0.369,
+          "uni": [
+            {
+              "gate": "vol",
+              "n": 956,
+              "avgOn": -0.21,
+              "avgOff": -0.548,
+              "delta": 0.338
+            },
+            {
+              "gate": "cost",
+              "n": 320,
+              "avgOn": -0.079,
+              "avgOff": -0.414,
+              "delta": 0.335
+            },
+            {
+              "gate": "rr",
+              "n": 1165,
+              "avgOn": -0.281,
+              "avgOff": -0.523,
+              "delta": 0.242
+            },
+            {
+              "gate": "mag03",
+              "n": 1262,
+              "avgOn": -0.32,
+              "avgOff": -0.45,
+              "delta": 0.13
+            },
+            {
+              "gate": "sess",
+              "n": 464,
+              "avgOn": -0.274,
+              "avgOff": -0.378,
+              "delta": 0.104
+            },
+            {
+              "gate": "mag0",
+              "n": 1349,
+              "avgOn": -0.334,
+              "avgOff": -0.42,
+              "delta": 0.086
+            },
+            {
+              "gate": "trend1",
+              "n": 119,
+              "avgOn": -0.308,
+              "avgOff": -0.351,
+              "delta": 0.043
+            },
+            {
+              "gate": "corr",
+              "n": 884,
+              "avgOn": -0.364,
+              "avgOff": -0.329,
+              "delta": -0.036
+            },
+            {
+              "gate": "trend4",
+              "n": 426,
+              "avgOn": -0.383,
+              "avgOff": -0.336,
+              "delta": -0.047
+            },
+            {
+              "gate": "flow1",
+              "n": 465,
+              "avgOn": -0.391,
+              "avgOff": -0.331,
+              "delta": -0.061
+            },
+            {
+              "gate": "flow3",
+              "n": 121,
+              "avgOn": -0.435,
+              "avgOff": -0.341,
+              "delta": -0.094
+            },
+            {
+              "gate": "loc",
+              "n": 1543,
+              "avgOn": -0.354,
+              "avgOff": -0.232,
+              "delta": -0.122
+            },
+            {
+              "gate": "trig",
+              "n": 1616,
+              "avgOn": -0.348,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 240,
+              "isAvgR": -0.073
+            }
+          ],
+          "chosen": [
+            "cost"
+          ],
+          "chosenN": 320,
+          "chosenIS": -0.073,
+          "chosenOOS": -0.099,
+          "chosenOOSn": 80,
+          "symPos": 4,
+          "symN": 11,
+          "allGatesN": 0
+        },
+        "48": {
+          "n": 1616,
+          "baseIS": -0.348,
+          "baseOOS": -0.372,
+          "uni": [
+            {
+              "gate": "vol",
+              "n": 956,
+              "avgOn": -0.217,
+              "avgOff": -0.555,
+              "delta": 0.338
+            },
+            {
+              "gate": "cost",
+              "n": 320,
+              "avgOn": -0.092,
+              "avgOff": -0.42,
+              "delta": 0.328
+            },
+            {
+              "gate": "rr",
+              "n": 1165,
+              "avgOn": -0.291,
+              "avgOff": -0.52,
+              "delta": 0.229
+            },
+            {
+              "gate": "mag03",
+              "n": 1262,
+              "avgOn": -0.33,
+              "avgOff": -0.445,
+              "delta": 0.114
+            },
+            {
+              "gate": "sess",
+              "n": 464,
+              "avgOn": -0.281,
+              "avgOff": -0.385,
+              "delta": 0.104
+            },
+            {
+              "gate": "trend1",
+              "n": 119,
+              "avgOn": -0.288,
+              "avgOff": -0.361,
+              "delta": 0.073
+            },
+            {
+              "gate": "mag0",
+              "n": 1349,
+              "avgOn": -0.344,
+              "avgOff": -0.411,
+              "delta": 0.066
+            },
+            {
+              "gate": "trend4",
+              "n": 426,
+              "avgOn": -0.39,
+              "avgOff": -0.343,
+              "delta": -0.048
+            },
+            {
+              "gate": "flow1",
+              "n": 465,
+              "avgOn": -0.39,
+              "avgOff": -0.341,
+              "delta": -0.049
+            },
+            {
+              "gate": "corr",
+              "n": 884,
+              "avgOn": -0.38,
+              "avgOff": -0.325,
+              "delta": -0.055
+            },
+            {
+              "gate": "flow3",
+              "n": 121,
+              "avgOn": -0.455,
+              "avgOff": -0.347,
+              "delta": -0.108
+            },
+            {
+              "gate": "loc",
+              "n": 1543,
+              "avgOn": -0.361,
+              "avgOff": -0.24,
+              "delta": -0.121
+            },
+            {
+              "gate": "trig",
+              "n": 1616,
+              "avgOn": -0.355,
+              "avgOff": null,
+              "delta": null
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 240,
+              "isAvgR": -0.087
+            }
+          ],
+          "chosen": [
+            "cost"
+          ],
+          "chosenN": 320,
+          "chosenIS": -0.087,
+          "chosenOOS": -0.108,
+          "chosenOOSn": 80,
+          "symPos": 4,
+          "symN": 11,
+          "allGatesN": 0
+        }
+      },
+      "LIQUIDATION_RECLAIM": {
+        "2": {
+          "n": 454,
+          "baseIS": -0.167,
+          "baseOOS": -0.278,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 250,
+              "avgOn": -0.102,
+              "avgOff": -0.314,
+              "delta": 0.211
+            },
+            {
+              "gate": "sess",
+              "n": 106,
+              "avgOn": -0.122,
+              "avgOff": -0.22,
+              "delta": 0.098
+            },
+            {
+              "gate": "mag03",
+              "n": 416,
+              "avgOn": -0.19,
+              "avgOff": -0.279,
+              "delta": 0.089
+            },
+            {
+              "gate": "trig",
+              "n": 197,
+              "avgOn": -0.157,
+              "avgOff": -0.228,
+              "delta": 0.071
+            },
+            {
+              "gate": "mag0",
+              "n": 426,
+              "avgOn": -0.195,
+              "avgOff": -0.224,
+              "delta": 0.029
+            },
+            {
+              "gate": "vol",
+              "n": 319,
+              "avgOn": -0.206,
+              "avgOff": -0.177,
+              "delta": -0.029
+            },
+            {
+              "gate": "corr",
+              "n": 225,
+              "avgOn": -0.217,
+              "avgOff": -0.178,
+              "delta": -0.039
+            },
+            {
+              "gate": "rr",
+              "n": 267,
+              "avgOn": -0.24,
+              "avgOff": -0.137,
+              "delta": -0.103
+            },
+            {
+              "gate": "loc",
+              "n": 453,
+              "avgOn": -0.198,
+              "avgOff": -0.009,
+              "delta": -0.189
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 181,
+              "isAvgR": -0.079
+            },
+            {
+              "add": "mag03",
+              "isN": 167,
+              "isAvgR": -0.058
+            }
+          ],
+          "chosen": [
+            "cost",
+            "mag03"
+          ],
+          "chosenN": 230,
+          "chosenIS": -0.058,
+          "chosenOOS": -0.171,
+          "chosenOOSn": 63,
+          "symPos": 1,
+          "symN": 10,
+          "allGatesN": 0
+        },
+        "4": {
+          "n": 454,
+          "baseIS": -0.205,
+          "baseOOS": -0.306,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 250,
+              "avgOn": -0.127,
+              "avgOff": -0.361,
+              "delta": 0.234
+            },
+            {
+              "gate": "sess",
+              "n": 106,
+              "avgOn": -0.098,
+              "avgOff": -0.273,
+              "delta": 0.174
+            },
+            {
+              "gate": "mag03",
+              "n": 416,
+              "avgOn": -0.226,
+              "avgOff": -0.299,
+              "delta": 0.074
+            },
+            {
+              "gate": "vol",
+              "n": 319,
+              "avgOn": -0.219,
+              "avgOff": -0.262,
+              "delta": 0.043
+            },
+            {
+              "gate": "trig",
+              "n": 197,
+              "avgOn": -0.217,
+              "avgOff": -0.244,
+              "delta": 0.027
+            },
+            {
+              "gate": "mag0",
+              "n": 426,
+              "avgOn": -0.232,
+              "avgOff": -0.224,
+              "delta": -0.009
+            },
+            {
+              "gate": "corr",
+              "n": 225,
+              "avgOn": -0.237,
+              "avgOff": -0.227,
+              "delta": -0.011
+            },
+            {
+              "gate": "rr",
+              "n": 267,
+              "avgOn": -0.28,
+              "avgOff": -0.163,
+              "delta": -0.117
+            },
+            {
+              "gate": "loc",
+              "n": 453,
+              "avgOn": -0.234,
+              "avgOff": 0.591,
+              "delta": -0.825
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 181,
+              "isAvgR": -0.097
+            }
+          ],
+          "chosen": [
+            "cost"
+          ],
+          "chosenN": 250,
+          "chosenIS": -0.097,
+          "chosenOOS": -0.204,
+          "chosenOOSn": 69,
+          "symPos": 1,
+          "symN": 10,
+          "allGatesN": 0
+        },
+        "8": {
+          "n": 454,
+          "baseIS": -0.231,
+          "baseOOS": -0.347,
+          "uni": [
+            {
+              "gate": "cost",
+              "n": 250,
+              "avgOn": -0.144,
+              "avgOff": -0.407,
+              "delta": 0.263
+            },
+            {
+              "gate": "sess",
+              "n": 106,
+              "avgOn": -0.108,
+              "avgOff": -0.309,
+              "delta": 0.201
+            },
+            {
+              "gate": "mag0",
+              "n": 426,
+              "avgOn": -0.257,
+              "avgOff": -0.341,
+              "delta": 0.084
+            },
+            {
+              "gate": "mag03",
+              "n": 416,
+              "avgOn": -0.256,
+              "avgOff": -0.333,
+              "delta": 0.077
+            },
+            {
+              "gate": "vol",
+              "n": 319,
+              "avgOn": -0.251,
+              "avgOff": -0.288,
+              "delta": 0.037
+            },
+            {
+              "gate": "corr",
+              "n": 225,
+              "avgOn": -0.248,
+              "avgOff": -0.277,
+              "delta": 0.029
+            },
+            {
+              "gate": "trig",
+              "n": 197,
+              "avgOn": -0.254,
+              "avgOff": -0.269,
+              "delta": 0.015
+            },
+            {
+              "gate": "rr",
+              "n": 267,
+              "avgOn": -0.319,
+              "avgOff": -0.181,
+              "delta": -0.139
+            },
+            {
+              "gate": "loc",
+              "n": 453,
+              "avgOn": -0.265,
+              "avgOff": 0.836,
+              "delta": -1.101
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 181,
+              "isAvgR": -0.107
+            }
+          ],
+          "chosen": [
+            "cost"
+          ],
+          "chosenN": 250,
+          "chosenIS": -0.107,
+          "chosenOOS": -0.242,
+          "chosenOOSn": 69,
+          "symPos": 1,
+          "symN": 10,
+          "allGatesN": 0
+        },
+        "24": {
+          "n": 454,
+          "baseIS": -0.261,
+          "baseOOS": -0.291,
+          "uni": [
+            {
+              "gate": "sess",
+              "n": 106,
+              "avgOn": -0.078,
+              "avgOff": -0.327,
+              "delta": 0.249
+            },
+            {
+              "gate": "cost",
+              "n": 250,
+              "avgOn": -0.163,
+              "avgOff": -0.399,
+              "delta": 0.235
+            },
+            {
+              "gate": "mag0",
+              "n": 426,
+              "avgOn": -0.26,
+              "avgOff": -0.402,
+              "delta": 0.142
+            },
+            {
+              "gate": "mag03",
+              "n": 416,
+              "avgOn": -0.257,
+              "avgOff": -0.396,
+              "delta": 0.139
+            },
+            {
+              "gate": "vol",
+              "n": 319,
+              "avgOn": -0.254,
+              "avgOff": -0.305,
+              "delta": 0.051
+            },
+            {
+              "gate": "trig",
+              "n": 197,
+              "avgOn": -0.259,
+              "avgOff": -0.276,
+              "delta": 0.017
+            },
+            {
+              "gate": "corr",
+              "n": 225,
+              "avgOn": -0.265,
+              "avgOff": -0.273,
+              "delta": 0.008
+            },
+            {
+              "gate": "rr",
+              "n": 267,
+              "avgOn": -0.333,
+              "avgOff": -0.177,
+              "delta": -0.156
+            },
+            {
+              "gate": "loc",
+              "n": 453,
+              "avgOn": -0.271,
+              "avgOff": 0.468,
+              "delta": -0.738
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 181,
+              "isAvgR": -0.157
+            }
+          ],
+          "chosen": [
+            "cost"
+          ],
+          "chosenN": 250,
+          "chosenIS": -0.157,
+          "chosenOOS": -0.178,
+          "chosenOOSn": 69,
+          "symPos": 2,
+          "symN": 10,
+          "allGatesN": 0
+        },
+        "48": {
+          "n": 454,
+          "baseIS": -0.26,
+          "baseOOS": -0.286,
+          "uni": [
+            {
+              "gate": "sess",
+              "n": 106,
+              "avgOn": -0.087,
+              "avgOff": -0.322,
+              "delta": 0.234
+            },
+            {
+              "gate": "cost",
+              "n": 250,
+              "avgOn": -0.167,
+              "avgOff": -0.39,
+              "delta": 0.223
+            },
+            {
+              "gate": "mag0",
+              "n": 426,
+              "avgOn": -0.263,
+              "avgOff": -0.338,
+              "delta": 0.075
+            },
+            {
+              "gate": "vol",
+              "n": 319,
+              "avgOn": -0.247,
+              "avgOff": -0.315,
+              "delta": 0.068
+            },
+            {
+              "gate": "mag03",
+              "n": 416,
+              "avgOn": -0.262,
+              "avgOff": -0.329,
+              "delta": 0.067
+            },
+            {
+              "gate": "trig",
+              "n": 197,
+              "avgOn": -0.25,
+              "avgOff": -0.281,
+              "delta": 0.031
+            },
+            {
+              "gate": "corr",
+              "n": 225,
+              "avgOn": -0.263,
+              "avgOff": -0.271,
+              "delta": 0.008
+            },
+            {
+              "gate": "rr",
+              "n": 267,
+              "avgOn": -0.324,
+              "avgOff": -0.186,
+              "delta": -0.139
+            },
+            {
+              "gate": "loc",
+              "n": 453,
+              "avgOn": -0.269,
+              "avgOff": 0.468,
+              "delta": -0.737
+            }
+          ],
+          "steps": [
+            {
+              "add": "cost",
+              "isN": 181,
+              "isAvgR": -0.163
+            }
+          ],
+          "chosen": [
+            "cost"
+          ],
+          "chosenN": 250,
+          "chosenIS": -0.163,
+          "chosenOOS": -0.178,
+          "chosenOOSn": 69,
+          "symPos": 2,
+          "symN": 10,
+          "allGatesN": 0
+        }
+      }
+    }
+  }
+}

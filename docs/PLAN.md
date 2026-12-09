@@ -23,13 +23,16 @@ Xây một **copilot quyết định** — không phải bot kiếm tiền:
 7. Ghi **journal** để đo expectancy theo regime/alignment/confidence.
 
 ### Tiêu chí thành công (đo được)
-- 100% universe cập nhật ≤60s; dữ liệu stale <1% thời gian.
+- 100% universe **price/snapshot** ≤60s; danh sách universe refresh 1h; dữ liệu stale <1% thời gian.
 - 100% brief hoặc qua guardrails, hoặc bị từ chối kèm lý do; không có brief vi phạm risk.
+- 0 ticket vượt cap tổng danh mục (notional ≤200% equity, margin ≤50% equity).
 - Alert monitor tới dashboard <5s; trùng lặp <1%.
 - 100% lệnh hoặc có SL/TP trong ≤3s sau khớp, hoặc tự đóng bởi fail-safe; 0 vị thế trần protection; 0 double-submit.
-- Shadow mode 2 tuần: ≥30 brief được đánh giá, journal đầy đủ, calibration đo được.
+- Shadow mode 2–4 tuần: ≥30 brief được đánh giá; calibration cần 100+ lệnh/6 tháng, journal đầy đủ.
 - Scan trả đúng 1 kèo trong ≤45s, 100% kèo có trigger + TTL, 0 kèo lọt khi chưa qua hard-gate.
 - 100% ticket có `horizon_minutes`; SL/TP/time stop khớp horizon (kèo 2–3h không dùng ATR 4h).
+- 0 ticket có TP1 ngoài P75(range horizon); 100% ticket có `playbook` + `expectedRange`; 0 TP/SL đặt sai field (`triggerPrice`).
+- 100% ticket tradfi có `session`/`offHours`; 0 MARKET off-hours; 0 entry commodity weekend/holiday.
 - 100% câu trả lời kiến thức có ≥1 nguồn và **0 con số không khớp fact pack**; 100% câu ngoài phạm vi bị từ chối đúng.
 - Chi phí tag tin ≤ $1/ngày; 100% tin tier 3 không gọi AI.
 - Chat có phản hồi đầu tiên <1s (`stage`); ticket p95 ≤45s; UI không block khi AI chậm.
@@ -82,6 +85,15 @@ Auto-trade không xác nhận; DCA/grid; copy-trade; scalping <15m; chat tự do
 
 **TradFi động** (refresh 1h): `contractType=TRADIFI_PERPETUAL`, `quoteVolume ≥ 50M USDT`, loại symbol mới <7 ngày, loại premarket/illiquid, sort volume, cap **25**.
 
+**Session TradFi (quan trọng):** contract không cùng lịch với thị trường cơ sở.
+
+- **Commodity perp:** 24/5 — Chủ nhật 18:00 ET → thứ Sáu 17:00 ET; từ 15/09/2026 không còn giờ nghỉ 1h/ngày. Cuối tuần/ngày lễ dùng orderbook EWMA.
+- **Equity/ETF perp:** 24/7, kể cả khi NYSE/Nasdaq đóng; ngoài giờ dùng EWMA + deviation cap.
+- `contractStatus=TRADING` chỉ nói contract mở, **không** nói underlying đang mở. Lưu `contractStatus`, `sessionProfile` (`COMMODITY_24_5`, `EQUITY_24_7`, `ASIA_EQUITY_SESSION`), `underlyingSession`, `offHoursPricing`, `sessionSource`, `sessionUpdatedAt` trong `symbols.meta`.
+- Lịch/ngày lễ để ở `settings.tradfiSessions`; refresh 1h cùng universe, và refresh `contractStatus` mỗi 1 phút.
+
+**Nguồn universe:** lấy `exchangeInfo` + ticker từ **cùng môi trường đang chạy** (demo-fapi khi demo). Demo hiện có ~47 `TRADIFI_PERPETUAL`, production có thể 250+; không trộn danh sách. Universe thực tế có thể <25; ghi `universeCount` và không hardcode symbol (ví dụ BZUSDT có trên production nhưng không có trên demo).
+
 Tổng ~30 symbol → mỗi 60s: ~120 lượt klines (weight ~240) + ~60 lượt funding/OI/depth (chỉ depth cho symbol đang xem) ≈ ~200 request/phút, dưới limit 2400 weight/phút của Binance.
 
 ---
@@ -93,6 +105,9 @@ Tổng ~30 symbol → mỗi 60s: ~120 lượt klines (weight ~240) + ~60 lượt
 │  app (Node 22 + Fastify)               │
 │   binance.ts  REST demo + WS demo      │
 │   universe.ts screen tradfi ≥50M       │
+│   sessions.ts lịch tradfi/off-hours    │
+│   features.ts ATR/range/regime         │
+│   playbook.ts adaptive params          │
 │   classify.ts 1h/4h/8h/1d              │
 │   regime/structure/levels/flow         │
 │   news.ts events.ts                    │
@@ -179,7 +194,7 @@ volumes:
 
 | Bảng | Khóa chính | Cột chính | Ghi chú |
 |---|---|---|---|
-| `symbols` | `symbol` | type, underlying, active, meta JSON | universe |
+| `symbols` | `symbol` | type, underlying, active, contractStatus, sessionProfile, meta JSON | universe |
 | `candles` | `(symbol, tf, open_time)` | o,h,l,c,v,quote_volume,closed | 15m/1h/4h/8h/1d |
 | `news` | `id CHAR(40)` | ts, source, tier, title, url, symbols JSON, impact, sentiment | hash link+title |
 | `events` | `id` | ts, type, impact, symbols JSON, note | FOMC/CPI/NFP/earnings/EIA/OPEC |
@@ -191,7 +206,7 @@ volumes:
 | `trades` | `id` | symbol, side, entry, qty, sl, tp1, tp2, opened_at, closed_at, status, pnl, r, mae, mfe, source, brief_id | từ API hoặc nhập tay |
 | `alerts` | `id` | trade_id, ts, rule, level, message, severity, acked_at | monitor |
 | `equity_snapshots` | `(ts)` | equity, balance, upnl | curve |
-| `settings` | `k` | v JSON | cấu hình runtime |
+| `settings` | `k` | v JSON | cấu hình runtime (gồm `tradfiSessions`) |
 | `schema_migrations` | `version` | applied_at | migration |
 
 ### DDL rút gọn
@@ -298,6 +313,9 @@ Router: **intent router** (rule → Fast model) → **opencode (model chính →
 ```
 Mỗi call lưu connector/model/vai trò/latency/cost vào `briefs`; JSON schema + 1 lần repair; budget ngày.
 
+- `opencode-go` cost có thể **0** (subscription): budget USD áp cho OpenRouter; theo dõi token/quota riêng.
+- Latency p95 có thể 5–18s; timeout 25s/model sát ngưỡng — đo p95 trên VPS và giảm batch news nếu vượt.
+
 ### Chi phí AI cho tin tức (24/7)
 
 Cào tin là HTTP + parse RSS, **không gọi AI**; token chỉ tính cho tin **mới** sau dedupe + pre-filter.
@@ -341,15 +359,17 @@ Mọi câu hỏi đi qua **intent router** (rule trước, không chắc mới g
 **Horizon (`horizon_minutes`)**
 
 - Router trích từ câu hỏi: "giữ 2–3 tiếng" → 120–180; "qua đêm" → 720; thiếu → mặc định 240.
-- **60–240 phút (short):** classifier 1h/4h; SL 0.8–1.5×ATR(1h); TP1 1.5–2×ATR(1h); TP2 2.5–3.5×ATR(1h); time stop = horizon.
-- **241–1440 phút (swing):** 4h/8h; SL/TP theo ATR(4h); time stop ≤ horizon.
-- **>1440 phút (position):** 8h/1d; SL/TP theo ATR(1d).
+- **60–240 phút (short):** classifier 1h/4h; SL 0.8–1.5×ATR(1h); TP theo §10.7 (expected range + playbook), không dùng bội số ATR cứng.
+- **241–1440 phút (swing):** 4h/8h; SL/TP theo §10.7 (ATR4h, P50/P75/P90 range).
+- **>1440 phút (position):** 8h/1d; ATR1d; TP theo §10.7.
 - **<60 phút:** từ chối (`no_trade`) — không hỗ trợ scalping.
-- Blackout = max(4h, horizon + 30 phút); tradfi không được đóng cửa trong horizon; TP1 phải trong tầm ≤2×ATR(1h) với horizon ngắn.
+- **Horizon fit:** TP1 ≤0,7×P75(range horizon); TP1 ≥ `playbook.minRR`; không fit → tăng horizon hoặc `no_trade`.
+- **Time stop:** hết horizon, R<1 và chưa TP1 → đóng/chốt 50% + SL ≥+0,2R; R≥1 → trail.
+- Blackout = max(4h, horizon + 30 phút); tradfi không có sự kiện đóng cửa underlying trong horizon.
 
 **Quét kèo (`scan`)**
 
-1. Hard gate (loại ngay, không tính điểm): alignment ≥3/4; R:R TP1 ≥1.3; SL 0.8–2.5×ATR theo horizon; không blackout (max(4h, horizon + 30 phút)); tradfi đang trong phiên (`contractStatus`) và không đóng cửa trong horizon; portfolio chưa vượt 3 vị thế / 2 cùng hướng / 2 cùng factor / 3% tổng risk; không khoá daily-loss; horizon 60–1440 phút; TP1 ≤2×ATR(1h) khi horizon ngắn.
+1. Hard gate (loại ngay, không tính điểm): alignment ≥3/4; R:R TP1 ≥ `playbook.minRR`; TP1 ≤0,7×P75(range horizon); SL 0.8–2.5×ATR theo horizon; không blackout (max(4h, horizon + 30 phút)); tradfi: `contractStatus=TRADING` + `sessionPolicy.allowNewEntry` và không có sự kiện đóng cửa underlying trong horizon (commodity weekend/holiday = no entry); portfolio chưa vượt 3 vị thế / 2 cùng hướng / 2 cùng factor / 3% tổng risk; không khoá daily-loss; horizon 60–2880 phút (tối đa 48h).
 2. Chấm điểm phần còn lại trên snapshot in-memory (mục tiêu ≤500ms cho ~30 symbol):
 
 | Thành phần | Điểm |
@@ -362,6 +382,7 @@ Mọi câu hỏi đi qua **intent router** (rule trước, không chắc mới g
 | Funding cực đoan ngược hướng / OI Δ>15% | −10 / −5 |
 | Tin high-impact ngược hướng trong 2h | −20 |
 | Cùng factor với vị thế đang mở | −10 |
+| Off-hours tradfi (pre/after/overnight) | −20; commodity weekend/holiday = loại |
 
 3. Sắp xếp, hoà thì ưu tiên thanh khoản; chọn **đúng 1 kèo**; trả kèm `alternates` (symbol bị loại + lý do ngắn).
 4. Chỉ gọi AI **sau khi** đã chọn xong; AI không được đổi symbol/side/qty/giá.
@@ -373,6 +394,7 @@ Mọi câu hỏi đi qua **intent router** (rule trước, không chắc mới g
 - `enter` / `wait` / `no_trade` do **code** quyết định từ guardrails; AI không được đổi verdict.
 - `wait` phải có: entry zone, điều kiện kích hoạt 15m, invalidation, `expires_at`.
 - `no_trade` phải có lý do cụ thể (lệch khung, R:R, blackout, risk đầy, cấu trúc xấu).
+- Tradfi ngoài phiên cơ sở: chỉ `enter` với LIMIT, size 0.5%, cảnh báo; commodity weekend/holiday = `no_trade`; không entry ±15 phút quanh mở cửa.
 
 **Hỏi kiến thức (`explain`) — chống bịa**
 
@@ -444,13 +466,57 @@ Chat SSE events: `stage` → `delta` → `ticket`/`facts` → `done`/`error`; cl
 ## 9. Dashboard (tiếng Việt)
 
 1. **Tổng quan** — watchlist, badge 1h/4h/8h/1d, alignment, regime, funding, OI, sự kiện kế, nút **Quét kèo** (mở Copilot chế độ scan).
-2. **Chi tiết symbol** — chart `lightweight-charts` + EMA + swing, panel 4 khung, flow, levels, news, events, nút Đề xuất.
-3. **Brief & Order ticket** — bảng lệnh đầy đủ (loại lệnh, entry, SL, TP1/TP2, khối lượng, notional, margin, risk, R:R, phí), chọn cách tính khối lượng, đếm ngược hạn confirm, nút **Xác nhận đặt lệnh**.
+2. **Chi tiết symbol** — chart `lightweight-charts` + EMA + swing, panel 4 khung, flow, levels, news, events, session badge (regular/off-hours/weekend), nút Đề xuất.
+3. **Brief & Order ticket** — bảng lệnh đầy đủ (loại lệnh, entry, SL, TP1/TP2, khối lượng, notional, margin, risk, R:R, phí), playbook + expected range/P75, chọn cách tính khối lượng, đếm ngược hạn confirm, cảnh báo off-hours và khoá MARKET, nút **Xác nhận đặt lệnh**.
 4. **Vị thế** — đọc từ API, PnL, R, SL/TP, alert feed, trạng thái monitor, lịch sử lệnh.
 5. **Nhật ký** — equity, expectancy theo regime/alignment/confidence, calibration, export.
 6. **Cài đặt** — universe, risk, blackout, model AI, interval, execution mode; validate trước khi lưu.
 7. **Copilot (Hỏi AI)** — chat streaming (`stage`/`delta`), lịch sử phiên, stop/retry, chip gợi ý, ticket card inline, panel nguồn, disclaimer, keyboard + mobile.
-8. **Vận hành** — health DB/WS/AI, job queue, data freshness, cost/latency p50–p95, fallback rate, kill switch, audit viewer, backup status.
+8. **Vận hành** — health DB/WS/AI, job queue, data freshness, cost/latency p50–p95, fallback rate, kill switch, audit viewer, backup status, session calendar + contractStatus tradfi.
+
+**Chat widget toàn cục:** icon chat cố định góc phải dưới, mount ở root layout, hiện trên mọi trang trừ `/copilot`; mở panel chat nhanh; nút "Xem tất cả phiên" → `/copilot` (giữ session); không phải trang thứ 9.
+
+### 9.1 Luồng UX (8 route ≠ 8 bước)
+
+**Route (SPA, deep link được):**
+`/` tổng quan · `/symbol/:sym` · `/ticket/:id` · `/positions` · `/journal` · `/settings` · `/copilot` · `/ops`
+
+**Nguyên tắc**
+- 8 route không phải 8 bước. Luồng ngày thường dùng 3 bề mặt: Tổng quan/Symbol/Copilot → ticket card → confirm modal.
+- Ticket card inline và `/ticket/:id` dùng **cùng component + cùng `ticketId`**; không có 2 nguồn state.
+- Ticket detail là **drawer**; confirm là **modal**. Không chuyển trang giữa lúc phân tích/xác nhận.
+- URL giữ state (`symbol`, `ticketId`, `session`); refresh/back không mất.
+- Không auto-navigate sau khi đặt lệnh; hiện toast + CTA "Xem vị thế".
+- Countdown bắt đầu khi ticket render xong; hết hạn → "Làm mới ticket", không khoá câm.
+- Off-hours/session badge hiện trước nút Confirm; MARKET bị khoá.
+- Mobile: bottom nav/overflow; luồng chính vẫn 3 bề mặt.
+- **Chat widget toàn cục:** FAB bottom-right, dùng chung chat store/SSE với `/copilot`, unread badge, mobile full-screen, không che nút Confirm.
+
+**Luồng chính**
+```text
+Entry (Overview/Symbol/Copilot)
+  → stage → delta → ticket card inline
+  → [tuỳ chọn] mở drawer /ticket/:id
+  → Confirm modal (summary, countdown, drift, off-hours)
+  → POST /api/orders
+  → submitting → filled → protecting → protected
+  → toast + CTA /positions
+  └─ no_trade / rejected → lý do, không đặt lệnh
+```
+
+**Trạng thái execution (UI):**
+
+| State | Hiển thị |
+|---|---|
+| `idle` | ticket card |
+| `submitting` | "Đang gửi lệnh..." |
+| `filled` | "Đã khớp <qty> @ <price>" |
+| `protecting` | "Đang gắn SL/TP..." |
+| `protected` | "Đã bảo vệ" + link vị thế |
+| `failed` | lý do + nút Thử lại |
+| `no_trade` | lý do + gợi ý chờ |
+
+**Thất bại phải nói ở bước nào:** lỗi filter, reject sàn, partial fill, SL fail-safe, mất kết nối. Không dùng một thông báo "Có lỗi" chung.
 
 ---
 
@@ -486,6 +552,30 @@ Chat SSE events: `stage` → `delta` → `ticket`/`facts` → `done`/`error`; cl
 
 Ticket luôn hiển thị risk thực tế và R:R; nếu R:R < 1.3 thì nút xác nhận bị khoá (trừ khi override có cảnh báo).
 
+#### Ví dụ equity 5.000 USDT — 3 vị thế đồng thời
+
+```text
+risk$ = 5.000 × 1% = 50 USDT
+qty = 50 / |entry − SL|
+notional = qty × entry
+margin = notional / leverage
+```
+
+| Lệnh | Hướng | Entry | SL | SL % | Qty | Notional | Margin 5x | Risk |
+|---|---|---|---|---|---|---|---|---|
+| 1 – BTC | LONG | 100.000 | 99.000 | 1% | 0,05 BTC | 5.000 | 1.000 (20%) | 50 |
+| 2 – ETH | LONG | 4.000 | 3.920 | 2% | 0,625 ETH | 2.500 | 500 (10%) | 50 |
+| 3 – SOL | SHORT | 200 | 208 | 4% | 6,25 SOL | 1.250 | 250 (5%) | 50 |
+| **Tổng** | 2L/1S | | | | | **8.750 (175%)** | **1.750 (35%)** | **150 (3%)** |
+
+- Tổng risk 3% equity; 2 LONG + 1 SHORT (không vượt max 2 cùng hướng).
+- Tổng notional 175% equity, margin 35% ở 5x → trong cap tổng.
+- **Cap tổng danh mục:** notional ≤200% equity (10.000) và margin ≤50% equity (2.500); vượt → từ chối hoặc giảm size trước khi tạo ticket.
+- Nếu cả 3 lệnh SL 1%: mỗi notional 5.000 → tổng 15.000 (300%), margin 3.000 (60%) → **vượt cap**, phải giảm size/từ chối lệnh 3.
+- Nếu SL 0,5%: notional mong muốn 10.000 > cap 5.000 → qty bị cap, risk thực **25 (0,5%)**, không tăng size để đạt đủ 1%.
+- Nếu SL 4%: notional 1.250 (25%), margin 250 (5%), risk vẫn 50 (1%).
+- Ví dụ trên chỉ minh hoạ sizing; TP/SL thực tế do §10.7 quyết định.
+
 ### 10.3 Luồng đặt lệnh sau xác nhận
 
 ```
@@ -495,30 +585,37 @@ Brief (AI) → Ticket (tính qty) → User bấm "Xác nhận"
   → POST /fapi/v1/order (newClientOrderId = hash(ticketId), cố định)
   → MARKET: chờ fill (RESULT) → đặt SL/TP
   → LIMIT: chờ khớp (poll 2s) → đặt SL/TP
-  → SL: /fapi/v1/algoOrder STOP_MARKET (closePosition nếu one-way; hedge dùng positionSide)
-  → TP: /fapi/v1/algoOrder TAKE_PROFIT_MARKET hoặc /order LIMIT reduceOnly
-  → verify position + protection (query /fapi/v1/algoOrders) → ghi orders/trades → SSE cập nhật UI
+  → SL: /fapi/v1/algoOrder STOP_MARKET, algoType=CONDITIONAL, triggerPrice, closePosition=true
+  → TP: /fapi/v1/algoOrder TAKE_PROFIT_MARKET, triggerPrice, quantity + reduceOnly=true
+  → verify position + protection (query /fapi/v1/openAlgoOrders) → ghi orders/trades → SSE cập nhật UI
 ```
 
 - **Idempotency**: `newClientOrderId = hash(ticketId)` cố định. Retry dùng lại chính ID đó; ticket mới mới sinh ID mới. **Không đưa `attempt` vào ID** (sẽ tạo lệnh trùng).
 - **Position mode**: mặc định one-way; hedge mode cần gửi `positionSide`; đọc cấu hình tài khoản lúc khởi động.
-- **Conditional orders**: Binance đã chuyển STOP/TP sang `/fapi/v1/algoOrder` — dùng đúng endpoint; query trạng thái bằng `/fapi/v1/algoOrders`.
-- **Partial fill**: đặt SL/TP theo `filled_qty`; phần còn lại của limit xử lý riêng.
+- **Conditional orders**: dùng `/fapi/v1/algoOrder` với `algoType=CONDITIONAL` và `triggerPrice` (không phải `stopPrice`); danh sách mở bằng `/fapi/v1/openAlgoOrders`; huỷ bằng `/fapi/v1/algoOrder` + `algoId`.
+- **Partial entry fill**: nếu LIMIT khớp một phần, cancel phần còn lại và đặt SL/TP đúng `filled_qty`; không để phần chưa khớp chạy trần.
+- **Trigger semantics**: STOP_MARKET BUY khi giá ≥ trigger; TAKE_PROFIT_MARKET BUY khi giá ≤ trigger; dùng `workingType=MARK_PRICE`.
+- **Filters/leverage**: đọc `tickSize/stepSize/minNotional` từng symbol (demo có thể khác; ETH từng 20 USDT); set 5x isolated + verify trước entry.
+- **Market fallback**: chỉ dùng MARKET khi lệch ≤0.3% và user xác nhận; không đuổi giá.
+- **Slippage guard**: MARKET chỉ cho symbol thanh khoản; tradfi/illiquid dùng LIMIT; log slippage vs ticket, alert nếu >0.3%.
+- **SL gap**: STOP_MARKET có thể khớp xa trigger khi spike; ghi slippage, risk thực có thể >1R — không cam kết đúng 1R.
 - **Fail-safe**: nếu SL không đặt được trong 2s sau khi khớp → đóng vị thế ngay + alert đỏ.
 - **Huỷ**: chỉ cho huỷ entry chưa khớp; đóng vị thế là hành động riêng.
 - **Drift**: giá hiện tại lệch quá 0.3% (MARKET) hoặc 0.5% (LIMIT) so với lúc ra ticket → chặn confirm, tính lại ticket.
 - **TTL**: ticket có `expires_at`; hết hạn → huỷ limit đã đặt, khoá confirm.
+- **Off-hours TradFi**: chỉ LIMIT, cấm MARKET; không entry trong ±15 phút quanh mở cửa cơ sở; commodity weekend/holiday = no new entry.
 
 ### 10.4 Monitor
 
-**Nguồn vị thế:** `GET /fapi/v2/positionRisk` + `/fapi/v1/openOrders` + `/fapi/v1/algoOrders` mỗi 3s (demo).
+**Nguồn vị thế:** `GET /fapi/v2/positionRisk` + `/fapi/v1/openOrders` + `/fapi/v1/openAlgoOrders` mỗi 3s (demo).
 
-**Rule alert:** R≥1 → BE; R≥1.5 → trail 1.5×ATR(1h) theo hướng có lợi (long: mark − ATR; short: mark + ATR); nến 1h thủng swing → structure gãy; quá `horizon_minutes` & R<0.5 → time stop (mặc định 12h nếu không set); tin high impact ngược hướng 2h; funding đảo >0.1%/8h hoặc OI Δ>15%. Dedupe 1 alert/rule/lệnh/15 phút.
+**Rule alert:** R≥1 → BE; R≥1.5 → trail theo horizon (2–4h: 1.5×ATR(1h); 24h: 1.5×ATR(4h); 48h: 1.0×ATR(1d)); nến 1h thủng swing → structure gãy; hết horizon: R<1 & chưa TP1 → đóng/chốt 50% + SL ≥+0.2R, R≥1 → trail; tin high impact ngược hướng 2h; funding đảo >0.1%/8h hoặc OI Δ>15%. Dedupe 1 alert/rule/lệnh/15 phút.
 
 **Reconcile:**
 - Vị thế trên sàn biến mất → ghi đóng ngoài hệ thống (SL/TP/manual) vào journal, không giả định là lỗi.
 - Vị thế có trước khi hệ thống chạy → adopt nếu khớp symbol đang theo dõi, gắn monitor; nếu không có SL trên sàn → alert đỏ.
-- Algo order mất sau restart → phát hiện qua `/algoOrders`, alert + fail-safe theo rule.
+- Algo order mất sau restart → phát hiện qua `/openAlgoOrders`, alert + fail-safe theo rule.
+- Vị thế đóng (SL/TP/manual) → cancel mọi algo order còn lại của symbol; position=0 mà còn TP/SL → alert + cancel.
 
 **Auto-close/trail:** mặc định **off**; v1 chỉ alert + gợi ý (ngoại lệ: fail-safe SL).
 
@@ -534,21 +631,86 @@ Brief (AI) → Ticket (tính qty) → User bấm "Xác nhận"
 **Danh mục**
 - Max 3 vị thế; max 2 cùng hướng; max 2 cùng factor.
 - Tổng risk đồng thời ≤ 3% equity.
+- **Cap tổng danh mục:** tổng notional ≤200% equity; tổng margin ≤50% equity tại leverage đang dùng; vượt → từ chối/giảm size trước khi tạo ticket.
 - Daily loss 3% → khoá brief 24h; blackout = max(4h, horizon + 30 phút) trước tin high impact.
-- Min R:R 1.3 (TP1); min SL 0.8×ATR theo horizon (1h nếu 60–240 phút, 4h nếu dài hơn); max leverage 5x isolated.
-- SL/TP/time stop phải khớp `horizon_minutes`; kèo 2–3h dùng ATR(1h), không dùng ATR(4h).
+- Min R:R theo playbook: trend/breakout ≥1.3; range/defensive ≥1.0; min SL 0.8×ATR theo horizon; max leverage 5x isolated.
+- **TradFi off-hours**: risk tối đa 0.5%/lệnh, chỉ LIMIT; không entry ±15 phút quanh mở cửa; commodity weekend/holiday = 0 entry.
+- Giá off-hours là EWMA/orderbook, không phải underlying; thêm buffer slippage/basis và hiện cảnh báo.
+- SL/TP/time stop và target-fit theo §10.7; kèo 2–3h dùng expectedRange/ATR(1h), không dùng ATR(4h).
 - Bảng quy đổi nhanh (equity 5.000): SL 1% → notional 100% · SL 2% → 50% · SL 4% → 25%.
 
 ### 10.6 Guardrail Copilot
 
 - AI **không có quyền** gọi execution, tạo order, hay đổi symbol/side/qty/giá; chỉ viết lý do/giải thích.
 - `verdict` + `ticket` do code dựng từ snapshot + guardrails; AI chỉ diễn giải.
+- Playbook/TP/SL/horizon do §10.7; AI chỉ đề xuất nhãn, không đổi số.
 - Portfolio gate + blackout + daily-loss chạy **trước** khi gọi AI (tiết kiệm call, tránh gợi ý kèo thứ 4 khi đã đầy risk).
-- Tradfi chỉ được gợi ý khi `contractStatus` đang giao dịch.
+- Tradfi: `contractStatus=TRADING` **và** `sessionPolicy.allowNewEntry`; off-hours chỉ LIMIT, size 0.5%, cấm MARKET; commodity weekend/holiday = no new entry.
 - Drift + TTL áp cho mọi ticket, kể cả ticket sinh ra từ chat.
 - Mọi ticket phải có `horizon_minutes`; thiếu → mặc định 240 và ghi rõ trên ticket; dưới 60 phút → từ chối.
 - Numeric check + chống bịa: xem §7 mục "Hỏi kiến thức (`explain`) — chống bịa".
 - Audit: mỗi lượt chat lưu `chat_messages` (intent, model, output, kết quả numeric check); mỗi lần quét lưu `scan_runs`; ticket giữ `scan_id`/`brief_id`.
+
+### 10.7 Adaptive Playbook Engine
+
+**Nguyên tắc:** hard invariants bất biến; playbook và tham số TP/SL/horizon mềm theo dữ liệu thị trường.
+
+**Hard invariants (không thay đổi):**
+- Risk 1%/lệnh; max 3 vị thế; tổng risk ≤3%; notional ≤200% equity; margin ≤50%; leverage ≤5x isolated; SL bắt buộc; chỉ đặt lệnh sau confirm.
+- Session/event gates: commodity weekend no entry; equity off-hours limit-only size 0.5%; blackout tin high-impact.
+
+**Feature engine (code tính, không AI):**
+
+| Feature | Dùng cho |
+|---|---|
+| `ATR1h/4h/1d`, ATR percentile 90 ngày | volatility bucket |
+| `expectedRange(h) = ATR1h × sqrt(h)` | kiểm tra TP có phù hợp horizon (short 2–4h) |
+| P50/P75/P90 range thực nghiệm 3h/6h/12h/24h/48h | target fit, reject; 24h/48h dùng ATR4h/1d + empirical |
+| alignment 1h/4h/8h/1d, EMA slope, ADX | chọn playbook |
+| funding, OI Δ, volume, depth, spread | entry/penalty/liquidity |
+| session, event calendar | gate/blackout |
+| rolling hit-rate 30–50 lệnh | calibration |
+
+**Playbooks:**
+
+| Playbook | Khi nào | Entry | TP1 | TP2 | Ghi chú |
+|---|---|---|---|---|---|
+| **TREND_CONT** | 3–4/4 alignment, trend rõ | pullback/breakout | 1,2–1,8R | 2–3R | trail sau TP1 |
+| **PULLBACK** | trend + hồi EMA/level | limit tại zone | 1,0–1,5R | 1,8–2,5R | cần trigger 15m |
+| **BREAKOUT** | range nén + 15m xác nhận | stop-limit/limit | 1,5–2,5R | 2,5–3,5R | cần volume/depth |
+| **RANGE_REVERSION** | 2/4, giá ở biên range | fade biên | 0,8–1,2R | về mid | size nhỏ, time stop ngắn |
+| **NO_TRADE** | mixed/blackout/spread xấu | — | — | — | không ép kèo |
+
+**Target fit:**
+
+```text
+TP1 ≤ 0,7 × P75(range horizon)
+TP2 ≤ 1,0 × P90(range horizon)
+TP1 ≥ playbook.minRR   (trend/breakout 1,3; range/defensive 1,0)
+Nếu TP1 yêu cầu > P75(range) → tăng horizon hoặc no_trade
+```
+
+**Kiểm chứng 3h (1.500 nến 1h, short khi 1h downtrend, SL=1×ATR, tối đa 3 nến):**
+
+| Symbol | TP1 1R | TP1 1,5R | TP2 2,5R | SL trước TP1 | Không chạm | Median range 3h |
+|---|---|---|---|---|---|---|
+| SOL | 31,3% | 20,8% | 10,6% | 24,8–27,6% | 39,9–50,3% | 1,49% |
+| SAMSUNG | 28,3% | 15,2% | 6,4% | 25,1–28,5% | 40,6–53,8% | 1,73% |
+
+Kết luận: TP 1,5–2,5×ATR1h cho horizon 3h là quá xa; phải dùng P50–P75 range và/hoặc tăng horizon.
+
+Áp dụng kiểm tra: SOL TP1 cũ 1,94% > `0,7×2,35 = 1,645%` → reject; TP1 mới 1,13% pass; SAMSUNG TP1 1,35% pass; TP2 1,69/2,16% ≤P90 3,61/3,86%.
+
+**Time stop & profit lock:**
+
+- Hết `horizon_minutes`: nếu R<1 và chưa TP1 → đóng, hoặc chốt 50% + SL ≥ +0,2R; không giữ full risk.
+- R≥1 → BE; R≥1,5 → trail.
+- Trail: short 2–4h dùng 1,5×ATR1h; 24h dùng 1,5×ATR4h; 48h dùng 1,0×ATR1d.
+- Auto-trail mặc định **off** ở v1; hệ thống alert + gợi ý, trừ khi bật.
+
+**AI role:** AI được đề xuất playbook/nhãn regime và viết lý do; **không** được đổi qty/SL/TP/side/verdict. Code chọn playbook, tính số và clamp.
+
+**Calibration:** theo dõi hit-rate/expectancy/DD theo playbook × volatility bucket × session. Nếu hit-rate TP1 <30% trên 30–50 lệnh → hạ TP hoặc tắt playbook. Walk-forward 100+ lệnh/6 tháng trước khi đổi rule; không tối ưu theo một lệnh.
 
 ---
 
@@ -561,12 +723,12 @@ Brief (AI) → Ticket (tính qty) → User bấm "Xác nhận"
 | **P2** | Trang chi tiết: lightweight-charts, flow, levels | Symbol detail | Load <1s, chart/levels đúng, không leak chart | 3–4 ngày |
 | **P3** | News + events + blackout | Panel tin/sự kiện | Dedupe, impact, blackout đúng | 2 ngày |
 | **P4** | AI router + brief + guardrails | Nút Đề xuất | JSON hợp lệ ≥99%, fallback chạy, guardrail chặn đúng | 2–3 ngày |
-| **P4b** | Copilot 3 chế độ: intent router, screener (gate + scoring), chat SSE streaming, trang Copilot, knowledge/fact pack | Hỏi AI 3 chế độ | scan ≤45s trả 1 kèo có trigger + TTL; explain 0 số bịa; chat stream stage/delta; ngoài phạm vi bị từ chối | 4–5 ngày |
+| **P4b** | Copilot 3 chế độ + Adaptive Playbook Engine: intent router, screener, expected-range target fit, chat SSE, widget, knowledge | Hỏi AI 3 chế độ | scan ≤45s; TP1 ≤P75(range), playbook rõ; explain 0 số bịa; widget mở mọi trang | 6–7 ngày |
 | **P5** | Vị thế qua API + monitor + alert | Trang Vị thế | Alert BE ±0.1R, không trùng, reconnect OK | 2–3 ngày |
-| **P6** | Execution: order ticket + confirm + đặt lệnh + gắn SL/TP + fail-safe + idempotency + reconcile | Nút Xác nhận đặt lệnh | 100% lệnh hoặc có SL/TP trong ≤3s, hoặc tự đóng bởi fail-safe; 0 vị thế trần protection quá 3s; 0 double-submit; partial fill đúng | 3–4 ngày |
+| **P6** | Execution: order ticket + confirm + đặt lệnh + gắn SL/TP + fail-safe + idempotency + reconcile | Nút Xác nhận đặt lệnh | 100% lệnh hoặc có SL/TP trong ≤3s, hoặc tự đóng bởi fail-safe; 0 vị thế trần protection quá 3s; 0 double-submit; 0 ticket vượt cap tổng; partial fill đúng | 3–4 ngày |
 | **P7** | Journal + analytics + retention/backup + hardening + trang Vận hành | Trang Nhật ký + Vận hành | Số liệu khớp log, Ops đủ health/cost/kill switch, chạy 48h không crash | 3–4 ngày |
 
-**Tổng: ~6 tuần** (24–32 ngày làm việc cho 1 người; P6 + P4b dễ đội lên nếu lỗi API/AI).
+**Tổng: ~6 tuần** (27–35 ngày làm việc cho 1 người; P6 + P4b dễ đội lên nếu lỗi API/AI).
 
 ---
 
@@ -579,11 +741,31 @@ Brief (AI) → Ticket (tính qty) → User bấm "Xác nhận"
 - `tsc --noEmit` + `svelte-check` cho backend/web/shared; `vitest` cho store/component.
 - Playwright E2E: chat streaming, ticket countdown, kill switch ở trang Vận hành.
 - SSE: kiểm tra không buffer qua Caddy (`X-Accel-Buffering: no`, flush), reconnect không trùng.
-- Horizon: "giữ 2–3h" → ticket dùng ATR(1h), time stop 180 phút, TP1 ≤2×ATR(1h); "giữ 3 ngày" → ATR(1d); horizon <60 phút bị từ chối.
-- Shadow mode 2 tuần cho brief: chạy thật, lưu brief, không đặt lệnh; so sánh brief vs diễn biến.
+- Adaptive: TP1 ≤P75(range) và ≥playbook.minRR; kèo 3h với TP1 1,5×ATR cũ bị reject; 12h/24h/48h dùng P75/P90 và trail ATR tương ứng.
+- Demo universe: fetch exchangeInfo cùng môi trường; test BZUSDT không có trên demo → không lỗi, không hardcode.
+- Algo API: test `triggerPrice`, `openAlgoOrders`, 2 TP reduceOnly, partial entry fill.
+- Shadow mode 2–4 tuần cho brief, tối thiểu 30 brief; calibration cần 100+ lệnh/6 tháng; chạy thật, lưu brief, không đặt lệnh; so sánh brief vs diễn biến.
 - Execution test trên demo: market/limit, partial fill, fail-safe khi SL lỗi, double-submit, huỷ entry — dùng size tối thiểu.
 - Walk-forward (optional) cho ngưỡng classifier trên 6–12 tháng nến 1h (chạy batch, ngoài server).
 - Đo: expectancy (R), win rate, PF, DD, calibration, tỉ lệ alert đúng, slippage vs ticket.
+
+### 12.1 Backtest ma trận entry methods (2026-12-09)
+
+- Quy mô: 180 ô = 5 playbook × 2 TF (15m/1h) × 3 flow-gate × 3 horizon × 2 universe; 18 crypto + 12 tradfi, 240 ngày, phí+slippage thật, entry nến kế tiếp, SL-first.
+- Kết quả: **162 ô n ≥ 150, 0 ô lãi ròng**; gross edge +0.01…+0.10R, fee drag 0.06–0.46R. Kết luận: entry không phải đòn bẩy chính, chi phí/turnover mới là.
+- Flow alignment (taker buy/sell 3 nến) là modifier dương duy nhất: +0.05R (15m), +0.07…+0.12R (1h) trên `TREND_PULLBACK`, Welch t 2.2–2.9; **không** dùng cho liquidation-reclaim/tradfi.
+- Loại khỏi mặc định: 15m crypto và toàn bộ tradfi 15m (fee drag 0.2–0.46R/lệnh).
+- Exit mặc định đổi: TP1 2R / TP2 3R (hoặc SL+time với horizon ≥8h); gate `expectedGrossEdge ≥ 2×feeR`, nếu không → `NO_TRADE`.
+- Chi tiết: `docs/backtest-entry-methods.md`; tái lập: `node research/backtest/run.mjs --days=240 --limit=18 --universe=both`.
+
+### 12.2 Hệ thống v2 — rule theo horizon + risk động
+
+- Universe mở rộng: mọi perp + tradfi perp có quoteVolume 24h **≥30M**, không hardcode symbol.
+- Command thay hỏi tự do: `/allsymbol`, `/onesymbol`, `/plan`, `/enter`, `/ask`; chat tự do không đặt lệnh.
+- Rule set khác nhau theo **class × horizon** (1-4h/4-8h/8-24h/24-48h); 2h chỉ probe 0.25%.
+- **Risk động:** `clamp(min(1.0, 2.0×stopPct) × q × v × d, 0.15, 1.0)`; gate `reach`: TP1 ≤0.7×P75(h), TP2 ≤P90(h), SL ≤1.5×P75(h).
+- 2 AI: Analyst viết memo, Critic phản biện và veto; code giữ số và quyết định cuối.
+- Chi tiết: `docs/system-v2.md`; task: `docs/task.md` P8.
 
 ---
 
@@ -625,9 +807,21 @@ Brief (AI) → Ticket (tính qty) → User bấm "Xác nhận"
 | AI bịa số ở câu hỏi kiến thức | Fact pack + numeric check strict + template fallback + từ chối ngoài phạm vi |
 | AI tự đổi kèo/side/qty | Ticket do code dựng; AI chỉ viết lý do |
 | Scan chọn kèo kém | Scoring deterministic + log `scan_runs` + calibration hit rate |
-| Gợi ý tradfi ngoài giờ | `contractStatus`/session gate |
+| Portfolio exposure quá lớn | Cap tổng notional 200%/margin 50%; kiểm tra trước ticket |
+| Gợi ý tradfi ngoài giờ | `contractStatus` + session policy; off-hours limit-only, size 0.5%; commodity weekend = no entry |
+| Lịch TradFi thay đổi | Config versioned + refresh 1h + alert khi lệch |
 | Ticket cũ lúc confirm | Drift check + TTL + huỷ limit |
 | Horizon lệch profile | Ép TP/SL/time stop theo `horizon_minutes`; từ chối <60 phút |
+| TP cố định quá xa horizon | Adaptive target fit P75/P90; reject hoặc tăng horizon |
+| Adaptive overfit | Walk-forward 100+ lệnh; calibration theo playbook/vol bucket |
+| Demo universe khác production | Fetch exchangeInfo cùng môi trường; không hardcode symbol |
+| Algo field sai | `triggerPrice` + `openAlgoOrders`; integration test |
+| SL gap/slippage | STOP_MARKET có thể khớp xa trigger; log slippage, alert nếu loss >1R |
+| Market slippage tradfi | Dùng LIMIT, kiểm tra depth/spread; MARKET chỉ khi thanh khoản tốt |
+| TP treo sau khi đóng | Position=0 → cancel toàn bộ algo orders của symbol |
+| Entry partial fill | Cancel remainder; resize SL/TP theo filled_qty |
+| Entry rule không có edge sau phí | Backtest 240d: 0/162 ô dương; gate `expectedGrossEdge ≥ 2×feeR`, bỏ 15m/tradfi 15m |
+| Flow alignment bị lạm dụng | Chỉ dùng làm filter cho trend/pullback; không dùng cho liquidation-reclaim |
 | Prompt injection qua chat | Intent khoá, không tool, log, bỏ qua chỉ dẫn trong message |
 | Tin 24/7 tốn token | Dedupe + pre-filter + tier + batch + cache hash + cap $1/ngày |
 | XSS từ output AI | Render block schema; không `{@html}`; sanitize nếu markdown |
@@ -683,3 +877,10 @@ Brief (AI) → Ticket (tính qty) → User bấm "Xác nhận"
 | 08/12/2026 | Kiểm chứng OpenCode headless + Docker cô lập: auth export/import, `opencode-go/*` chạy được, không đụng config host |
 | 08/12/2026 | UI Svelte 5 + Vite + TypeScript; API Node 22 + Fastify + TypeBox; chart lightweight-charts; 8 trang (thêm Vận hành) |
 | 08/12/2026 | Chat streaming SSE `stage/delta/ticket/facts/done/error`; render block schema, không `{@html}` |
+| 08/12/2026 | TradFi: commodity 24/5, equity 24/7; dùng `contractStatus` + session policy; off-hours limit-only size 0.5%; commodity weekend no entry |
+| 08/12/2026 | Chat widget toàn cục: FAB bottom-right mọi trang (trừ Copilot), dùng chung session/SSE, link "Xem tất cả phiên" → `/copilot` |
+| 08/12/2026 | Ví dụ equity 5.000 + cap tổng danh mục: notional ≤200%, margin ≤50%; risk 3%/3 vị thế |
+| 09/12/2026 | Adaptive Playbook Engine: hard invariants + feature/expectedRange/P50-P75-P90; TP1 ≤P75, TP2 ≤P90; AI không đổi số |
+| 09/12/2026 | Kiểm chứng 3h: TP1 1R ~28–31%, TP1 1,5R ~15–21%, TP2 2,5R ~6–8%; bội số ATR cứng quá xa |
+| 09/12/2026 | Demo có ~47 tradfi, khác production; universe/filters lấy cùng môi trường; BZ không có trên demo |
+| 09/12/2026 | Algo API: `triggerPrice` (không `stopPrice`), `openAlgoOrders`, TP partial `quantity+reduceOnly`; partial entry cancel remainder |

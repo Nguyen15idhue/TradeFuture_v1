@@ -97,6 +97,13 @@ opencode models | grep opencode-go
 | UI trả `ui_not_built` | `npm run build:web` hoặc build lại image. |
 | Port 3306 bận | Đổi port trong `docker-compose.yml` hoặc tắt MySQL local. |
 | SSE bị buffer | Giữ `flush_interval -1` trong Caddy; header `X-Accel-Buffering: no`. |
+| `-4120` khi đặt STOP/TP | Dùng `/fapi/v1/algoOrder` + `triggerPrice`, không dùng `/fapi/v1/order` + `stopPrice`. |
+| Không thấy TP/SL | Ưu tiên `/fapi/v1/openAlgoOrders`; UI TP/SL có thể chỉ hiện 1 TP. |
+| `Invalid symbol` (BZ…) | Symbol không có trên demo; lấy universe từ `demo-fapi`, không hardcode. |
+| `minNotional`/step lỗi | Đọc filter từng symbol; demo có thể khác production (ETH từng 20, SOL 5). |
+| Entry limit khớp một phần | Huỷ phần còn lại; đặt SL/TP theo `filled_qty` hoặc đóng phần nhỏ. |
+| Position=0 nhưng còn TP/SL | Cancel toàn bộ algo orders của symbol; alert nếu lặp lại. |
+| MARKET trượt giá tradfi | Dùng LIMIT; kiểm tra depth/spread; log slippage vs ticket. |
 | `npm run dev` không đọc `.env` | `src/config.ts` tự load `.env` nếu có; kiểm tra file tồn tại. |
 | TypeScript lỗi sau update | `npm run typecheck`; kiểm tra version Node >= 22.12. |
 

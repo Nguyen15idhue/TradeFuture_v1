@@ -1,0 +1,148 @@
+{
+  "portfolioId": "4954939000240529664",
+  "positions": 142,
+  "trades": 589,
+  "positionsPerDay": 1.19,
+  "fillsPerPosition": 4.1,
+  "window": {
+    "from": "2026-07-30T06:00:34.087Z",
+    "to": "2026-12-09T04:24:11.467Z",
+    "days": 119.6
+  },
+  "pnl": {
+    "total": 1574.5,
+    "grossWin": 1945.17,
+    "grossLoss": 370.67,
+    "pf": 5.25
+  },
+  "winRate": 0.8592,
+  "avgWin": 15.94,
+  "avgLoss": -18.53,
+  "medianWin": 9.18,
+  "medianLoss": -4.46,
+  "largestLoss": -90.22,
+  "largestWin": 123.39,
+  "expectancyPerPosition": 11.09,
+  "holdMin": {
+    "median": 422.8,
+    "p10": 37.6,
+    "p90": 2401.3,
+    "max": 90516
+  },
+  "notional": {
+    "median": 849,
+    "p90": 1997,
+    "max": 5298
+  },
+  "leverage": {
+    "median": 10,
+    "max": 10
+  },
+  "roi": {
+    "median": "9.68%",
+    "p90": "30.52%",
+    "min": "-100.00%"
+  },
+  "side": {
+    "long": 65,
+    "short": 77
+  },
+  "maxConcurrentPositions": 6,
+  "maxDrawdownUsdt": 92.87,
+  "maxDrawdownAt": "2026-11-11T15:51:51.178Z",
+  "monthlyPnl": {
+    "2026-08": 52.01539684,
+    "2026-09": 292.9670780999999,
+    "2026-10": 469.81287410000004,
+    "2026-11": 554.1160933900001,
+    "2026-12": 205.58558397
+  },
+  "topSymbols": [
+    {
+      "symbol": "ZECUSDT",
+      "n": 8,
+      "pnl": 236.65,
+      "notional": 6843
+    },
+    {
+      "symbol": "SOXSUSDT",
+      "n": 6,
+      "pnl": 175.38,
+      "notional": 9874
+    },
+    {
+      "symbol": "SPCXUSDT",
+      "n": 5,
+      "pnl": 131.07,
+      "notional": 6038
+    },
+    {
+      "symbol": "SNDKUSDT",
+      "n": 11,
+      "pnl": 129.21,
+      "notional": 14970
+    },
+    {
+      "symbol": "KORUUSDT",
+      "n": 8,
+      "pnl": 122.83,
+      "notional": 12949
+    },
+    {
+      "symbol": "BTCUSDT",
+      "n": 27,
+      "pnl": 120.53,
+      "notional": 19283
+    },
+    {
+      "symbol": "MUUSDT",
+      "n": 5,
+      "pnl": 115.4,
+      "notional": 6871
+    },
+    {
+      "symbol": "ETHUSDT",
+      "n": 12,
+      "pnl": 103.17,
+      "notional": 11360
+    },
+    {
+      "symbol": "ANTUSDT",
+      "n": 5,
+      "pnl": 57.12,
+      "notional": 4334
+    },
+    {
+      "symbol": "XAUUSDT",
+      "n": 5,
+      "pnl": 55.15,
+      "notional": 6137
+    },
+    {
+      "symbol": "PORTALUSDT",
+      "n": 1,
+      "pnl": 54.42,
+      "notional": 100
+    },
+    {
+      "symbol": "NVDAUSDT",
+      "n": 5,
+      "pnl": 53.84,
+      "notional": 5691
+    }
+  ],
+  "split": {
+    "tradfi": {
+      "n": 74,
+      "pnl": 915.61,
+      "win": 0.865,
+      "holdMed": 389.4
+    },
+    "crypto": {
+      "n": 68,
+      "pnl": 658.89,
+      "win": 0.853,
+      "holdMed": 480.3
+    }
+  }
+}
