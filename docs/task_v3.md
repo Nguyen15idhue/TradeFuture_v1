@@ -244,12 +244,13 @@
   - Gọi `checkQuality` trước khi đánh dấu `pack.valid = true`; flag `stale_*`, `missing_*_ts`, `clock_skew` → `missing`/reason tương ứng.
   - Ngưỡng `freshnessMs = 60_000`, `MAX_SKEW_MS = 2_000` giữ nguyên `quality.ts:42,46`.
 - **Checklist test:**
-  - [ ] Funding ts cũ 61s → `valid = false`, reason có `stale_funding`.
-  - [ ] Depth thiếu ts → `valid = false`, reason có `missing_depth_ts`.
-  - [ ] Server skew +3s → `clock_skew`, chặn entry.
-  - [ ] Tất cả nguồn tươi → `valid = true`, `missing = []`.
-  - [ ] AI prompt thấy được `asOf` từng nguồn (citation `context.asOf.*` hợp lệ).
+  - [x] Funding ts cũ 61s → `valid = false`, reason có `stale_funding`.
+  - [x] Depth thiếu ts → `valid = false`, reason có `missing_depth_ts`.
+  - [x] Server skew +3s → `clock_skew`, chặn entry.
+  - [x] Tất cả nguồn tươi → `valid = true`, `missing = []`.
+  - [x] AI prompt thấy được `asOf` từng nguồn (citation `context.asOf.*` hợp lệ).
 - **Kết quả (kỳ vọng):** "dữ liệu cũ" không còn bị coi là dữ liệu sạch; AI có thể trích dẫn độ tươi.
+- **Kết quả thực tế (2026-12-10):** ✅ `FactPack.context.asOf` có `price/depth/funding/oi`; `buildFactPack` gọi `checkQuality` và gộp flags vào `pack.missing` (nên `gateData` chặn entry). `FactPackService` đo `serverSkewMs` bằng `getServerTime` (có thể override qua option). `Depth` nhận `E/T` làm timestamp. Test mới 4 case trong `test/factpack.test.ts`; 170 test xanh.
 - **Ghi chú:** `factpack.ts:276-288` đã fetch đủ nguồn; chỉ cần lưu ts của từng response thay vì chỉ `now`.
 
 ### A-03 · Quyết định bằng last/đóng nến; mark chỉ để cảnh báo

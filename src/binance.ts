@@ -61,6 +61,10 @@ export interface DepthLevel {
 
 export interface Depth {
   lastUpdateId: number;
+  /** Event time from Binance (ms); used as the depth freshness timestamp. */
+  E?: number;
+  /** Transaction time from Binance (ms). */
+  T?: number;
   bids: Array<[string, string]>;
   asks: Array<[string, string]>;
 }

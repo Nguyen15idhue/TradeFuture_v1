@@ -39,7 +39,7 @@ const base = (): FactPack => ({
     topLs: null, oiDelta: { abs: 1, pct: 1 }
   },
   liquidity: { symbol: 'BTCUSDT', ts: NOW, bidUsd: 5_000_000, askUsd: 5_000_000, imbalancePct: 50, spreadPct: 0.02, thin: false, levels: 20 },
-  context: { btcChg1h: 0.5, btcChg4h: 1, ethChg1h: 0.4, ethChg4h: 0.8, beta: 1, session: sessionAt(NOW), newsRisk: false },
+  context: { btcChg1h: 0.5, btcChg4h: 1, ethChg1h: 0.4, ethChg4h: 0.8, beta: 1, session: sessionAt(NOW), newsRisk: false, asOf: { price: NOW, depth: NOW, funding: NOW, oi: NOW } },
   contract: { tickSize: 0.01, stepSize: 0.001, minQty: 0.001, minNotional: 5, maxLeverage: null },
   hash: 'x', valid: true, missing: []
 });

@@ -11,6 +11,7 @@ import { collectDerivatives, type DerivativesSnapshot } from './collectors/deriv
 import { SessionCalendar, type SessionInfo } from './sessions.js';
 import type { EnvName } from './config.js';
 import type { UniverseService } from './universe.js';
+import { checkQuality } from './quality.js';
 import { logger } from './util/logger.js';
 
 export const FACT_PACK_SCHEMA = 1;
@@ -70,6 +71,8 @@ export interface FactPack {
     beta: number | null;
     session: SessionInfo;
     newsRisk: boolean;
+    /** A-02: freshness timestamp for each source (ms). */
+    asOf: { price: number; depth: number | null; funding: number | null; oi: number | null };
   };
   contract: { tickSize: number; stepSize: number; minQty?: number; maxQty?: number | null; minNotional: number; maxLeverage: number | null } | null;
   hash: string;
@@ -92,6 +95,9 @@ export interface FactPackInput {
   contract: FactPack['contract'];
   newsRisk: boolean;
   cvd: number;
+  /** A-02: per-source timestamps; defaults to the collector timestamps below. */
+  asOf?: { price?: number; depth?: number | null; funding?: number | null; oi?: number | null };
+  serverSkewMs?: number;
 }
 
 const stable = (value: unknown): unknown => {
@@ -166,6 +172,16 @@ export function buildFactPack(input: FactPackInput): FactPack {
   const liquidity = input.depth ? summarizeDepth(symbol, input.depth, {}, now) : null;
   const deltaSeries = bars.m15.slice(-15).map((bar) => bar.takerBuyQuote - (bar.qv - bar.takerBuyQuote));
 
+  // A-02: every source carries its own timestamp; price is the book snapshot we just read.
+  const pickTs = (explicit: number | null | undefined, fallback: number | null): number | null =>
+    explicit !== undefined ? explicit : fallback;
+  const asOf = {
+    price: input.asOf?.price ?? now,
+    depth: pickTs(input.asOf?.depth, input.depth ? (input.depth.E ?? input.depth.T ?? null) : null),
+    funding: pickTs(input.asOf?.funding, input.derivatives.funding?.ts ?? null),
+    oi: pickTs(input.asOf?.oi, input.derivatives.oi?.ts ?? null)
+  };
+
   const base = {
     schemaVersion: FACT_PACK_SCHEMA,
     dataEnv: input.dataEnv,
@@ -222,7 +238,8 @@ export function buildFactPack(input: FactPackInput): FactPack {
       ethChg4h: input.correlation.ethChg4h,
       beta: input.correlation.beta,
       session: input.session,
-      newsRisk: input.newsRisk
+      newsRisk: input.newsRisk,
+      asOf
     },
     contract: input.contract
   };
@@ -230,8 +247,21 @@ export function buildFactPack(input: FactPackInput): FactPack {
   const hash = hashFactPack(base);
   const pack: FactPack = { ...base, hash, valid: true, missing: [] };
   const check = validateFactPack(pack);
-  pack.valid = check.valid;
-  pack.missing = check.missing;
+  // A-02: freshness is part of validity, not a display-only badge.
+  const quality = checkQuality({
+    symbol,
+    priceTs: asOf.price,
+    now,
+    hasDepth: Boolean(input.depth),
+    depthTs: asOf.depth ?? undefined,
+    hasFunding: Boolean(input.derivatives.funding),
+    fundingTs: asOf.funding ?? undefined,
+    hasOi: Boolean(input.derivatives.oi),
+    oiTs: asOf.oi ?? undefined,
+    serverSkewMs: input.serverSkewMs
+  });
+  pack.valid = check.valid && quality.ok;
+  pack.missing = [...check.missing, ...quality.flags];
   return pack;
 }
 
@@ -248,6 +278,8 @@ export interface FactPackServiceOptions {
   ttlMs?: number;
   maxAgeMs?: number;
   now?: () => number;
+  /** A-02: override the measured clock skew (ms); useful in tests. */
+  serverSkewMs?: number;
 }
 
 export class FactPackService {
@@ -273,7 +305,7 @@ export class FactPackService {
     if (cached && now - cached.at < this.ttlMs) return cached.pack;
     if (cached && now - cached.at > this.maxAgeMs) this.cache.delete(key);
 
-    const [snapshot, k15, k1, k4, k1d, bookRaw, depth, derivatives, aggTrades, correlation] = await Promise.all([
+    const [snapshot, k15, k1, k4, k1d, bookRaw, depth, derivatives, aggTrades, correlation, serverTime] = await Promise.all([
       this.options.universe.get(this.options.execEnv),
       this.options.client.getKlines(symbol, '15m', { limit: 200 }),
       // EMA200 needs 200 *closed* bars; the forming candle is dropped below.
@@ -284,13 +316,19 @@ export class FactPackService {
       this.options.client.getDepth(symbol, 50),
       collectDerivatives(this.options.client, symbol),
       this.options.client.getAggTrades(symbol, 500),
-      this.correlation.get(symbol)
+      this.correlation.get(symbol),
+      // A-02: clock skew is measured against the exchange, not assumed to be zero.
+      typeof this.options.client.getServerTime === 'function'
+        ? this.options.client.getServerTime().catch(() => null)
+        : Promise.resolve(null)
     ]);
 
     const meta = snapshot.entries.find((entry) => entry.symbol === symbol) ?? null;
     const book = pick(bookRaw as BookTicker | BookTicker[]);
     if (!book) throw new Error(`không có book ticker cho ${symbol}`);
     const toBars = (rows: Array<Array<string | number>>) => closedBars(rows.map(parseKline), now);
+    const serverSkewMs = this.options.serverSkewMs
+      ?? (serverTime ? now - Number(serverTime.serverTime) : undefined);
 
     const pack = buildFactPack({
       symbol,
@@ -315,7 +353,8 @@ export class FactPackService {
           }
         : null,
       newsRisk: this.options.news?.isRisk(now) ?? false,
-      cvd: cvd(aggTrades)
+      cvd: cvd(aggTrades),
+      serverSkewMs
     });
 
     this.cache.set(key, { at: now, pack });

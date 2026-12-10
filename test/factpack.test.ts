@@ -35,7 +35,7 @@ const input = (): FactPackInput => ({
     topLs: null,
     oiDelta: { abs: 10, pct: 1 }
   },
-  depth: { lastUpdateId: 1, bids: [['100', '10']], asks: [['100.1', '10']] },
+  depth: { lastUpdateId: 1, E: NOW, T: NOW, bids: [['100', '10']], asks: [['100.1', '10']] },
   correlation: { btcChg1h: 0.5, btcChg4h: 1, ethChg1h: 0.4, ethChg4h: 0.8, beta: 1.1, ts: NOW },
   session: sessionAt(NOW),
   contract: { tickSize: 0.1, stepSize: 0.001, minNotional: 5, maxLeverage: null },
@@ -96,6 +96,40 @@ test('hashFactPack ignores hash/valid/missing', () => {
   assert.deepEqual(missing, []);
 });
 
+test('A-02: stale funding makes the pack invalid', () => {
+  const stale = input();
+  stale.derivatives.funding!.ts = NOW - 61_000;
+  const pack = buildFactPack(stale);
+  assert.equal(pack.valid, false);
+  assert.ok(pack.missing.includes('stale_funding'));
+});
+
+test('A-02: depth without a timestamp is invalid', () => {
+  const missing = input();
+  missing.depth = { lastUpdateId: 1, bids: [['100', '10']], asks: [['100.1', '10']] };
+  const pack = buildFactPack(missing);
+  assert.equal(pack.valid, false);
+  assert.ok(pack.missing.includes('missing_depth_ts'));
+});
+
+test('A-02: clock skew above 2s blocks the pack', () => {
+  const skewed = input();
+  skewed.serverSkewMs = 3_000;
+  const pack = buildFactPack(skewed);
+  assert.equal(pack.valid, false);
+  assert.ok(pack.missing.includes('clock_skew'));
+});
+
+test('A-02: fresh sources expose per-source asOf for citations', () => {
+  const pack = buildFactPack(input());
+  assert.equal(pack.valid, true);
+  assert.deepEqual(pack.missing, []);
+  assert.equal(pack.context.asOf.price, NOW);
+  assert.equal(pack.context.asOf.depth, NOW);
+  assert.equal(pack.context.asOf.funding, NOW);
+  assert.equal(pack.context.asOf.oi, NOW);
+});
+
 const klineRows = (n: number, step: number): Array<Array<string | number>> =>
   bars(n, step).map((bar) => [bar.t, String(bar.o), String(bar.h), String(bar.l), String(bar.c), '10', bar.closeTime, '100', 1, '5', '55', '0']);
 
@@ -104,7 +138,7 @@ test('FactPackService builds and caches for 15s', async () => {
   const client = {
     getKlines: async () => { klineCalls += 1; return klineRows(220, 3_600_000); },
     getBookTicker: async () => ({ symbol: 'BTCUSDT', bidPrice: '100', askPrice: '100.1', bidQty: '1', askQty: '1' }),
-    getDepth: async () => ({ lastUpdateId: 1, bids: [['100', '10']], asks: [['100.1', '10']] }),
+    getDepth: async () => ({ lastUpdateId: 1, E: NOW, T: NOW, bids: [['100', '10']], asks: [['100.1', '10']] }),
     getAggTrades: async () => [{ a: 1, p: '100', q: '1', T: NOW, m: false }],
     getPremiumIndex: async () => ({ symbol: 'BTCUSDT', markPrice: '100', indexPrice: '100', lastFundingRate: '0.0001', nextFundingTime: NOW + 1000, time: NOW }),
     getOpenInterestHist: async () => [{ symbol: 'BTCUSDT', sumOpenInterest: '1000', sumOpenInterestValue: '100000', timestamp: NOW }],
