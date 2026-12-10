@@ -6,6 +6,7 @@ import type { KillSwitch } from './killSwitch.js';
 import type { Journal } from '../journal.js';
 import type { ClassifiedEvent } from './classifier.js';
 import { PlanStateMachine } from './stateMachine.js';
+import type { MonitorAction } from './stateMachine.js';
 import { beSl, trailSl, isBetterSl, isBarAboveTp1, checkpointHours, shouldPartial, type TrailMarket } from './exits.js';
 import { canExtendPlan } from './extension.js';
 import { logger } from '../util/logger.js';
@@ -35,6 +36,8 @@ export interface MonitorDeps {
   actionsEnabled?: boolean;
   /** D-02: Donchian20/ATR1h for trailing after TP1. */
   market?: (symbol: string) => Promise<TrailMarket | null>;
+  /** D-04: AI on-event; informational, code still owns the action. */
+  aiOnEvent?: (plan: TradePlan, event: ClassifiedEvent) => Promise<{ action: MonitorAction; reason: string; fallback: boolean }>;
 }
 
 export interface MonitorTickResult {
@@ -188,6 +191,11 @@ export class Monitor {
               newsShock: false,
               ts: classified.ts
             }, this.now());
+            let aiAction: MonitorAction | null = null;
+            if (this.deps.aiOnEvent && classified.classification !== 'NOISE') {
+              const ai = await this.deps.aiOnEvent(stored.plan, classified).catch(() => null);
+              if (ai) aiAction = ai.action;
+            }
             const key = `${stored.id}:${classified.ts}:${classified.classification}`;
             if (!this.eventSeen.has(key)) {
               this.eventSeen.add(key);
@@ -209,7 +217,8 @@ export class Monitor {
                 btc_state: classified.marketWide ? 'wick' : 'normal',
                 state: decision.state,
                 r_at_decision: rFromPrice(stored.plan, price),
-                action: decision.action
+                action: decision.action,
+                ai_action: aiAction
               }, stored.id);
               if (classified.classification !== 'NOISE') {
                 const kind = classified.classification === 'SWEEP_RECLAIM'

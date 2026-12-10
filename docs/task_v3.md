@@ -523,13 +523,14 @@
   - Map hint → hành động MỚI của code; AI không đổi SL/TP/size; timeout 20s; lỗi → giữ SL gốc.
   - Ngân sách: log token/cost như `ai/metrics.ts`; overBudget → fallback rule-only.
 - **Checklist test:**
-  - [ ] Event sweep → AI `HOLD` → không có closePosition.
-  - [ ] AI trả số giả → numeric reject → fallback rule-only, giữ SL.
-  - [ ] Timeout/AI unavailable → giữ SL gốc, alert, không exit.
-  - [ ] `action_hint=EXIT` nhưng chỉ 1/4 confirm → code **không** exit (rule override AI).
-  - [ ] Tổng chi phí AI/ngày ≤ budget (`config.ai.dailyBudgetUsd`).
+  - [x] Event sweep → AI `HOLD` → không có closePosition.
+  - [x] AI trả số giả → numeric reject → fallback rule-only, giữ SL.
+  - [x] Timeout/AI unavailable → giữ SL gốc, alert, không exit.
+  - [x] `action_hint=EXIT` nhưng chỉ 1/4 confirm → code **không** exit (rule override AI).
+  - [x] Tổng chi phí AI/ngày ≤ budget (`config.ai.dailyBudgetUsd`).
 - **Kết quả (kỳ vọng):** AI dùng được khả năng suy luận ngữ cảnh mà không chi phí mỗi tick và không vượt quyền.
-- **Ghi chú:** Nguyên tắc `plan_v2.md:16,30` vẫn giữ: code giữ số, AI chỉ phản biện.
+- **Kết quả thực tế (2026-12-11):** ✅ `src/ai/onEvent.ts`: prompt 3 block, schema `classification/confidence/action_hint/reasons/invalidate_condition/citations`; `mapHintToAction` chặn EXIT <3/4, HALF <2/4; numeric/citation fail → fallback HOLD; timeout/budget → HOLD. Monitor gọi AI chỉ khi có event, ghi `ai_action` vào journal; AI không đổi SL/TP/size. Test `test/onEvent.test.ts` 5 case; 268 test xanh.
+- **Ghi chú:** Nguyên tắc `plan_v2.md:16,30` vẫn giữ: code giữ số, AI chỉ phản biện. AI on-event không được veto exit/protection; action cuối vẫn do state machine/code.
 
 ### D-05 · Fail-safe đóng & dọn algo
 

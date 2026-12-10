@@ -15,7 +15,8 @@ import { CorrelationService } from './features/correlation.js';
 import { saveFactPack } from './store/factpacks.js';
 import { aiMetrics } from './ai/metrics.js';
 import { runAiReview } from './ai/index.js';
-import { providerFromEnv } from './ai/provider.js';
+import { runOnEvent } from './ai/onEvent.js';
+import { modelFor, providerFromEnv } from './ai/provider.js';
 import { PlanStore } from './commands/planStore.js';
 import { UniverseScanner } from './commands/scan.js';
 import { CommandService } from './commands/service.js';
@@ -94,6 +95,15 @@ const monitor = privateClient
       intervalMs: config.monitorIntervalMs,
       journal,
       detect: (plan) => detector.detect(plan),
+      aiOnEvent: async (plan, event) => {
+        try {
+          const pack = await factPackService.build(plan.symbol);
+          const result = await runOnEvent({ pack, event, provider: providerFromEnv('analyst'), model: modelFor('analyst') });
+          return { action: result.action, reason: result.reason, fallback: result.fallback };
+        } catch {
+          return { action: 'HOLD', reason: 'AI unavailable', fallback: true };
+        }
+      },
       market: async (symbol) => {
         try {
           const pack = await factPackService.build(symbol);
