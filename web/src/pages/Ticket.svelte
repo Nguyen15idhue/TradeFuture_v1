@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api } from '../lib/api';
+  import { invalidate } from '../lib/refresh';
   import { money, pct, price } from '../lib/format';
   import type { Navigate } from '../lib/nav';
   import type { PlanResponse } from '../lib/types';
@@ -64,6 +65,7 @@
       });
       result = { ok: response.ok, code: response.code, reply: response.reply, planId: response.data?.planId, price: response.data?.price, status: response.data?.status };
       phase = response.ok ? 'done' : 'error';
+      if (response.ok) invalidate(['positions', 'journal', 'ops', 'overview']);
     } catch (error) {
       result = { ok: false, code: 'API_ERROR', reply: String(error) };
       phase = 'error';

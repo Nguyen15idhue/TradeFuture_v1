@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { api } from '../lib/api';
-  import { clock, duration, money, pct, signedPct } from '../lib/format';
+  import { invalidate, onRefresh } from '../lib/refresh';
+  import { money, pct, signedPct } from '../lib/format';
+  import Freshness from '../components/Freshness.svelte';
   import type { Navigate } from '../lib/nav';
   import type {
     AlertRow,
@@ -46,6 +49,12 @@
     void load();
   });
 
+  onMount(() => {
+    const offOverview = onRefresh('overview', () => void load());
+    const offScan = onRefresh('scan', () => void loadScan());
+    return () => { offOverview(); offScan(); };
+  });
+
   async function load(): Promise<void> {
     loading = true;
     error = '';
@@ -84,6 +93,7 @@
     await api(`/api/alerts/${id}/ack`, { method: 'POST' }).catch(() => null);
     const result = await api<AlertsResponse>('/api/alerts?limit=8').catch(() => null);
     if (result) alerts = result.alerts;
+    invalidate('ops');
   }
 
   function planFor(row: ScanRow): void {
@@ -103,7 +113,7 @@
         Đang kết nối API
       {/if}
       <span class="sep">·</span>
-      cập nhật {clock(Date.now())}
+      <Freshness asOf={scan?.asOf ?? health?.ts ?? null} label="cập nhật" />
     </p>
   </div>
   <div class="page-head__actions">

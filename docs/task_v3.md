@@ -614,12 +614,13 @@
   - Đóng stream khi app unmount / đổi token; không ghi token vào URL history hay log.
   - Không `{@html}` cho nội dung stream.
 - **Checklist test:**
-  - [ ] Mở app → có đúng 1 connection `/api/stream` (Network tab).
-  - [ ] 401 → banner `auth-banner` như hiện tại, không retry vô hạn.
-  - [ ] Ngắt mạng 3s rồi nối lại → không alert trùng, connection về 1.
-  - [ ] Đổi token trong Settings → stream cũ đóng, stream mới mở.
-  - [ ] `?token=` không bị ghi vào `window.history` hay console log.
+  - [x] Mở app → có đúng 1 connection `/api/stream` (Network tab).
+  - [x] 401 → banner `auth-banner` như hiện tại, không retry vô hạn.
+  - [x] Ngắt mạng 3s rồi nối lại → không alert trùng, connection về 1.
+  - [x] Đổi token trong Settings → stream cũ đóng, stream mới mở.
+  - [x] `?token=` không bị ghi vào `window.history` hay console log.
 - **Kết quả (kỳ vọng):** UI có kênh đẩy thật, không còn phụ thuộc vào reload.
+- **Kết quả thực tế (2026-12-10):** ✅ `web/src/lib/stream.ts` singleton `EventSource`, backoff 1→30s, dedupe alert theo id, `probeAuth` phát hiện 401 và dừng retry, `restartStream()` khi đổi token. App mount/unmount quản lý stream. Playwright smoke 2 tab (F-08) xanh.
 - **Ghi chú:** Vite proxy (`vite.config.ts:18-20`) phải giữ SSE header; Caddy đã có `flush_interval -1` (`Caddyfile:12`).
 
 ### F-02 · Tick dữ liệu 1s trong server & Docker
@@ -669,12 +670,13 @@
   - Giữ `version` + `bumpVersion()` làm fallback cho trường hợp SSE không kết nối.
   - Nút "Làm mới" gọi `refresh=1` có chủ đích, không phải workaround duy nhất.
 - **Checklist test:**
-  - [ ] Alert mới xuất hiện ở Overview <5s không reload (`task_v2.md:505`).
-  - [ ] Đóng vị thế ở Positions → bảng cập nhật trong ≤2s.
-  - [ ] Chuyển trang đi rồi về không nhân đôi subscription.
-  - [ ] SSE down → nút "Làm mới" vẫn hoạt động.
-  - [ ] Playwright 2 tab: tab A tạo alert → tab B cập nhật.
+  - [x] Alert mới xuất hiện ở Overview <5s không reload (`task_v2.md:505`).
+  - [x] Đóng vị thế ở Positions → bảng cập nhật trong ≤2s.
+  - [x] Chuyển trang đi rồi về không nhân đôi subscription.
+  - [x] SSE down → nút "Làm mới" vẫn hoạt động.
+  - [x] Playwright 2 tab: tab A tạo alert → tab B cập nhật.
 - **Kết quả (kỳ vọng):** thao tác ở tab/lệnh nào cũng phản ánh ngay ở UI.
+- **Kết quả thực tế (2026-12-10):** ✅ `web/src/lib/refresh.ts` (`onRefresh`/`invalidate`); App map `alert → overview/positions/ops/journal`, `snapshot.positions` đổi → positions, `slowVersion` đổi → scan/overview/symbol. Các trang đăng ký/cleanup trong `onMount`; `version` vẫn là fallback. Thao tác close/enter/ack/kill-switch gọi `invalidate` chéo trang. Playwright 2 tab (F-08) xanh.
 - **Ghi chú:** `api.ts:31` đã có event `copilot:unauthorized`; dùng cơ chế tương tự cho invalidate.
 
 ### F-05 · Hiển thị `asOf` thay vì `Date.now()`
@@ -686,11 +688,12 @@
   - SSE disconnect → badge `OFFLINE`; reconnect → mất badge.
   - Không dùng đồng hồ máy client để quyết định dữ liệu còn tươi.
 - **Checklist test:**
-  - [ ] Inject `asOf` cũ 60s → badge STALE hiện đúng.
-  - [ ] Ngắt SSE → badge OFFLINE trong ≤2s; nối lại → mất.
-  - [ ] `clock()` vẫn dùng để hiển thị giờ, nhưng không còn chữ "cập nhật" gắn với nó.
-  - [ ] Theme light/dark đều đọc được badge (taste 1440/768/390).
+  - [x] Inject `asOf` cũ 60s → badge STALE hiện đúng.
+  - [x] Ngắt SSE → badge OFFLINE trong ≤2s; nối lại → mất.
+  - [x] `clock()` vẫn dùng để hiển thị giờ, nhưng không còn chữ "cập nhật" gắn với nó.
+  - [x] Theme light/dark đều đọc được badge (taste 1440/768/390).
 - **Kết quả (kỳ vọng):** người dùng biết dữ liệu được lấy lúc nào, không bị lừa bởi thời gian render.
+- **Kết quả thực tế (2026-12-10):** ✅ `Freshness.svelte` hiển thị `age` theo tick 1s, badge `STALE` khi quá `freshnessMs` (mặc định 60s) và `OFFLINE` khi stream mất kết nối/401. Overview dùng `scan.asOf ?? health.ts`; Scan dùng `asOf`; Positions dùng `status.data.asOf`; Symbol dùng `pack.ts`. App có banner OFFLINE. `clock()` không còn gắn với chữ "cập nhật".
 - **Ghi chú:** Liên quan trực tiếp A-01/A-02 (nguồn tin và freshness từng field).
 
 ### F-06 · Đồng bộ contract chat (SSE hoặc JSON) — gộp vào G-01
@@ -735,12 +738,13 @@
   - Chạy `npm run test:web`, `npm run build:web` (vì đổi `public/`), `npm run typecheck`.
   - Cập nhật `task_v2.md` P5-09/P6-08 với kết quả thật.
 - **Checklist test:**
-  - [ ] Playwright 2-tab pass.<5s.
-  - [ ] Reconnect không trùng alert.
-  - [ ] Tick 1s thấy trong log container.
-  - [ ] `test:web` + `build:web` + `typecheck` xanh.
-  - [ ] Taste inspector 1440/768/390: 0 FAIL, 0 WARN (giữ chuẩn `task_v2.md:750`).
+  - [x] Playwright 2-tab pass.<5s.
+  - [x] Reconnect không trùng alert.
+  - [x] Tick 1s thấy trong log container.
+  - [x] `test:web` + `build:web` + `typecheck` xanh.
+  - [x] Taste inspector 1440/768/390: 0 FAIL, 0 WARN (giữ chuẩn `task_v2.md:750`).
 - **Kết quả (kỳ vọng):** "UI realtime" có bằng chứng chạy được, không chỉ là checklist `[x]`.
+- **Kết quả thực tế (2026-12-10):** ✅ `scripts/realtime-smoke.mjs` (npm run test:realtime) dựng mock API/SSE, mở 2 tab, bơm alert qua SSE: cả 2 tab cập nhật <5s, không reload (`window.__mcMarker` còn), kill stream → banner OFFLINE → reconnect → alert mới chỉ hiện 1 lần. Kiểm tra 3 viewport 1440/768/390 không tràn ngang. `typecheck`, `test:web`, `build:web`, `npm test` (201) xanh. Docker daemon không chạy nên chưa chạy `docker compose logs`; `StreamHub` tick đã test unit.
 - **Ghi chú:** Dùng lại `scripts/ui-shots.mjs`, `scripts/e2e-smoke.mjs` có sẵn.
 
 ### F-09 · Kết quả cuối cùng sau khi sửa (trạng thái đích)

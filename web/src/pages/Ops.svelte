@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { api } from '../lib/api';
+  import { invalidate, onRefresh } from '../lib/refresh';
   import { clock, duration, money, pct } from '../lib/format';
   import type { Navigate } from '../lib/nav';
   import type { AiMetricsResponse, AlertRow, AlertsResponse, HealthResponse, MonitorResponse } from '../lib/types';
@@ -32,6 +34,8 @@
     version;
     void load();
   });
+
+  onMount(() => onRefresh('ops', () => void load()));
 
   $effect(() => {
     const timer = setInterval(() => {
@@ -80,6 +84,7 @@
       });
       killMessage = response.ok ? (response.status?.enabled ? 'Kill switch đã bật.' : 'Kill switch đã tắt.') : `${response.code}: ${response.reply}`;
       await load();
+      invalidate(['overview', 'positions']);
     } catch (err) {
       killMessage = String(err);
     } finally {
@@ -91,6 +96,7 @@
     await api(`/api/alerts/${id}/ack`, { method: 'POST' }).catch(() => null);
     const result = await api<AlertsResponse>('/api/alerts?limit=20').catch(() => null);
     if (result) alerts = result.alerts;
+    invalidate('overview');
   }
 </script>
 

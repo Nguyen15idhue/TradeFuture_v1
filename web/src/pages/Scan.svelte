@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { api } from '../lib/api';
-  import { clock, compact, money, pct, signedPct } from '../lib/format';
+  import { onRefresh } from '../lib/refresh';
+  import { compact, money, pct, signedPct } from '../lib/format';
+  import Freshness from '../components/Freshness.svelte';
   import type { Navigate } from '../lib/nav';
   import type { ScanResponse, ScanRow } from '../lib/types';
   import Icon from '../components/Icon.svelte';
@@ -33,6 +36,8 @@
     void load(false);
   });
 
+  onMount(() => onRefresh('scan', () => void load(false)));
+
   const filtered = $derived.by(() => {
     const text = query.trim().toUpperCase();
     const list = rows.filter((row) =>
@@ -62,7 +67,7 @@
       rows = result.data?.rows ?? [];
       scanned = result.data?.scanned ?? 0;
       universeTotal = result.data?.total ?? result.data?.universe?.total ?? scanned;
-      at = Date.now();
+      at = result.data?.asOf ?? Date.now();
       visible = 80;
     } catch (err) {
       error = `Không quét được universe: ${String(err)}`;
@@ -89,7 +94,7 @@
       quét <span class="mono">{scanned}</span>
       <span class="sep">·</span>
       {strongCount} đạt ≥6/7
-      {#if at}<span class="sep">·</span> lúc {clock(at)}{/if}
+      {#if at}<span class="sep">·</span> <Freshness asOf={at} label="quét" />{/if}
     </p>
   </div>
   <div class="page-head__actions">

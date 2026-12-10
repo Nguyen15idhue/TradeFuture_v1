@@ -504,7 +504,7 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9
 - **Yêu cầu:** Không buffer; reconnect không trùng.
 - **Checklist:** [x] <5s; [x] reconnect sạch.
 - **Kết quả:** UI realtime.
-- **Ghi chú:** `/api/stream` gửi `ready` ngay, heartbeat 15s; `reply.hijack` + `x-accel-buffering:no`; mỗi connection độc lập.
+- **Ghi chú:** `task_v3` F-01/F-02/F-08: `/api/stream` dùng `StreamHub` tick 1s (`STREAM_TICK_MS`), gửi `ready/snapshot/heartbeat/alert`; UI có `EventSource` singleton + reconnect backoff + dedupe; Playwright 2 tab xanh (`scripts/realtime-smoke.mjs`). Heartbeat 15s cũ đã thay bằng tick 1s.
 
 ### P5-10 · Auth & rate limit
 - **Việc:** Token cho command/API; rate limit.
@@ -593,7 +593,7 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9
 - **Yêu cầu:** Không tự đóng trừ fail-safe.
 - **Checklist:** [x] Alert <5s; [x] không spam.
 - **Kết quả:** Giám sát liên tục.
-- **Ghi chú:** Monitor 15s/lần; SSE đẩy alert ngay khi tạo; `AlertBus` dedupe 5 phút; `MONITOR_ENABLED=false` mặc định.
+- **Ghi chú:** Monitor 15s/lần; SSE đẩy alert ngay khi tạo; `AlertBus` dedupe 5 phút; `MONITOR_ENABLED=false` mặc định. `task_v3` C-01: kill switch chỉ chặn entry, protection loop vẫn chạy.
 
 ### P6-09 · Time stop & checkpoint
 - **Việc:** Đóng khi hết horizon; checkpoint 3h nếu âm.

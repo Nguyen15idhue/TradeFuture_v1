@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { getControlToken } from './lib/api';
+  import { startStream, stopStream, restartStream, subscribeStatus, subscribeStream, getStreamStatus, type StreamStatus, type StreamSnapshot } from './lib/stream';
+  import { invalidate } from './lib/refresh';
   import type { PageId } from './lib/types';
   import type { NavTarget, Navigate } from './lib/nav';
   import type { PlanResponse } from './lib/types';
@@ -50,6 +52,7 @@
   let version = $state(0);
   let theme = $state<'light' | 'dark'>('light');
   let authMissing = $state(!getControlToken());
+  let streamStatus = $state<StreamStatus>(getStreamStatus());
 
   onMount(() => {
     const stored = localStorage.getItem('copilot.theme');
@@ -58,7 +61,39 @@
       authMissing = true;
     };
     window.addEventListener('copilot:unauthorized', onUnauthorized);
-    return () => window.removeEventListener('copilot:unauthorized', onUnauthorized);
+    startStream();
+    const unsubscribeStatus = subscribeStatus((next) => {
+      streamStatus = next;
+      if (next === 'unauthorized') authMissing = true;
+    });
+    let lastPositions = '';
+    let lastSlow = -1;
+    const noteSlow = (version: unknown): void => {
+      if (typeof version !== 'number' || version === lastSlow) return;
+      lastSlow = version;
+      invalidate(['scan', 'overview', 'symbol']);
+    };
+    const unsubscribeStream = subscribeStream((message) => {
+      if (message.type === 'alert') invalidate(['overview', 'positions', 'ops', 'journal']);
+      if (message.type === 'snapshot') {
+        const snapshot = message.data as StreamSnapshot;
+        noteSlow(snapshot.slowVersion);
+        const positions = JSON.stringify(snapshot.positions);
+        if (positions !== lastPositions) {
+          lastPositions = positions;
+          invalidate(['positions']);
+        }
+      }
+      if (message.type === 'heartbeat') {
+        noteSlow((message.data as { slowVersion?: number }).slowVersion);
+      }
+    });
+    return () => {
+      window.removeEventListener('copilot:unauthorized', onUnauthorized);
+      unsubscribeStatus();
+      unsubscribeStream();
+      stopStream();
+    };
   });
 
   $effect(() => {
@@ -82,6 +117,7 @@
   function bumpVersion(): void {
     version += 1;
     authMissing = !getControlToken();
+    restartStream();
   }
 </script>
 
@@ -151,6 +187,11 @@
       <div class="notice auth-banner" role="status">
         <span>Chưa có hoặc sai <code>CONTROL_TOKEN</code> — API trả 401 nên chưa xem được dữ liệu.</span>
         <button class="btn btn--sm" onclick={() => navigate('settings')}>Mở Cài đặt</button>
+      </div>
+    {/if}
+    {#if streamStatus === 'offline'}
+      <div class="notice" role="status">
+        <span>Mất kết nối realtime — dữ liệu có thể cũ. Đang thử lại…</span>
       </div>
     {/if}
 

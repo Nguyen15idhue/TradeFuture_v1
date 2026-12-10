@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { api, getControlToken } from '../lib/api';
+  import { onRefresh } from '../lib/refresh';
   import { dateTime, pct } from '../lib/format';
   import type { Navigate } from '../lib/nav';
   import type { AnalyticsResponse, JournalRow, Metrics } from '../lib/types';
@@ -34,6 +36,8 @@
     version;
     void load();
   });
+
+  onMount(() => onRefresh('journal', () => void load()));
 
   async function load(): Promise<void> {
     loading = true;

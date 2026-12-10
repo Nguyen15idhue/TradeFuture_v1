@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { api } from '../lib/api';
-  import { clock, compact, money, pct, price, signedPct } from '../lib/format';
+  import { onRefresh } from '../lib/refresh';
+  import { compact, money, pct, price, signedPct } from '../lib/format';
+  import Freshness from '../components/Freshness.svelte';
   import type { Navigate } from '../lib/nav';
   import type { CandlesResponse, FactPackView, PlanResponse } from '../lib/types';
   import Icon from '../components/Icon.svelte';
@@ -32,6 +35,8 @@
     symbol;
     void load();
   });
+
+  onMount(() => onRefresh('symbol', () => void load()));
 
   const change24h = $derived.by(() => {
     if (bars.length < 2) return null;
@@ -98,7 +103,7 @@
         {/if}
         <span class="sep">·</span> spread {pct(pack.price.spreadPct, 3)}
         <span class="sep">·</span> {pack.dataEnv} → {pack.execEnv}
-        <span class="sep">·</span> {clock(pack.ts)}
+        <span class="sep">·</span> <Freshness asOf={pack.ts} label="fact pack" />
       {:else if loading}
         Đang tải fact pack…
       {:else}

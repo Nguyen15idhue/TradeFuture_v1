@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { api } from '../lib/api';
+  import { invalidate, onRefresh } from '../lib/refresh';
   import { money, pct, price, signed } from '../lib/format';
+  import Freshness from '../components/Freshness.svelte';
   import type { Navigate } from '../lib/nav';
   import type { AlertRow, AlertsResponse, StatusResponse, StoredPlanView } from '../lib/types';
   import AlertsList from '../components/AlertsList.svelte';
@@ -26,6 +29,8 @@
     version;
     void load();
   });
+
+  onMount(() => onRefresh('positions', () => void load()));
 
   $effect(() => {
     const timer = setInterval(() => (now = Date.now()), 1000);
@@ -87,7 +92,10 @@
       });
       closeResult = response.reply;
       if (!response.ok) error = response.code ?? 'CLOSE_FAILED';
-      else await load();
+      else {
+        await load();
+        invalidate(['journal', 'ops', 'overview']);
+      }
     } catch (err) {
       error = String(err);
     } finally {
@@ -100,6 +108,7 @@
     await api(`/api/alerts/${id}/ack`, { method: 'POST' }).catch(() => null);
     const result = await api<AlertsResponse>('/api/alerts?limit=10').catch(() => null);
     if (result) alerts = result.alerts;
+    invalidate('ops');
   }
 </script>
 
@@ -112,6 +121,8 @@
       {plans.length} plan đang quản lý
       <span class="sep">·</span>
       {algos.length} algo bảo vệ
+      <span class="sep">·</span>
+      <Freshness asOf={status?.data?.asOf ?? null} label="vị thế" />
     </p>
   </div>
   <div class="page-head__actions">

@@ -28,8 +28,8 @@ export interface UniverseResponse {
   at: number;
   dataEnv: string;
   execEnv: string;
-  data: { counts: UniverseCounts; at: number; stale: boolean };
-  exec: { counts: UniverseCounts; at: number; stale: boolean };
+  data: { counts: UniverseCounts; at: number; asOf?: number; stale: boolean };
+  exec: { counts: UniverseCounts; at: number; asOf?: number; stale: boolean };
   diff: {
     missingInExec: string[];
     missingInData: string[];
@@ -59,6 +59,8 @@ export interface ScanResponse {
   ok: boolean;
   reply: string;
   data?: {
+    asOf?: number;
+    stale?: boolean;
     universe?: UniverseCounts;
     scanned: number;
     limit?: number;
@@ -71,6 +73,8 @@ export interface RiskResponse {
   ok: boolean;
   reply: string;
   data?: {
+    asOf?: number;
+    stale?: boolean;
     usedRiskPct: number;
     remainingRiskPct: number;
     positions: number;
@@ -126,7 +130,7 @@ export interface StatusResponse {
   ok: boolean;
   code?: string;
   reply: string;
-  data?: { positions: PositionRow[]; algos: AlgoRow[]; plans: StoredPlanView[] };
+  data?: { asOf?: number; stale?: boolean; positions: PositionRow[]; algos: AlgoRow[]; plans: StoredPlanView[] };
 }
 
 export interface AlertRow {
@@ -143,6 +147,8 @@ export interface AlertRow {
 
 export interface AlertsResponse {
   at: number;
+  asOf?: number;
+  stale?: boolean;
   alerts: AlertRow[];
   error?: string;
 }
