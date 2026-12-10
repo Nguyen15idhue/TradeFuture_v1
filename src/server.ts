@@ -32,6 +32,7 @@ import { NewsService } from './collectors/news.js';
 import { RateLimiter } from './util/rateLimit.js';
 import { SlowClock } from './slowClock.js';
 import { StreamHub } from './realtime.js';
+import { breadthStore } from './breadth.js';
 import type { EnvName } from './config.js';
 
 assertConfig();
@@ -58,6 +59,7 @@ void newsService.refresh();
 const newsTimer = setInterval(() => { void newsService.refresh(); }, config.news.refreshMs);
 newsTimer.unref?.();
 
+const journal = new Journal();
 const factPackService = new FactPackService({
   client: clients[config.dataEnv],
   dataEnv: config.dataEnv,
@@ -65,7 +67,9 @@ const factPackService = new FactPackService({
   universe: universeService,
   correlation: new CorrelationService(clients[config.dataEnv]),
   news: newsService,
-  slowClock
+  slowClock,
+  breadth: () => breadthStore.snapshot(),
+  journal
 });
 
 const plans = new PlanStore(true);
@@ -73,7 +77,6 @@ const scanner = new UniverseScanner(clients[config.dataEnv]);
 const privateClient = privateClientFromEnv();
 const alerts = new AlertBus();
 const killSwitch = new KillSwitch();
-const journal = new Journal();
 const executor = privateClient ? new ExecutionService({ client: privateClient, alerts, journal }) : null;
 const monitor = privateClient
   ? new Monitor({

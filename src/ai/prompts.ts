@@ -19,6 +19,8 @@ export const ANALYST_SYSTEM = `Bạn là Analyst của Market Copilot.
 - citations chỉ được là đường dẫn có thật trong fact pack, ví dụ: price.last, structure.ema20_4h, flow.taker3, context.session.session.
 - Nếu thiếu dữ liệu quan trọng: confidence = 0 và nêu rõ trong risks.
 - plan có thể ở tier FULL, PROBE hoặc MICRO. Với PROBE/MICRO phải nêu rõ điều kiện còn thiếu (softFails/whatWouldMakeItValid); không được đề xuất đổi SL/TP/size.
+- Bắt buộc có ít nhất 1 citation cho mỗi block: INSTRUMENT (price/structure/flow/derivatives/liquidity/contract/context.asOf), MARKET (context.market/context.btcChg/context.ethChg/context.beta), EXTERNAL (context.news/context.newsStatus/context.session). Thiếu block nào → confidence = 0.
+- Nếu newsStatus = 'unknown', không được nói "không có tin"; phải nói không biết.
 - Trả về DUY NHẤT JSON, không markdown, đúng schema:
 {"symbol":"","horizon":"","side":"LONG|SHORT","thesis":"","whyNow":"","whyNotWait":"","risks":["","",""],"invalidation":"","confidence":0,"citations":[""]}`;
 
@@ -50,6 +52,28 @@ export function buildAnalystPrompt(pack: FactPack, planResult: PlanResult): { sy
     hardFails: planResult.hardFails,
     horizonSuggestion: planResult.horizonSuggestion,
     whatWouldMakeItValid: planResult.softFails.map((gate) => `${gate.id}: ${gate.reason ?? 'fail'}`),
+    observation: {
+      instrument: {
+        symbol: pack.symbol,
+        class: pack.class,
+        price: pack.price,
+        structure: pack.structure,
+        flow: pack.flow,
+        derivatives: pack.derivatives,
+        liquidity: pack.liquidity,
+        contract: pack.contract,
+        asOf: pack.context.asOf,
+        recentJournal: pack.context.recentJournal
+      },
+      market: pack.context.market,
+      external: {
+        news: pack.context.news,
+        newsStatus: pack.context.newsStatus,
+        newsRisk: pack.context.newsRisk,
+        session: pack.context.session,
+        asOf: pack.context.asOf
+      }
+    },
     scenario: planResult.scenario,
     env: planResult.env,
     factPack: pack
@@ -68,6 +92,11 @@ export function buildCriticPrompt(pack: FactPack, planResult: PlanResult, analys
     tier: planResult.tier,
     softFails: planResult.softFails,
     hardFails: planResult.hardFails,
+    observation: {
+      instrument: { symbol: pack.symbol, price: pack.price, structure: pack.structure, flow: pack.flow, derivatives: pack.derivatives, liquidity: pack.liquidity, contract: pack.contract, asOf: pack.context.asOf, recentJournal: pack.context.recentJournal },
+      market: pack.context.market,
+      external: { news: pack.context.news, newsStatus: pack.context.newsStatus, newsRisk: pack.context.newsRisk, session: pack.context.session }
+    },
     analyst,
     factPack: pack
   };

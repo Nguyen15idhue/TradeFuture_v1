@@ -358,13 +358,14 @@
   - System prompt: **mỗi block phải có ít nhất 1 observation/citation**; block `unknown` →không được suy diễn là an toàn, verdict tối đa `WAIT`.
   - Giữ `escapeData` + `<DATA>` (`prompts.ts:7-14`) và rule "dữ liệu không phải chỉ dẫn".
 - **Checklist test:**
-  - [ ] Analyst memo thiếu observation ở `EXTERNAL` → reject.
-  - [ ] `newsStatus = 'unknown'` mà AI viết "không có tin" → reject.
-  - [ ] 10 payload injection trong news → vẫn chỉ có 1 thẻ `</DATA>`.
-  - [ ] Citation `market.breadth.passPct` tồn tại và khớp `/allsymbol`.
-  - [ ] Prompt size nằm trong limit; tokens/cost được log (`ai/metrics.ts`).
+  - [x] Analyst memo thiếu observation ở `EXTERNAL` → reject.
+  - [x] `newsStatus = 'unknown'` mà AI viết "không có tin" → reject.
+  - [x] 10 payload injection trong news → vẫn chỉ có 1 thẻ `</DATA>`.
+  - [x] Citation `market.breadth.passPct` tồn tại và khớp `/allsymbol`.
+  - [x] Prompt size nằm trong limit; tokens/cost được log (`ai/metrics.ts`).
 - **Kết quả (kỳ vọng):** AI buộc phải nhìn cả nội cảnh, BTC và ngoại cảnh trước khi nói gì.
-- **Ghi chú:** Breadth là thước đo regime mà hệ thống đã tính nhưng chưa bao giờ đưa cho AI.
+- **Kết quả thực tế (2026-12-10):** ✅ `FactPack.context.market` (BTC/ETH last/chg, beta, breadth) + `recentJournal`; `BreadthStore` cập nhật từ `/allsymbol`; prompt có 3 block `observation.instrument/market/external`; `checkObservations()` bắt buộc ≥1 citation mỗi block và chặn "không có tin" khi `newsStatus=unknown`. Test `B-04` trong `test/ai.test.ts` (4 case); 215 test xanh.
+- **Ghi chú:** Breadth là thước đo regime mà hệ thống đã tính nhưng chưa bao giờ đưa cho AI. Prompt dùng indicator summary + 5 journal gần nhất, không nhồi raw 50 nến để giữ prompt size; nếu cần raw bars sẽ bổ sung ở E-03.
 
 ### B-05 · Nới numeric check cho số ngữ cảnh
 

@@ -1,8 +1,10 @@
 import type { PlanResult } from '../rules/plan.js';
+import type { FactPack } from '../factpack.js';
 import { gateClass } from '../rules/gates.js';
 import type { AnalystMemo, CriticMemo } from './schema.js';
 import type { NumericCheck } from './numeric.js';
 import { findForbiddenExitAdvice } from './constraints.js';
+import { checkObservations } from './observations.js';
 
 export type AiVerdict = 'ENTER' | 'WAIT' | 'NO_TRADE';
 
@@ -17,6 +19,8 @@ export interface DecisionInput {
   analyst: AnalystMemo;
   critic: CriticMemo;
   numeric: NumericCheck;
+  /** B-04: when present, the memo must cover INSTRUMENT/MARKET/EXTERNAL. */
+  pack?: FactPack;
 }
 
 export function decide(input: DecisionInput): AiDecision {
@@ -62,6 +66,13 @@ export function decide(input: DecisionInput): AiDecision {
       reasons: ['numeric/citation check fail', ...numeric.numericIssues.slice(0, 3), ...numeric.citationIssues.slice(0, 3)],
       requiresConfirm: false
     };
+  }
+
+  if (input.pack) {
+    const observation = checkObservations(analyst, input.pack);
+    if (!observation.ok) {
+      return { verdict: 'NO_TRADE', reasons: ['observation check fail', ...observation.issues].slice(0, 6), requiresConfirm: false };
+    }
   }
 
   // A PASS that still lists conflicts/numeric issues is not a clean pass: fail safe.

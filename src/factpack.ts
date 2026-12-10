@@ -14,6 +14,8 @@ import type { EnvName } from './config.js';
 import type { UniverseService } from './universe.js';
 import { checkQuality } from './quality.js';
 import type { SlowClock } from './slowClock.js';
+import type { BreadthSnapshot } from './breadth.js';
+import type { Journal } from './journal.js';
 import { logger } from './util/logger.js';
 
 export const FACT_PACK_SCHEMA = 1;
@@ -75,6 +77,17 @@ export interface FactPack {
     newsRisk: boolean;
     news: NewsItem[];
     newsStatus: NewsStatus;
+    market: {
+      btcLast: number | null;
+      ethLast: number | null;
+      btcChg1h: number;
+      btcChg4h: number;
+      ethChg1h: number;
+      ethChg4h: number;
+      beta: number | null;
+      breadth: BreadthSnapshot | null;
+    };
+    recentJournal: Array<{ kind: string; ts: number; payload: Record<string, unknown> }>;
     /** A-02: freshness timestamp for each source (ms). */
     asOf: { price: number; depth: number | null; funding: number | null; oi: number | null };
   };
@@ -104,6 +117,8 @@ export interface FactPackInput {
   /** A-02: per-source timestamps; defaults to the collector timestamps below. */
   asOf?: { price?: number; depth?: number | null; funding?: number | null; oi?: number | null };
   serverSkewMs?: number;
+  breadth?: BreadthSnapshot | null;
+  recentJournal?: Array<{ kind: string; ts: number; payload: Record<string, unknown> }>;
 }
 
 const stable = (value: unknown): unknown => {
@@ -252,6 +267,17 @@ export function buildFactPack(input: FactPackInput): FactPack {
       newsRisk,
       news,
       newsStatus,
+      market: {
+        btcLast: input.correlation.btcLast ?? null,
+        ethLast: input.correlation.ethLast ?? null,
+        btcChg1h: input.correlation.btcChg1h,
+        btcChg4h: input.correlation.btcChg4h,
+        ethChg1h: input.correlation.ethChg1h,
+        ethChg4h: input.correlation.ethChg4h,
+        beta: input.correlation.beta,
+        breadth: input.breadth ?? null
+      },
+      recentJournal: input.recentJournal ?? [],
       asOf
     },
     contract: input.contract
@@ -295,6 +321,10 @@ export interface FactPackServiceOptions {
   serverSkewMs?: number;
   /** F-03: bump when a fresh slow fact pack is built. */
   slowClock?: SlowClock;
+  /** B-04: last scan breadth for the MARKET block. */
+  breadth?: () => BreadthSnapshot | null;
+  /** B-04: recent journal entries for the INSTRUMENT block. */
+  journal?: Pick<Journal, 'list'>;
 }
 
 export class FactPackService {
@@ -347,6 +377,10 @@ export class FactPackService {
     const newsStatus: NewsStatus = this.options.news?.status?.() ?? 'unknown';
     const newsRisk = this.options.news ? this.options.news.isRisk(now) : true;
     const newsItems = this.options.news?.snapshot?.() ?? [];
+    const recentJournal = this.options.journal
+      ? (await this.options.journal.list({ symbol, limit: 5 }).catch(() => []))
+          .map((entry) => ({ kind: entry.kind, ts: entry.ts, payload: entry.payload }))
+      : [];
 
     const pack = buildFactPack({
       symbol,
@@ -375,6 +409,8 @@ export class FactPackService {
       newsStatus,
       cvd: cvd(aggTrades),
       serverSkewMs,
+      breadth: this.options.breadth?.() ?? null,
+      recentJournal,
       // A-02: /futures/data/openInterestHist timestamps a 5m bucket, not the moment
       // the snapshot was taken. The bucket boundary is routinely 1-5 minutes old,
       // so using it as freshness would mark ~80% of fresh packs as stale_oi.

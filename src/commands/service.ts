@@ -12,6 +12,7 @@ import type { ExecutionService } from '../execution/executor.js';
 import type { KillSwitch } from '../execution/killSwitch.js';
 import type { Journal } from '../journal.js';
 import type { SlowClock } from '../slowClock.js';
+import { breadthStore } from '../breadth.js';
 
 export interface CommandResult {
   ok: boolean;
@@ -137,6 +138,7 @@ export class CommandService {
     const limit = limitArg ? Number(limitArg.split('=')[1]) : snapshot.entries.length;
     const rows = await this.deps.scanner.scan(snapshot.entries, { limit: Number.isFinite(limit) ? limit : snapshot.entries.length, concurrency: 16, hours });
     this.scanCache = { at: now, key, rows, total: snapshot.entries.length };
+    breadthStore.record(rows, hours, now);
     this.deps.slowClock?.bump();
     const top = rows.slice(0, 10).map((row) => `${row.symbol} ${row.side} ${row.pass}/7 fail=${row.fails.join(',') || '-'}`);
     return {

@@ -81,7 +81,7 @@ export async function runAiReview(input: AiReviewInput): Promise<AiReviewResult>
       metrics
     });
 
-    const decision = decide({ planResult: input.planResult, analyst, critic, numeric });
+    const decision = decide({ planResult: input.planResult, analyst, critic, numeric, pack: input.pack });
     const result: AiReviewResult = { decision, analyst, critic, numeric, metrics: metrics.summary() };
     if (input.persistAudit !== false) {
       await audit('ai_review', {

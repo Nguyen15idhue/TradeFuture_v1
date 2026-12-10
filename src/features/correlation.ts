@@ -9,6 +9,8 @@ export interface CorrelationSnapshot {
   ethChg4h: number;
   beta: number | null;
   ts: number;
+  btcLast?: number;
+  ethLast?: number;
 }
 
 export function pctChange(closes: number[], back: number): number | null {
@@ -54,7 +56,9 @@ export function computeCorrelation(symbolBars: Bar[], btcBars: Bar[], ethBars: B
     ethChg1h: pctChange(ethCloses, 1) ?? 0,
     ethChg4h: pctChange(ethCloses, 4) ?? 0,
     beta: beta(symbolCloses, btcCloses, 30),
-    ts
+    ts,
+    btcLast: btcCloses.at(-1),
+    ethLast: ethCloses.at(-1)
   };
 }
 
