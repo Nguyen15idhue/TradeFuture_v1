@@ -479,6 +479,13 @@ export class Monitor {
     for (const algo of planAlgos) {
       try { await this.deps.client.cancelAlgo(stored.plan.symbol, algo.algoId); } catch { /* ignore */ }
     }
+    // D-05: position=0 must leave no algo behind, including algos without clientAlgoId.
+    try {
+      const remaining = await this.deps.client.getOpenAlgos(stored.plan.symbol);
+      for (const algo of remaining) {
+        try { await this.deps.client.cancelAlgo(stored.plan.symbol, algo.algoId); } catch { /* ignore */ }
+      }
+    } catch { /* best effort; next tick's orphan sweep will retry */ }
     stored.status = 'CANCELLED';
     stored.result = reason;
     const entry = stored.plan.entry;

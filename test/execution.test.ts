@@ -177,13 +177,20 @@ test('monitor closes at time stop and removes algos', async () => {
   const id = livePlan(store, target);
   const client = new FakeClient('full');
   client.positions = [position(target.entry, target.entry)];
-  client.algos = [1, 2, 3].map((algoId) => ({ algoId, symbol: 'BTCUSDT', orderType: 'STOP_MARKET', triggerPrice: '0', quantity: '0', algoStatus: 'NEW' }));
+  client.algos = [
+    { algoId: 1, symbol: 'BTCUSDT', orderType: 'STOP_MARKET', triggerPrice: '0', quantity: '0', algoStatus: 'NEW', clientAlgoId: `${id}-sl`.slice(0, 32) },
+    { algoId: 2, symbol: 'BTCUSDT', orderType: 'TAKE_PROFIT_MARKET', triggerPrice: '0', quantity: '0', algoStatus: 'NEW', clientAlgoId: `${id}-tp1`.slice(0, 32) },
+    { algoId: 3, symbol: 'BTCUSDT', orderType: 'TAKE_PROFIT_MARKET', triggerPrice: '0', quantity: '0', algoStatus: 'NEW', clientAlgoId: `${id}-tp2`.slice(0, 32) },
+    { algoId: 4, symbol: 'BTCUSDT', orderType: 'STOP_MARKET', triggerPrice: '0', quantity: '0', algoStatus: 'NEW', clientAlgoId: 'orphan-no-plan' }
+  ];
   const alerts = new AlertBus(() => now, 5000, fakeDb);
   const monitor = new Monitor({ client, plans: store, alerts, killSwitch: new KillSwitch(), now: () => now });
   const result = await monitor.tick();
   assert.ok(result.actions.some((action) => action.startsWith('TIME_STOP')));
   assert.equal(store.get(id)?.status, 'CANCELLED');
   assert.equal(client.closed, 1);
+  assert.equal(client.cancelled, 4);
+  assert.equal(client.algos.length, 0);
 });
 
 test('monitor keeps position and SL/TP alive when close fails', async () => {

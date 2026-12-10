@@ -540,11 +540,12 @@
   - Đóng thành công → cancel mọi algo theo `clientAlgoId` của plan, rồi cancel orphan còn lại.
   - `Position = 0` → cancel **mọi** algo của symbol (lỗi orphan từng xảy ra 2 lần).
 - **Checklist test:**
-  - [ ] closePosition throw → SL/TP còn, plan status không đổi.
-  - [ ] Close OK → 0 algo của plan, 0 orphan symbol.
-  - [ ] Orphan algo không có clientAlgoId → vẫn bị cancel theo symbol.
-  - [ ] Journal `trade_closed` có đủ field A-04.
+  - [x] closePosition throw → SL/TP còn, plan status không đổi.
+  - [x] Close OK → 0 algo của plan, 0 orphan symbol.
+  - [x] Orphan algo không có clientAlgoId → vẫn bị cancel theo symbol.
+  - [x] Journal `trade_closed` có đủ field A-04.
 - **Kết quả (kỳ vọng):** không lặp lại lỗi algo mồ côi (SOL, BNB).
+- **Kết quả thực tế (2026-12-11):** ✅ `closePlan` cancel theo `clientAlgoId` của plan rồi quét `getOpenAlgos(symbol)` lần nữa để cancel mọi algo còn lại; close fail giữ nguyên SL/TP và status `ENTERED_LIVE`. Test `monitor closes at time stop and removes algos` (4 algo, gồm 1 orphan → 0 còn lại); 268 test xanh.
 - **Ghi chú:** Không retry mù lệnh đóng (`task_v2.md:528`).
 
 ---
