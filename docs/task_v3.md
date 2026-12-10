@@ -988,13 +988,14 @@
   - Ngưỡng confidence: `FULL` ≥70, `PROBE` ≥70, `MICRO` ≥**80**.
   - Critic vẫn VETO được; numeric check giữ nguyên; AI không đổi SL/TP/size.
 - **Checklist test:**
-  - [ ] 6/7 @12h → AI được gọi, decision có thể `ENTER`.
-  - [ ] 5/7 @12h, confidence 75 → `NO_TRADE`; confidence 85 + critic PASS → `ENTER`.
-  - [ ] AI trả số bịa → reject (numeric).
-  - [ ] Critic VETO → `NO_TRADE`.
-  - [ ] AI unavailable → `NO_TRADE`, không crash.
-  - [ ] AI đề xuất đổi SL/TP → reject.
+  - [x] 6/7 @12h → AI được gọi, decision có thể `ENTER`.
+  - [x] 5/7 @12h, confidence 75 → `NO_TRADE`; confidence 85 + critic PASS → `ENTER`.
+  - [x] AI trả số bịa → reject (numeric).
+  - [x] Critic VETO → `NO_TRADE`.
+  - [x] AI unavailable → `NO_TRADE`, không crash.
+  - [x] AI đề xuất đổi SL/TP → reject.
 - **Kết quả (kỳ vọng):** AI thực sự tham gia phản biện thay vì chỉ đóng dấu lên kèo đã pass.
+- **Kết quả thực tế (2026-12-10):** ✅ `runAiReview` chỉ early-return khi `tier=NO_TRADE`; `decide` chỉ chặn hard gate, cho phép PROBE ở confidence ≥70 và MICRO ≥80; prompt có `tier/softFails/whatWouldMakeItValid`. AI không thể đổi SL/TP/size (schema + test). Test `H-04` trong `test/ai.test.ts` (5 case); 210 test xanh.
 - **Ghi chú:** sửa cả `runAiReview` (`ai/index.ts:37`) và `decide` (`ai/decision.ts:28-35`).
 
 ### H-05 · Scan theo horizon (bỏ hardcode 4-8h)

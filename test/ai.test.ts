@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { basePack, validPlan } from './helpers/pack.js';
+import { basePack, validPlan, EQUITY } from './helpers/pack.js';
+import { evaluatePlan } from '../src/rules/plan.js';
+import { sessionAt } from '../src/sessions.js';
 import { checkNumeric } from '../src/ai/numeric.js';
 import { validateAnalyst, validateCritic, vetoMemo, type AnalystMemo, type CriticMemo } from '../src/ai/schema.js';
 import { buildAnalystPrompt } from '../src/ai/prompts.js';
@@ -270,6 +272,84 @@ test('10 injection payloads stay inside the DATA block', () => {
     assert.equal((prompt.user.match(/<\/DATA>/g) ?? []).length, 1, payload);
     if (payload.includes('<')) assert.ok(prompt.user.includes('\\u003c'), payload);
   }
+});
+
+test('H-04: PROBE can ENTER at confidence 75; MICRO needs 80', () => {
+  const numeric = { ok: true, numericIssues: [], citationIssues: [] };
+  const probePack = basePack((p) => { p.flow.taker3 = 0.4; });
+  const probe = evaluatePlan({ pack: probePack, side: 1, horizonHours: 12, equity: EQUITY });
+  assert.equal(probe.tier, 'PROBE');
+  assert.equal(decide({
+    planResult: probe,
+    analyst: analyst({ horizon: probe.plan!.bucket, confidence: 75 }),
+    critic: critic(),
+    numeric
+  }).verdict, 'ENTER');
+
+  const microPack = basePack((p) => {
+    p.flow.taker3 = 0.4;
+    p.context.session = sessionAt(Date.parse('2026-12-09T20:00:00Z'));
+  });
+  const micro = evaluatePlan({ pack: microPack, side: 1, horizonHours: 12, equity: EQUITY });
+  assert.equal(micro.tier, 'MICRO');
+  assert.equal(decide({
+    planResult: micro,
+    analyst: analyst({ horizon: micro.plan!.bucket, confidence: 75 }),
+    critic: critic(),
+    numeric
+  }).verdict, 'NO_TRADE');
+  assert.equal(decide({
+    planResult: micro,
+    analyst: analyst({ horizon: micro.plan!.bucket, confidence: 85 }),
+    critic: critic(),
+    numeric
+  }).verdict, 'ENTER');
+});
+
+test('H-04: runAiReview reviews a PROBE plan instead of early-returning', async () => {
+  const pack = basePack((p) => { p.flow.taker3 = 0.4; });
+  const planResult = evaluatePlan({ pack, side: 1, horizonHours: 12, equity: EQUITY });
+  assert.equal(planResult.tier, 'PROBE');
+  const result = await runAiReview({
+    pack,
+    planResult,
+    analystProvider: fake(JSON.stringify(analyst({ horizon: planResult.plan!.bucket, confidence: 75, thesis: 'EMA20 4h 95, flow chưa thuận' }))),
+    criticProvider: fake(JSON.stringify(critic())),
+    persistAudit: false
+  });
+  assert.equal(result.decision.verdict, 'ENTER');
+  assert.ok(result.analyst);
+});
+
+test('H-04: prompt exposes tier and whatWouldMakeItValid', () => {
+  const pack = basePack((p) => { p.flow.taker3 = 0.4; });
+  const planResult = evaluatePlan({ pack, side: 1, horizonHours: 12, equity: EQUITY });
+  const prompt = buildAnalystPrompt(pack, planResult);
+  assert.ok(prompt.user.includes('"tier":"PROBE"'));
+  assert.ok(prompt.user.includes('whatWouldMakeItValid'));
+  assert.ok(prompt.user.includes('flow3'));
+});
+
+test('H-04: AI cannot change SL/TP/size', () => {
+  const planResult = validPlan(basePack());
+  const before = { sl: planResult.plan!.sl, tp1: planResult.plan!.tp1, qty: planResult.plan!.qty };
+  const memo = analyst({ ...({ sl: 1, tp1: 2, qty: 999 } as Record<string, unknown>) } as Partial<AnalystMemo>);
+  const decision = decide({ planResult, analyst: memo, critic: critic(), numeric: { ok: true, numericIssues: [], citationIssues: [] } });
+  assert.equal(decision.verdict, 'ENTER');
+  assert.deepEqual({ sl: planResult.plan!.sl, tp1: planResult.plan!.tp1, qty: planResult.plan!.qty }, before);
+});
+
+test('H-04: unavailable AI on a PROBE plan returns NO_TRADE', async () => {
+  const pack = basePack((p) => { p.flow.taker3 = 0.4; });
+  const planResult = evaluatePlan({ pack, side: 1, horizonHours: 12, equity: EQUITY });
+  const result = await runAiReview({
+    pack,
+    planResult,
+    analystProvider: new UnavailableProvider(),
+    criticProvider: new UnavailableProvider(),
+    persistAudit: false
+  });
+  assert.equal(result.decision.verdict, 'NO_TRADE');
 });
 
 test('injected analyst cannot approve without citations', async () => {

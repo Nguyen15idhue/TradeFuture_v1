@@ -34,7 +34,7 @@ export async function runAiReview(input: AiReviewInput): Promise<AiReviewResult>
   const metrics = input.metrics ?? aiMetrics;
   const timeoutMs = input.timeoutMs ?? 20_000;
 
-  if (!input.planResult.valid || !input.planResult.plan) {
+  if (!input.planResult.valid || !input.planResult.plan || input.planResult.tier === 'NO_TRADE') {
     return {
       decision: { verdict: 'NO_TRADE', reasons: ['plan không hợp lệ', ...input.planResult.reasons.slice(0, 4)], requiresConfirm: false },
       metrics: metrics.summary()

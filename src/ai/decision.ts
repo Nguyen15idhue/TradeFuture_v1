@@ -1,4 +1,5 @@
 import type { PlanResult } from '../rules/plan.js';
+import { gateClass } from '../rules/gates.js';
 import type { AnalystMemo, CriticMemo } from './schema.js';
 import type { NumericCheck } from './numeric.js';
 import { findForbiddenExitAdvice } from './constraints.js';
@@ -26,11 +27,11 @@ export function decide(input: DecisionInput): AiDecision {
     return { verdict: 'NO_TRADE', reasons: ['plan không hợp lệ', ...planResult.reasons.slice(0, 4)], requiresConfirm: false };
   }
 
-  const failed = planResult.gates.filter((gate) => !gate.pass);
-  if (failed.length > 0) {
+  const hardFailed = planResult.gates.filter((gate) => !gate.pass && gateClass(gate.id) !== 'soft');
+  if (hardFailed.length > 0) {
     return {
       verdict: 'NO_TRADE',
-      reasons: ['gate fail', ...failed.map((gate) => `${gate.id}: ${gate.reason ?? 'fail'}`)].slice(0, 6),
+      reasons: ['hard gate fail', ...hardFailed.map((gate) => `${gate.id}: ${gate.reason ?? 'fail'}`)].slice(0, 6),
       requiresConfirm: false
     };
   }
@@ -80,13 +81,17 @@ export function decide(input: DecisionInput): AiDecision {
   if (analyst.confidence < 50) {
     return { verdict: 'NO_TRADE', reasons: [`confidence ${analyst.confidence} < 50`], requiresConfirm: false };
   }
+  // H-04: MICRO needs ≥80 and is rejected below it; FULL/PROBE may WAIT at 50–69.
+  if (planResult.tier === 'MICRO' && analyst.confidence < 80) {
+    return { verdict: 'NO_TRADE', reasons: [`confidence ${analyst.confidence} < 80 (MICRO)`], requiresConfirm: false };
+  }
   if (analyst.confidence < 70) {
     return { verdict: 'WAIT', reasons: [`confidence ${analyst.confidence} < 70`], requiresConfirm: false };
   }
 
   return {
     verdict: 'ENTER',
-    reasons: [`gates ${planResult.gates.length}/${planResult.gates.length} pass`, `confidence ${analyst.confidence}`, 'critic PASS'],
+    reasons: [`tier ${planResult.tier}`, `softFails ${planResult.softFails.length}`, `confidence ${analyst.confidence}`, 'critic PASS'],
     requiresConfirm: true
   };
 }
