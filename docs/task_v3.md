@@ -320,12 +320,13 @@
   - `q` **chỉ** dùng cho tier `FULL`. Tier `PROBE`/`MICRO` lấy cap tuyệt đối từ **H-03**, không nhân thêm `q` (tránh giảm size hai lần).
   - Cùng một kèo "hoàn hảo" ở crypto 4–8h và 1–4h phải có `q` nhất quán.
 - **Checklist test:**
-  - [ ] Stop 0,3% → risk ≤0,6% (giữ nguyên golden case `task_v2.md:291`).
-  - [ ] DD 6% → ×0,5; DD 12% → 0; 4 lệnh → block; portfolio 2,9% → block.
-  - [ ] `q` thay đổi đúng khi `softPass` thay đổi.
-  - [ ] `q = 1,0` ở mọi ruleset khi full pass (không còn 0,9375).
-  - [ ] Tier `PROBE`/`MICRO` không bị nhân thêm `q` (chỉ áp cap H-03).
+  - [x] Stop 0,3% → risk ≤0,6% (giữ nguyên golden case `task_v2.md:291`).
+  - [x] DD 6% → ×0,5; DD 12% → 0; 4 lệnh → block; portfolio 2,9% → block.
+  - [x] `q` thay đổi đúng khi `softPass` thay đổi.
+  - [x] `q = 1,0` ở mọi ruleset khi full pass (không còn 0,9375).
+  - [x] Tier `PROBE`/`MICRO` không bị nhân thêm `q` (chỉ áp cap H-03).
 - **Kết quả (kỳ vọng):** risk engine phản ánh đúng chất lượng kèo; không còn biến trang trí.
+- **Kết quả thực tế (2026-12-10):** ✅ `computeRisk` nhận `softPass/softTotal/tier`; `q = 0,5 + 0,5×(softPass/softTotal)` cho `FULL`, `q = 1` cho `PROBE/MICRO`; base plan full pass giờ risk 1,0% (trước 0,9375%). Test `B-02` trong `test/rules.test.ts`; 205 test xanh.
 - **Ghi chú:** Phụ thuộc B-01. Không đổi cap 200% notional / 50% margin / 3% portfolio (`rules.v2.json:10-21`). **Risk cap theo tier là của H-03**, không định nghĩa lại ở đây. `BOUNCE_RECLAIM` có risk cap riêng **0,5–0,75%** (P-03); đây là cap risk%, không phải cap notional/margin/portfolio.
 
 ### B-03 · Scout mode: AI xếp hạng kèo 5/7–6/7
@@ -951,12 +952,13 @@
   - Hard gate fail → `NO_TRADE` bất kể đếm.
   - `corePass` được dùng thật; trả `softFails[]` kèm `id/value/reason`.
 - **Checklist test:**
-  - [ ] 7/7 @12h → `FULL`; 6/7 @12h → `PROBE`; 5/7 @12h có `trend4` → `MICRO`.
-  - [ ] 5/7 @12h fail `trend4` và không phải bounce → `NO_TRADE`.
-  - [ ] 6/7 @24h → `NO_TRADE`; 5/7 @24h → `NO_TRADE`.
-  - [ ] `cost` fail → `NO_TRADE` ở mọi horizon.
-  - [ ] Cùng symbol: `--hours=12` cho `PROBE`, `--hours=24` cho `NO_TRADE`.
+  - [x] 7/7 @12h → `FULL`; 6/7 @12h → `PROBE`; 5/7 @12h có `trend4` → `MICRO`.
+  - [x] 5/7 @12h fail `trend4` và không phải bounce → `NO_TRADE`.
+  - [x] 6/7 @24h → `NO_TRADE`; 5/7 @24h → `NO_TRADE`.
+  - [x] `cost` fail → `NO_TRADE` ở mọi horizon.
+  - [x] Cùng symbol: `--hours=12` cho `PROBE`, `--hours=24` cho `NO_TRADE`.
 - **Kết quả (kỳ vọng):** 5/7 và 6/7 có đường vào ở ≤12h; >12h vẫn phải 7/7 đúng như yêu cầu.
+- **Kết quả thực tế (2026-12-10):** ✅ `tierFor()` trong `src/rules/plan.ts`; `evaluatePlan` trả plan cho `FULL/PROBE/MICRO` và `NO_TRADE` khi hard fail/scenario block. `TradePlan.tier` được lưu; `PlanResult.tier/softFails/hardFails/horizonSuggestion` đầy đủ. Test `H-02` trong `test/rules.test.ts`; 205 test xanh.
 - **Ghi chú:** **Hệ quả cần biết:** 7/7 chỉ ~0,2% (`gate-scan-all.json` 1/479), nên >12h gần như **không bao giờ có lệnh**. Đây là lựa chọn kỷ luật, không phải bug.
 
 ### H-03 · Risk cap theo tier
@@ -968,12 +970,13 @@
   - `MICRO`: cap **0,25%** (bounce giữ cap riêng 0,5–0,75% theo P-03 khi ở tier `FULL`).
   - Cap theo tier áp **sau** `q`; không nhân `q` thêm lần nữa.
 - **Checklist test:**
-  - [ ] 6/7 @12h → `riskPct ≤ 0,5`.
-  - [ ] 5/7 @12h → `riskPct ≤ 0,25`.
-  - [ ] 7/7 stop 1,4% → 1,0% như cũ.
-  - [ ] Golden case risk cũ không đổi (`task_v2.md:291`).
-  - [ ] Không vi phạm cap 200% notional / 50% margin / 3% portfolio / 4 lệnh.
+  - [x] 6/7 @12h → `riskPct ≤ 0,5`.
+  - [x] 5/7 @12h → `riskPct ≤ 0,25`.
+  - [x] 7/7 stop 1,4% → 1,0% như cũ.
+  - [x] Golden case risk cũ không đổi (`task_v2.md:291`).
+  - [x] Không vi phạm cap 200% notional / 50% margin / 3% portfolio / 4 lệnh.
 - **Kết quả (kỳ vọng):** size phản ánh chất lượng kèo và horizon; không có lệnh "5/7 mà size full".
+- **Kết quả thực tế (2026-12-10):** ✅ `computeRisk` cap sau `q`: `PROBE ≤0,5%`, `MICRO ≤0,25%`; `FULL` giữ công thức. Test `H-03` trong `test/rules.test.ts` (stop 1,4% → 1,0%, PROBE/MICRO caps, notional/margin caps); 205 test xanh.
 - **Ghi chú:** gộp với B-02; B-02 lo `q`, H-03 lo cap tier.
 
 ### H-04 · Cho AI thấy kèo 5/7–6/7

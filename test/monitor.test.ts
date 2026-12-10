@@ -33,6 +33,7 @@ const plan = (overrides: Partial<TradePlan> = {}): TradePlan => ({
   timeStop: NOW + 10 * 3_600_000,
   expiresAt: NOW + 5 * 60_000,
   probe: false,
+  tier: 'FULL',
   fundingCostR: 0,
   ...overrides
 });

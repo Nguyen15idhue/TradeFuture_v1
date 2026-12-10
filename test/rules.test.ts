@@ -129,9 +129,10 @@ test('funding within 10 minutes is blocked automatically from the fact pack', ()
 });
 
 test('invalid evaluations never return a plan', () => {
-  const result = plan(pack((p) => { p.flow.taker3 = 0.4; }));
+  const result = plan(pack((p) => { p.structure.swing6 = { low: 99.7, high: 101 }; }));
   assert.equal(result.valid, false);
   assert.equal(result.plan, null);
+  assert.ok(result.hardFails.some((gate) => gate.id === 'cost'));
 });
 
 test('env guard blocks non-tradeable and stale filters, probes uncalibrated symbols', () => {
@@ -187,11 +188,12 @@ test('base plan is valid and sized by risk', () => {
   assert.ok(result.plan!.qty > 0);
   assert.ok(result.plan!.notional <= EQUITY * 2);
   assert.ok(result.plan!.margin <= EQUITY * 0.5);
-  // 8h falls in 4-8h: no `sess` gate → corePass 7 → q = 0.9375.
-  assert.ok(Math.abs(result.plan!.riskPct - 0.9375) < 1e-9);
+  // 8h falls in 4-8h: no `sess` gate; full soft pass → q = 1.0.
+  assert.ok(Math.abs(result.plan!.riskPct - 1.0) < 1e-9);
+  assert.equal(result.tier, 'FULL');
 });
 
-test('BNB 2026-12-09 short is blocked by magnet and correlation', () => {
+test('BNB 2026-12-09 short is a soft-fail PROBE, not a hard block', () => {
   const bnb = pack((p) => {
     p.symbol = 'BNBUSDT';
     p.price = { last: 447.66, mark: 447.7, bid: 447.65, ask: 447.67, spreadPct: 0.004 };
@@ -210,8 +212,10 @@ test('BNB 2026-12-09 short is blocked by magnet and correlation', () => {
     p.context.session = sessionAt(Date.parse('2026-12-09T10:00:00Z'));
   });
   const result = plan(bnb, 8, -1);
-  assert.equal(result.valid, false);
-  // Crypto rulesets do not include the magnet gate; the BNB case is blocked by correlation.
+  assert.equal(result.valid, true);
+  assert.equal(result.tier, 'PROBE');
+  assert.ok((result.plan?.riskPct ?? 1) <= 0.5 + 1e-9);
+  // Crypto rulesets do not include the magnet gate; the BNB case fails correlation (soft).
   assert.equal(result.gates.find((gate) => gate.id === 'corr')?.pass, false);
   assert.ok(result.reasons.some((reason) => reason.startsWith('corr')));
 });
@@ -260,8 +264,9 @@ test('B-01: every gate is classified hard/soft/horizon', () => {
 
 test('B-01: a soft-only failure is PROBE with softFails details', () => {
   const result = plan(pack((p) => { p.flow.taker3 = 0.4; }));
-  assert.equal(result.valid, false);
+  assert.equal(result.valid, true);
   assert.equal(result.tier, 'PROBE');
+  assert.ok((result.plan?.riskPct ?? 1) <= 0.5 + 1e-9);
   assert.equal(result.softFails.length, 1);
   assert.equal(result.softFails[0]?.id, 'flow3');
   assert.equal(result.softFails[0]?.value, 0.4);
@@ -343,16 +348,74 @@ test('H-01: 12h uses the measured 12h row; 10h rounds up to 12h', () => {
   assert.equal(reachFor('tradfi', '8-24h', 12).tp1Max, 1.74);
 });
 
+test('H-02: tier table by horizon and soft-fail count', () => {
+  const full = plan(pack(), 12);
+  assert.equal(full.tier, 'FULL');
+  assert.equal(full.valid, true);
+
+  const one = plan(pack((p) => { p.flow.taker3 = 0.4; }), 12);
+  assert.equal(one.tier, 'PROBE');
+  assert.ok((one.plan?.riskPct ?? 1) <= 0.5 + 1e-9);
+
+  const two = plan(pack((p) => {
+    p.flow.taker3 = 0.4;
+    p.context.session = sessionAt(Date.parse('2026-12-09T20:00:00Z'));
+  }), 12);
+  assert.equal(two.tier, 'MICRO');
+  assert.ok((two.plan?.riskPct ?? 1) <= 0.25 + 1e-9);
+
+  const twoBadTrend = plan(pack((p) => { p.structure.ema20_4h = 101; p.flow.taker3 = 0.4; }), 12);
+  assert.equal(twoBadTrend.tier, 'NO_TRADE');
+  assert.equal(twoBadTrend.valid, false);
+
+  const one24 = plan(pack((p) => { p.flow.taker3 = 0.4; }), 24);
+  assert.equal(one24.tier, 'NO_TRADE');
+  assert.equal(one24.valid, false);
+
+  const two24 = plan(pack((p) => {
+    p.flow.taker3 = 0.4;
+    p.context.session = sessionAt(Date.parse('2026-12-09T20:00:00Z'));
+  }), 24);
+  assert.equal(two24.tier, 'NO_TRADE');
+});
+
+test('H-03: FULL keeps the formula; PROBE/MICRO are capped', () => {
+  const wide = pack((p) => { p.structure.swing6 = { low: 98.89, high: 101 }; });
+  const full = plan(wide, 8);
+  assert.equal(full.tier, 'FULL');
+  assert.ok(Math.abs(full.plan!.riskPct - 1.0) < 1e-9);
+
+  const probe = plan(pack((p) => { p.flow.taker3 = 0.4; }), 12);
+  assert.ok((probe.plan?.riskPct ?? 1) <= 0.5 + 1e-9);
+
+  const micro = plan(pack((p) => {
+    p.flow.taker3 = 0.4;
+    p.context.session = sessionAt(Date.parse('2026-12-09T20:00:00Z'));
+  }), 12);
+  assert.ok((micro.plan?.riskPct ?? 1) <= 0.25 + 1e-9);
+  assert.ok(micro.plan!.notional <= EQUITY * 2);
+  assert.ok(micro.plan!.margin <= EQUITY * 0.5);
+});
+
+test('B-02: q uses actual soft gates and is 1.0 on full pass', () => {
+  const full = computeRisk({ stopPct: 1, atr1hPct: 1, corePass: 3, softPass: 3, softTotal: 3, tier: 'FULL', equity: EQUITY });
+  assert.ok(Math.abs(full.riskPct - 1.0) < 1e-9);
+  const partial = computeRisk({ stopPct: 1, atr1hPct: 1, corePass: 1, softPass: 1, softTotal: 3, tier: 'FULL', equity: EQUITY });
+  assert.ok(Math.abs(partial.riskPct - 2 / 3) < 1e-6);
+  const probe = computeRisk({ stopPct: 1, atr1hPct: 1, corePass: 1, softPass: 1, softTotal: 3, tier: 'PROBE', equity: EQUITY });
+  assert.ok(Math.abs(probe.riskPct - 0.5) < 1e-9);
+});
+
 test('30 golden cases', () => {
   const cases: Array<{ name: string; patch?: (p: FactPack) => void; side?: 1 | -1; hours?: number; valid: boolean; fail?: string; scenario?: boolean }> = [
     { name: 'base long', valid: true },
-    { name: 'trend mixed', patch: (p) => { p.structure.ema20_4h = 101; }, valid: false, fail: 'trend4' },
-    { name: 'flow low', patch: (p) => { p.flow.taker3 = 0.4; }, valid: false, fail: 'flow3' },
+    { name: 'trend mixed', patch: (p) => { p.structure.ema20_4h = 101; }, valid: true, fail: 'trend4' },
+    { name: 'flow low', patch: (p) => { p.flow.taker3 = 0.4; }, valid: true, fail: 'flow3' },
     { name: 'cost tight stop', patch: (p) => { p.structure.swing6 = { low: 99.7, high: 101 }; }, valid: false, fail: 'cost' },
     { name: 'reach 2h', hours: 2, valid: false, fail: 'reach' },
     { name: 'rr tight 4-8h', patch: (p) => { p.structure.swing6 = { low: 99.9, high: 101 }; }, valid: false, fail: 'rr' },
-    { name: 'corr down', patch: (p) => { p.context.btcChg1h = -1; }, valid: false, fail: 'corr' },
-    { name: 'session late', hours: 12, patch: (p) => { p.context.session = sessionAt(Date.parse('2026-12-09T20:00:00Z')); }, valid: false, fail: 'sess' },
+    { name: 'corr down', patch: (p) => { p.context.btcChg1h = -1; }, valid: true, fail: 'corr' },
+    { name: 'session late', hours: 12, patch: (p) => { p.context.session = sessionAt(Date.parse('2026-12-09T20:00:00Z')); }, valid: true, fail: 'sess' },
     { name: 'low vol', patch: (p) => { p.structure.atr1hPct = 0.2; }, valid: false, scenario: true },
     { name: 'news', patch: (p) => { p.context.newsRisk = true; }, valid: false, scenario: true },
     { name: 'gap', valid: false, scenario: true },
@@ -368,11 +431,11 @@ test('30 golden cases', () => {
     { name: 'probe used', hours: 2, valid: false, scenario: true },
     { name: 'tradfi valid', patch: (p) => { p.class = 'tradfi'; p.structure.ema20_4h = 99.5; p.structure.ema50_4h = 98; p.structure.atr4h = 1; }, valid: true },
     { name: 'tradfi off-hours', patch: (p) => { p.class = 'tradfi'; p.context.session = sessionAt(Date.parse('2026-12-12T15:00:00Z')); }, valid: false, scenario: true },
-    { name: 'tradfi mag0', patch: (p) => { p.class = 'tradfi'; }, valid: false, fail: 'mag0' },
+    { name: 'tradfi mag0', patch: (p) => { p.class = 'tradfi'; }, valid: true, fail: 'mag0' },
     { name: 'tradfi mag03', patch: (p) => { p.class = 'tradfi'; p.structure.ema20_4h = 99.5; p.structure.ema50_4h = 98; p.structure.atr4h = 1; p.structure.swing6 = { low: 99.5, high: 101 }; }, hours: 4, valid: false, fail: 'mag03' },
     { name: 'tradfi low vol', patch: (p) => { p.class = 'tradfi'; p.structure.ema20_4h = 99.5; p.structure.ema50_4h = 98; p.structure.atr4h = 1; p.structure.atr1hPct = 0.2; }, valid: false, fail: 'vol' },
     { name: 'short base', side: -1, patch: (p) => { p.structure.ema20_4h = 105; p.structure.ema50_4h = 110; p.structure.ema20_1h = 101; p.structure.ema50_1h = 102; p.structure.swing6 = { low: 99, high: 101 }; p.flow.taker3 = 0.4; p.context.btcChg1h = -0.5; p.context.ethChg1h = -0.4; }, valid: true },
-    { name: 'short corr', side: -1, patch: (p) => { p.structure.ema20_4h = 105; p.structure.ema50_4h = 110; p.structure.ema20_1h = 101; p.structure.ema50_1h = 102; p.structure.swing6 = { low: 99, high: 101 }; p.flow.taker3 = 0.4; p.context.btcChg1h = 1; }, valid: false, fail: 'corr' },
+    { name: 'short corr', side: -1, patch: (p) => { p.structure.ema20_4h = 105; p.structure.ema50_4h = 110; p.structure.ema20_1h = 101; p.structure.ema50_1h = 102; p.structure.swing6 = { low: 99, high: 101 }; p.flow.taker3 = 0.4; p.context.btcChg1h = 1; }, valid: true, fail: 'corr' },
     { name: 'min notional', patch: (p) => { p.contract!.minNotional = 1_000_000; }, valid: false },
     { name: 'no contract', patch: (p) => { p.contract = null; }, valid: false }
   ];

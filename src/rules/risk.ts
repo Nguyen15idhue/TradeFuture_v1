@@ -9,6 +9,11 @@ export interface RiskInput {
   consecutiveLosses?: number;
   portfolioRiskPct?: number;
   openPositions?: number;
+  /** B-02: soft gates actually present in this rule set. */
+  softPass?: number;
+  softTotal?: number;
+  /** H-03: tier cap applied after q; PROBE 0.5%, MICRO 0.25%. */
+  tier?: 'FULL' | 'PROBE' | 'MICRO' | 'NO_TRADE';
 }
 
 export interface RiskResult {
@@ -24,7 +29,10 @@ const clamp = (value: number, min: number, max: number): number => Math.min(max,
 export function computeRisk(input: RiskInput): RiskResult {
   const reasons: string[] = [];
   const base = Math.min(RULES.risk.maxPct, 2 * input.stopPct);
-  const q = 0.5 + 0.5 * (input.corePass / 8);
+  const softTotal = Math.max(1, input.softTotal ?? 8);
+  const softPass = input.softPass ?? input.corePass;
+  // B-02: PROBE/MICRO get an absolute cap later; q must not shrink them twice.
+  const q = input.tier && input.tier !== 'FULL' ? 1 : 0.5 + 0.5 * (softPass / softTotal);
   const v = clamp(1.2 / Math.max(0.1, input.atr1hPct), 0.5, 1.0);
 
   let d = 1;
@@ -49,6 +57,9 @@ export function computeRisk(input: RiskInput): RiskResult {
 
   let riskPct = clamp(base * q * v * d, RULES.risk.minPct, RULES.risk.maxPct);
   if (d === 0) riskPct = 0;
+  // H-03: tier cap is applied after q and before portfolio/position caps.
+  const tierCap = input.tier === 'PROBE' ? 0.5 : input.tier === 'MICRO' ? 0.25 : RULES.risk.maxPct;
+  riskPct = Math.min(riskPct, tierCap);
 
   const used = input.portfolioRiskPct ?? 0;
   const remaining = RULES.risk.maxPortfolioPct - used;

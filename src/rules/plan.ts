@@ -57,6 +57,8 @@ export interface PlanRequest {
   gap?: boolean;
   probeCountToday?: number;
   env?: EnvGuardInput;
+  /** P-03: trend is the default; BOUNCE_RECLAIM has its own gate set. */
+  playbook?: 'TREND' | 'BOUNCE_RECLAIM';
 }
 
 export interface TradePlan {
@@ -82,6 +84,7 @@ export interface TradePlan {
   timeStop: number;
   expiresAt: number;
   probe: boolean;
+  tier: PlanTier;
   /** H-06: funding cost over the hold, expressed in R. */
   fundingCostR: number;
 }
@@ -149,6 +152,29 @@ export function suggestHorizon(
     if (reachPass && stopPct >= min && stopPct <= max) return { hours, bucket };
   }
   return null;
+}
+
+export interface TierInput {
+  hours: number;
+  softFails: GateFailure[];
+  hardFails: GateFailure[];
+  trend4Pass: boolean;
+  corrPass: boolean;
+  bounce?: boolean;
+}
+
+/** H-02: tier is a function of horizon and *which* gates failed, not a raw count. */
+export function tierFor(input: TierInput): PlanTier {
+  if (input.hardFails.length > 0) return 'NO_TRADE';
+  const soft = input.softFails.length;
+  if (soft === 0) return 'FULL';
+  if (soft === 1) return input.hours <= 12 ? 'PROBE' : 'NO_TRADE';
+  if (soft === 2) {
+    const microWindow = input.hours > 4 && input.hours <= 12;
+    const structureOk = input.trend4Pass || input.bounce === true;
+    return microWindow && structureOk && input.corrPass ? 'MICRO' : 'NO_TRADE';
+  }
+  return 'NO_TRADE';
 }
 
 const roundPrice = (value: number, tick: number): number => (tick > 0 ? Number((Math.round(value / tick) * tick).toFixed(10)) : value);
@@ -227,6 +253,19 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
 
   const gates = [...coreGates, ...extras];
   const corePass = coreGates.filter((gate) => gate.pass).length;
+  const softGates = gates.filter((gate) => gateClass(gate.id) === 'soft');
+  const softPass = softGates.filter((gate) => gate.pass).length;
+  const softTotal = softGates.length;
+  const softFails = gates.filter((gate) => !gate.pass && gateClass(gate.id) === 'soft').map(toFailure);
+  const hardFails = gates.filter((gate) => !gate.pass && gateClass(gate.id) !== 'soft').map(toFailure);
+  const tier = tierFor({
+    hours: request.horizonHours,
+    softFails,
+    hardFails,
+    trend4Pass: gates.find((gate) => gate.id === 'trend4')?.pass ?? false,
+    corrPass: gates.find((gate) => gate.id === 'corr')?.pass ?? false,
+    bounce: request.playbook === 'BOUNCE_RECLAIM'
+  });
   const funding = pack.derivatives.funding;
   const fundingMinutes = request.fundingMinutes ?? (
     funding ? Math.max(0, (funding.nextFundingTime - pack.ts) / 60_000) : undefined
@@ -237,6 +276,9 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     stopPct,
     atr1hPct: pack.structure.atr1hPct ?? 0.1,
     corePass,
+    softPass,
+    softTotal,
+    tier,
     equity,
     drawdownPct: request.drawdownPct,
     consecutiveLosses: request.consecutiveLosses,
@@ -289,20 +331,15 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
   if (margin > marginCap) reasons.push(`margin ${margin.toFixed(0)} > cap ${marginCap.toFixed(0)}`);
   if (!pack.contract) reasons.push('thiếu contract metadata');
 
-  const valid = gates.every((gate) => gate.pass) && !scenario.blocked && riskPct > 0 && pack.contract !== null
-    && qty >= minQty && notional >= minNotional && notional <= notionalCap && margin <= marginCap;
-
-  // B-01: classify failures. A soft-only failure is PROBE here; H-02 decides the horizon policy.
-  const softFails = gates.filter((gate) => !gate.pass && gateClass(gate.id) === 'soft').map(toFailure);
-  const hardFails = gates.filter((gate) => !gate.pass && gateClass(gate.id) !== 'soft').map(toFailure);
   const hardBlocked = hardFails.length > 0 || scenario.blocked || riskPct <= 0 || pack.contract === null
     || qty < minQty || notional < minNotional || notional > notionalCap || margin > marginCap;
-  const tier: PlanTier = hardBlocked ? 'NO_TRADE' : softFails.length === 0 ? 'FULL' : 'PROBE';
+  const resultTier: PlanTier = hardBlocked ? 'NO_TRADE' : tier;
+  const valid = resultTier !== 'NO_TRADE';
   const reachFail = gates.find((gate) => gate.id === 'reach' && !gate.pass);
   const horizonSuggestion = reachFail ? suggestHorizon(pack.class, stopPct, request.horizonHours) : null;
 
   // A failed evaluation must never hand callers a usable ticket.
-  if (!valid) return { valid, plan: null, gates, corePass, scenario, risk, reasons, probe, env, tier, softFails, hardFails, horizonSuggestion };
+  if (!valid) return { valid, plan: null, gates, corePass, scenario, risk, reasons, probe, env, tier: resultTier, softFails, hardFails, horizonSuggestion };
 
   const plan: TradePlan = {
     symbol: pack.symbol,
@@ -327,10 +364,11 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     timeStop: pack.ts + request.horizonHours * 3_600_000,
     expiresAt: pack.ts + 5 * 60_000,
     probe,
+    tier: resultTier,
     fundingCostR
   };
 
-  return { valid, plan, gates, corePass, scenario, risk, reasons, probe, env, tier: 'FULL', softFails: [], hardFails: [], horizonSuggestion: null };
+  return { valid, plan, gates, corePass, scenario, risk, reasons, probe, env, tier: resultTier, softFails, hardFails, horizonSuggestion };
 }
 
 export { clamp };
