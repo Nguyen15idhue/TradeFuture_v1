@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { FactPack } from '../src/factpack.js';
 import { evaluatePlan, checkScenarios } from '../src/rules/plan.js';
 import { computeRisk } from '../src/rules/risk.js';
-import { feeR, gateCost, gateMagnet, gateReach, gateRR, gateSession, gateVol, gateTrend } from '../src/rules/gates.js';
+import { feeR, gateCost, gateMagnet, gateReach, gateRR, gateSession, gateVol, gateTrend, GATE_CLASS, gateClass } from '../src/rules/gates.js';
 import { bucketFor, reachFor, rulesetFor } from '../src/rules/config.js';
 import { checkEnvGuard, FILTER_TTL_MS } from '../src/rules/envguard.js';
 import { sessionAt } from '../src/sessions.js';
@@ -241,6 +241,63 @@ test('2h probe caps risk and daily count', () => {
   const blocked = plan(pack(), 2, 1, { probeCountToday: 1 });
   assert.equal(blocked.valid, false);
   assert.ok(blocked.scenario.reasons.some((reason) => reason.includes('probe')));
+});
+
+test('B-01: every gate is classified hard/soft/horizon', () => {
+  assert.equal(gateClass('data'), 'hard');
+  assert.equal(gateClass('cost'), 'hard');
+  assert.equal(gateClass('reach'), 'horizon');
+  assert.equal(gateClass('trend4'), 'soft');
+  assert.equal(gateClass('flow3'), 'soft');
+  assert.equal(gateClass('corr'), 'soft');
+  assert.equal(gateClass('sess'), 'soft');
+  assert.equal(gateClass('vol'), 'soft');
+  assert.equal(gateClass('mag0'), 'soft');
+  assert.equal(gateClass('unknown_gate'), 'hard');
+  const result = plan(pack());
+  for (const gate of result.gates) assert.ok(GATE_CLASS[gate.id], gate.id);
+});
+
+test('B-01: a soft-only failure is PROBE with softFails details', () => {
+  const result = plan(pack((p) => { p.flow.taker3 = 0.4; }));
+  assert.equal(result.valid, false);
+  assert.equal(result.tier, 'PROBE');
+  assert.equal(result.softFails.length, 1);
+  assert.equal(result.softFails[0]?.id, 'flow3');
+  assert.equal(result.softFails[0]?.value, 0.4);
+  assert.match(result.softFails[0]?.reason ?? '', /taker3/);
+});
+
+test('B-01: a hard failure is NO_TRADE regardless of soft count', () => {
+  const result = plan(pack((p) => { p.structure.swing6 = { low: 99.7, high: 101 }; }));
+  assert.equal(result.valid, false);
+  assert.equal(result.tier, 'NO_TRADE');
+  assert.ok(result.hardFails.some((gate) => gate.id === 'cost'));
+});
+
+test('B-01: reach failure at 4h suggests 8h; 8h then passes', () => {
+  const wide = pack((p) => { p.structure.swing6 = { low: 98.99, high: 101 }; });
+  const four = plan(wide, 4);
+  assert.equal(four.valid, false);
+  assert.equal(four.tier, 'NO_TRADE');
+  assert.ok(four.hardFails.some((gate) => gate.id === 'reach'));
+  assert.deepEqual(four.horizonSuggestion, { hours: 8, bucket: '4-8h' });
+
+  const eight = plan(wide, 8);
+  assert.equal(eight.valid, true);
+  assert.equal(eight.tier, 'FULL');
+  assert.equal(eight.horizonSuggestion, null);
+});
+
+test('B-01: 2h and tradfi 1-4h stay NO_TRADE (empty cost/reach window)', () => {
+  const two = plan(pack(), 2);
+  assert.equal(two.valid, false);
+  assert.equal(two.tier, 'NO_TRADE');
+
+  const tradfi = pack((p) => { p.class = 'tradfi'; p.structure.ema20_4h = 99.5; p.structure.ema50_4h = 98; p.structure.atr4h = 1; });
+  const four = plan(tradfi, 4);
+  assert.equal(four.valid, false);
+  assert.equal(four.tier, 'NO_TRADE');
 });
 
 test('30 golden cases', () => {

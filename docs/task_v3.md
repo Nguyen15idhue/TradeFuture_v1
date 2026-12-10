@@ -302,14 +302,15 @@
   - Kết quả `PlanResult` có `tier: 'FULL' | 'PROBE' | 'MICRO' | 'NO_TRADE'` kèm `softFails[]`.
   - **B-01 chỉ phân loại gate.** Ngưỡng tier theo horizon, điều kiện 5/7 và risk cap do **Phase H** quyết định (H-02/H-03) — không định nghĩa lại ở đây.
 - **Checklist test:**
-  - [ ] Mỗi gate được gán đúng nhóm hard/soft, có test cho từng gate.
-  - [ ] `cost` fail → `NO_TRADE` bất kể đếm được 6/7 (hard).
-  - [ ] `reach` fail do stop 1,3% ở 4h → gợi ý 8h; 8h pass → xét tiếp theo H-02.
-  - [ ] 2h vẫn `NO_TRADE` (cost ≥1,0% vs tp1Max 0,81% — rỗng).
-  - [ ] Tradfi 1–4h vẫn `NO_TRADE` (cửa sổ rỗng).
-  - [ ] `softFails[]` có `id` + `value` + `reason`.
+  - [x] Mỗi gate được gán đúng nhóm hard/soft, có test cho từng gate.
+  - [x] `cost` fail → `NO_TRADE` bất kể đếm được 6/7 (hard).
+  - [x] `reach` fail do stop 1,3% ở 4h → gợi ý 8h; 8h pass → xét tiếp theo H-02.
+  - [x] 2h vẫn `NO_TRADE` (cost ≥1,0% vs tp1Max 0,81% — rỗng).
+  - [x] Tradfi 1–4h vẫn `NO_TRADE` (cửa sổ rỗng).
+  - [x] `softFails[]` có `id` + `value` + `reason`.
 - **Kết quả (kỳ vọng):** có nền phân loại rõ ràng để Phase H áp chính sách; không còn cảnh "122 tín hiệu mà chỉ 1 pass 7/7".
-- **Ghi chú:** **Không hạ hard gate chỉ để có lệnh.** Backtest nói expectancy ~0/âm; mục tiêu là ít lệnh hơn nhưng sạch hơn. Ngưỡng tier cụ thể nằm ở **H-02** (bảng theo horizon); `BOUNCE_RECLAIM` (P-03) có gate riêng, không nới chung.
+- **Kết quả thực tế (2026-12-10):** ✅ `GATE_CLASS`/`gateClass()` trong `src/rules/gates.ts` (hard: data/cost/rr; horizon: reach; soft: trend4/flow3/corr/vol/mag/sess). `PlanResult` có `tier`, `softFails[]`, `hardFails[]`, `horizonSuggestion`; `suggestHorizon()` đề xuất horizon rộng hơn khi `reach` fail. Test mới 5 case trong `test/rules.test.ts`; 184 test xanh.
+- **Ghi chú:** **Không hạ hard gate chỉ để có lệnh.** Backtest nói expectancy ~0/âm; mục tiêu là ít lệnh hơn nhưng sạch hơn. Ngưỡng tier cụ thể nằm ở **H-02** (bảng theo horizon); `tier='PROBE'` ở B-01 chỉ là phân loại tạm khi chỉ có soft fail, H-02 sẽ quyết PROBE/MICRO/NO_TRADE theo horizon. `BOUNCE_RECLAIM` (P-03) có gate riêng, không nới chung.
 
 ### B-02 · Sửa mâu thuẫn `q` trong risk engine
 

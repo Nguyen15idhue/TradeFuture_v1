@@ -8,6 +8,26 @@ export interface GateResult {
   value?: number;
 }
 
+/** B-01: how a failed gate affects a plan. `horizon` gates are hard for the current horizon. */
+export type GateClass = 'hard' | 'soft' | 'horizon';
+
+export const GATE_CLASS: Record<string, GateClass> = {
+  data: 'hard',
+  cost: 'hard',
+  rr: 'hard',
+  reach: 'horizon',
+  trend4: 'soft',
+  flow3: 'soft',
+  corr: 'soft',
+  vol: 'soft',
+  mag: 'soft',
+  mag0: 'soft',
+  mag03: 'soft',
+  sess: 'soft'
+};
+
+export const gateClass = (id: string): GateClass => GATE_CLASS[id] ?? 'hard';
+
 const ok = (id: string, value?: number): GateResult => ({ id, pass: true, value });
 const fail = (id: string, reason: string, value?: number): GateResult => ({ id, pass: false, reason, value });
 

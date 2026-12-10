@@ -1,7 +1,7 @@
 import type { FactPack } from '../factpack.js';
-import { RULES, RULES_HASH, bucketFor, rulesetFor, type HorizonBucket, type Side } from './config.js';
+import { RULES, RULES_HASH, bucketFor, reachFor, rulesetFor, type HorizonBucket, type Side } from './config.js';
 import {
-  gateCorr, gateCost, gateData, gateFlow, gateMagnet, gateRR, gateReach, gateSession, gateTrend, gateVol,
+  gateCorr, gateCost, gateData, gateFlow, gateMagnet, gateRR, gateReach, gateSession, gateTrend, gateVol, gateClass,
   type GateResult
 } from './gates.js';
 import { computeRisk, type RiskResult } from './risk.js';
@@ -94,11 +94,60 @@ export interface PlanResult {
   reasons: string[];
   probe: boolean;
   env: EnvGuardResult | null;
+  /** B-01: provisional tier; H-02 refines it by horizon. */
+  tier: PlanTier;
+  softFails: GateFailure[];
+  hardFails: GateFailure[];
+  horizonSuggestion: { hours: number; bucket: HorizonBucket } | null;
+}
+
+export type PlanTier = 'FULL' | 'PROBE' | 'MICRO' | 'NO_TRADE';
+
+export interface GateFailure {
+  id: string;
+  value?: number;
+  reason?: string;
 }
 
 const emptyRisk = (): RiskResult => ({
   riskPct: 0, riskUsdt: 0, components: { base: 0, q: 0, v: 0, d: 0 }, blocked: true, reasons: []
 });
+
+const toFailure = (gate: GateResult): GateFailure => ({ id: gate.id, value: gate.value, reason: gate.reason });
+
+const noTrade = (reasons: string[], extra: Partial<PlanResult> = {}): PlanResult => ({
+  valid: false,
+  plan: null,
+  gates: [],
+  corePass: 0,
+  scenario: { blocked: true, reasons, sizeMultiplier: 0 },
+  risk: emptyRisk(),
+  reasons,
+  probe: false,
+  env: null,
+  tier: 'NO_TRADE',
+  softFails: [],
+  hardFails: [],
+  horizonSuggestion: null,
+  ...extra
+});
+
+/** B-01: reach can be fixed by moving to a wider horizon; code, not AI, proposes it. */
+export function suggestHorizon(
+  assetClass: 'crypto' | 'tradfi',
+  stopPct: number,
+  currentHours: number
+): { hours: number; bucket: HorizonBucket } | null {
+  for (const hours of [2, 4, 8, 12, 24, 48]) {
+    if (hours <= currentHours) continue;
+    const bucket = bucketFor(hours);
+    const row = reachFor(assetClass, bucket);
+    const reachPass = stopPct <= row.p75 * 1.5 && stopPct <= row.tp1Max && stopPct * 2 <= row.p90;
+    const [min, max] = RULES.rr[bucket];
+    if (reachPass && stopPct >= min && stopPct <= max) return { hours, bucket };
+  }
+  return null;
+}
 
 const roundPrice = (value: number, tick: number): number => (tick > 0 ? Number((Math.round(value / tick) * tick).toFixed(10)) : value);
 const roundDown = (value: number, step: number): number => (step > 0 ? Number((Math.floor(value / step) * step).toFixed(10)) : value);
@@ -108,11 +157,7 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
   const { pack, side, equity } = request;
   if (!Number.isFinite(request.horizonHours) || request.horizonHours <= 0 || request.horizonHours > 48) {
     const reason = `horizon không hợp lệ: ${request.horizonHours}`;
-    return {
-      valid: false, plan: null, gates: [], corePass: 0,
-      scenario: { blocked: true, reasons: [reason], sizeMultiplier: 0 },
-      risk: emptyRisk(), reasons: [reason], probe: false, env: null
-    };
+    return noTrade([reason]);
   }
   const bucket = bucketFor(request.horizonHours);
   const ruleset = rulesetFor(pack.class, bucket);
@@ -122,17 +167,13 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     : null;
   if (env?.code === 'SYMBOL_NOT_TRADEABLE' || env?.code === 'FILTER_STALE') {
     const reason = `${env.code}: ${env.reasons.join('; ')}`;
-    return {
-      valid: false, plan: null, gates: [], corePass: 0,
-      scenario: { blocked: true, reasons: [reason], sizeMultiplier: 0 },
-      risk: emptyRisk(), reasons: [reason], probe: false, env
-    };
+    return noTrade([reason], { env });
   }
 
   const atr = pack.structure.atr1h;
   const swing = pack.structure.swing6 ?? pack.structure.swing20;
   if (!atr || !swing) {
-    return { valid: false, plan: null, gates: [], corePass: 0, scenario: { blocked: true, reasons: ['thiếu ATR/swing'], sizeMultiplier: 0 }, risk: emptyRisk(), reasons: ['thiếu ATR/swing'], probe: false, env };
+    return noTrade(['thiếu ATR/swing'], { env });
   }
 
   const tick = pack.contract?.tickSize ?? 0;
@@ -152,7 +193,7 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     }
   }
   if (side === 1 ? sl >= entry : sl <= entry) {
-    return { valid: false, plan: null, gates: [], corePass: 0, scenario: { blocked: true, reasons: ['SL sai phía'], sizeMultiplier: 0 }, risk: emptyRisk(), reasons: ['SL sai phía'], probe: false, env };
+    return noTrade(['SL sai phía'], { env });
   }
 
   const stopDist = Math.abs(entry - sl);
@@ -234,8 +275,17 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
   const valid = gates.every((gate) => gate.pass) && !scenario.blocked && riskPct > 0 && pack.contract !== null
     && qty >= minQty && notional >= minNotional && notional <= notionalCap && margin <= marginCap;
 
+  // B-01: classify failures. A soft-only failure is PROBE here; H-02 decides the horizon policy.
+  const softFails = gates.filter((gate) => !gate.pass && gateClass(gate.id) === 'soft').map(toFailure);
+  const hardFails = gates.filter((gate) => !gate.pass && gateClass(gate.id) !== 'soft').map(toFailure);
+  const hardBlocked = hardFails.length > 0 || scenario.blocked || riskPct <= 0 || pack.contract === null
+    || qty < minQty || notional < minNotional || notional > notionalCap || margin > marginCap;
+  const tier: PlanTier = hardBlocked ? 'NO_TRADE' : softFails.length === 0 ? 'FULL' : 'PROBE';
+  const reachFail = gates.find((gate) => gate.id === 'reach' && !gate.pass);
+  const horizonSuggestion = reachFail ? suggestHorizon(pack.class, stopPct, request.horizonHours) : null;
+
   // A failed evaluation must never hand callers a usable ticket.
-  if (!valid) return { valid, plan: null, gates, corePass, scenario, risk, reasons, probe, env };
+  if (!valid) return { valid, plan: null, gates, corePass, scenario, risk, reasons, probe, env, tier, softFails, hardFails, horizonSuggestion };
 
   const plan: TradePlan = {
     symbol: pack.symbol,
@@ -262,7 +312,7 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     probe
   };
 
-  return { valid, plan, gates, corePass, scenario, risk, reasons, probe, env };
+  return { valid, plan, gates, corePass, scenario, risk, reasons, probe, env, tier: 'FULL', softFails: [], hardFails: [], horizonSuggestion: null };
 }
 
 export { clamp };
