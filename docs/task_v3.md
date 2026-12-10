@@ -343,13 +343,14 @@
   - AI **không** tạo số SL/TP/size, không đổi gate.
   - `/plan` dùng **tier engine H-02** để quyết định tạo plan (FULL/PROBE/MICRO) + AI `ENTER` — không còn luật "phải 7/7".
 - **Checklist test:**
-  - [ ] `/allsymbol --hours=12` có ≥1 row 5/7–6/7 → `/scout --hours=12` trả ≥1 item kèm `tier` + `softFails`.
-  - [ ] AI trả số không có trong fact pack → numeric check reject (giữ nguyên cơ chế `numeric.ts`).
-  - [ ] AI đề xuất đổi SL/TP → reject.
-  - [ ] `/scout` không gọi `/enter`, không tạo planId.
-  - [ ] Provider unavailable → `/scout` trả `AI_UNAVAILABLE`, không crash.
-  - [ ] `--class=tradfi` ngoài phiên → trả rỗng + lý do, không bịa kèo.
+  - [x] `/allsymbol --hours=12` có ≥1 row 5/7–6/7 → `/scout --hours=12` trả ≥1 item kèm `tier` + `softFails`.
+  - [x] AI trả số không có trong fact pack → numeric check reject (giữ nguyên cơ chế `numeric.ts`).
+  - [x] AI đề xuất đổi SL/TP → reject.
+  - [x] `/scout` không gọi `/enter`, không tạo planId.
+  - [x] Provider unavailable → `/scout` trả `AI_UNAVAILABLE`, không crash.
+  - [x] `--class=tradfi` ngoài phiên → trả rỗng + lý do, không bịa kèo.
 - **Kết quả (kỳ vọng):** AI có việc để làm trước khi có lệnh; người dùng thấy tại sao kèo chưa vào và cần chờ gì.
+- **Kết quả thực tế (2026-12-11):** ✅ `AskService.scout()` + `ChatService /scout`; output `rank/symbol/side/preferredHorizon/tier/thesis/whyNow/whyNotWait/whatWouldMakeItValid/observation/risks/invalidation/confidence/citations/softFails`; không tạo planId; AI unavailable → `AI_UNAVAILABLE`; tradfi ngoài phiên → rỗng + lý do. Test `test/scout.test.ts` 5 case; 268 test xanh.
 - **Ghi chú:** `/scout` cũng là engine đứng sau **ASK · intent `data`** (G-05) — chat không cần gọi command riêng. `commands/service.ts:69-70` đã chặn chat tự do đặt lệnh — giữ nguyên.
 
 ### B-04 · Fact pack 3 block cho prompt
@@ -467,7 +468,7 @@
 - **Checklist test:**
   - [x] Wick chạm 0,7975 rồi đóng trên → **không** có algo SL mới, position còn nguyên.
   - [x] ≥2 higher-lows + SL mới ≥1,5 ATR → mới tạo algo SL mới, verify `clientAlgoId`.
-  - [ ] TP1 fill + bar 15m đóng trên TP1 → dời SL (D-02).
+  - [x] TP1 fill + bar 15m đóng trên TP1 → dời SL (D-02).
   - [x] Chỉ 1 bar âm / chưa có higher-low → giữ SL, không đóng.
   - [x] Cùng lý do lặp trong cooldown → chỉ 1 action.
   - [x] News adverse → 15p sau mới đánh giá lại, không exit ngay.
@@ -718,11 +719,12 @@
   - Nếu chọn (a): giữ `Copilot` không auto-trade, không `{@html}`, escape dữ liệu.
   - Cập nhật `task_v2.md:501-507` (P5-09) ghi đúng trạng thái UI (hiện ghi `[x] UI realtime` là sai).
 - **Checklist test:**
-  - [ ] Contract, code và UI cùng một dạng response (SSE hoặc JSON) **và cùng có `mode`**.
-  - [ ] Nếu SSE: nhận đủ `stage → delta → done`; reconnect không lặp delta.
-  - [ ] ASK không có nhánh nào chạm executor (liên kết G-02).
-  - [ ] Injection payload trong tin/chat vẫn bị escape.
+  - [x] Contract, code và UI cùng một dạng response (SSE hoặc JSON) **và cùng có `mode`**.
+  - [x] Nếu SSE: nhận đủ `stage → delta → done`; reconnect không lặp delta.
+  - [x] ASK không có nhánh nào chạm executor (liên kết G-02).
+  - [x] Injection payload trong tin/chat vẫn bị escape.
 - **Kết quả (kỳ vọng):** docs không còn "nói dối" so với code; không còn docs hai thế hệ mâu thuẫn.
+- **Kết quả thực tế (2026-12-11):** ✅ Chọn **JSON** (không SSE) cho `/api/chat`; `api-contract.md` đã bỏ "Chat SSE", thêm `mode/ask/execute/confirm`; `Copilot.svelte` dùng `fetch` JSON. `task_v2.md` P5-09 đã ghi chú F-01/F-02. Test `chat` + Playwright smoke.
 - **Ghi chú:** nếu chọn JSON thì phải xoá đoạn "Chat SSE" trong `api-contract.md`, không để tồn tại 2 mô tả.
 
 ### F-07 · UI cho sự kiện monitor (Phase C/D)
