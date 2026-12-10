@@ -1,0 +1,14 @@
+use_default_settings: true
+
+server:
+  # Internal-only instance behind the app; no rate limiter needed.
+  limiter: false
+  public_instance: false
+  image_proxy: true
+
+search:
+  safe_search: 0
+  # The app calls /search?format=json; html is kept for manual debugging.
+  formats:
+    - html
+    - json

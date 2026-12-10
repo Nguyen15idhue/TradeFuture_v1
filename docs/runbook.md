@@ -44,6 +44,22 @@ docker compose --profile public up -d --build
 
 Sửa `Caddyfile` từ `:80` sang domain thật trước khi public.
 
+## 3b. SearXNG (G-06)
+
+- Chạy cùng `docker compose up -d --build`; service `searxng` chỉ mở trong Docker network (`expose: 8080`), không publish ra ngoài.
+- Cấu hình: `searxng/settings.yml` — `limiter: false`, `formats: [html, json]`, `public_instance: false`.
+- Tài nguyên: 1 worker, không Redis, `mem_limit: 384m`, `cpus: "0.5"`.
+- Kiểm tra:
+
+```bash
+docker compose logs -f searxng
+docker compose exec app node -e "fetch('http://searxng:8080/search?q=bitcoin&format=json').then(r=>r.json()).then(j=>console.log(j.results?.length))"
+```
+
+- Nếu trả `SEARCH_NOT_CONFIGURED`: kiểm tra `SEARCH_PROVIDER=searxng` và `SEARCH_URL`.
+- Nếu trả `SEARCH_UNAVAILABLE`: SearXNG chưa lên hoặc upstream chặn; xem log container.
+- Không đặt key vào `searxng/settings.yml`; dùng `SEARXNG_SECRET` trong `.env`.
+
 ## 4. Migration
 
 - App tự chạy migration khi start (`src/migrate.ts`).
@@ -107,6 +123,8 @@ opencode models | grep opencode-go
 | Position=0 nhưng còn TP/SL | Cancel toàn bộ algo orders của symbol; alert nếu lặp lại. |
 | MARKET trượt giá tradfi | Dùng LIMIT; kiểm tra depth/spread; log slippage vs ticket. |
 | `npm run dev` không đọc `.env` | `src/config.ts` tự load `.env` nếu có; kiểm tra file tồn tại. |
+| SearXNG `SEARCH_UNAVAILABLE` | `docker compose ps searxng`; kiểm tra `SEARCH_URL=http://searxng:8080/search?q={query}&format=json`; xem log container. |
+| SearXNG không trả JSON | `searxng/settings.yml` phải có `search.formats: [html, json]`; restart container sau khi sửa. |
 | TypeScript lỗi sau update | `npm run typecheck`; kiểm tra version Node >= 22.12. |
 
 ## 9. Bảo mật

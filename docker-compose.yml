@@ -24,6 +24,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      searxng:
+        condition: service_started
     env_file: .env
     environment:
       NODE_ENV: production
@@ -44,6 +46,24 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+  searxng:
+    image: searxng/searxng:latest
+    environment:
+      SEARXNG_BASE_URL: http://searxng:8080/
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-change-me}
+    volumes:
+      - ./searxng:/etc/searxng:rw
+    expose:
+      - "8080"
+    mem_limit: 384m
+    cpus: "0.5"
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
 
   caddy:
     image: caddy:2-alpine

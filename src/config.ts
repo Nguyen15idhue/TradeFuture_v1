@@ -82,6 +82,11 @@ export const config = {
     rssUrl: text('NEWS_RSS_URL'),
     source: text('NEWS_RSS_SOURCE', 'rss'),
     refreshMs: integer('NEWS_REFRESH_MS', 60_000)
+  },
+  search: {
+    provider: oneOf('SEARCH_PROVIDER', ['none', 'searxng'] as const, 'searxng'),
+    url: text('SEARCH_URL', 'http://searxng:8080/search?q={query}&format=json'),
+    apiKey: text('SEARCH_API_KEY')
   }
 } as const;
 
