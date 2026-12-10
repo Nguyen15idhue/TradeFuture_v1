@@ -238,11 +238,13 @@ test('monitor 3h checkpoint closes a losing position', async () => {
   assert.equal(store.get(id)?.status, 'CANCELLED');
 });
 
-test('monitor cancels orphan algos and does nothing when kill switch is on', async () => {
+test('monitor cancels orphan algos and keeps protection when kill switch is on', async () => {
   const store = new PlanStore(false, () => NOW);
   const client = new FakeClient('full');
   client.algos = [{ algoId: 9, symbol: 'BTCUSDT', orderType: 'STOP_MARKET', triggerPrice: '0', quantity: '0', algoStatus: 'NEW' }];
-  const alerts = new AlertBus(() => NOW, 5000, fakeDb);
+  const alerts = new AlertBus(() => NOW, 0, fakeDb);
+  const seen: string[] = [];
+  alerts.subscribe((alert) => seen.push(alert.kind));
   const monitor = new Monitor({ client, plans: store, alerts, killSwitch: new KillSwitch(), now: () => NOW });
   const result = await monitor.tick();
   assert.ok(result.actions.includes('ORPHAN_ALGO BTCUSDT'));
@@ -250,8 +252,37 @@ test('monitor cancels orphan algos and does nothing when kill switch is on', asy
 
   const kill = new KillSwitch();
   kill.enable(true);
-  const skipped = await new Monitor({ client, plans: store, alerts, killSwitch: kill, now: () => NOW }).tick();
-  assert.equal(skipped.skipped, true);
+  // Put a fresh orphan back: the first tick already cancelled the original one.
+  client.algos = [{ algoId: 10, symbol: 'BTCUSDT', orderType: 'STOP_MARKET', triggerPrice: '0', quantity: '0', algoStatus: 'NEW' }];
+  const protectedTick = await new Monitor({ client, plans: store, alerts, killSwitch: kill, now: () => NOW }).tick();
+  assert.equal(protectedTick.mode, 'protection_only');
+  assert.equal(protectedTick.skipped, false);
+  assert.ok(protectedTick.actions.includes('ORPHAN_ALGO BTCUSDT'));
+  assert.ok(seen.includes('ORPHAN_ALGO'));
+  // protection_only is read-only: the orphan is reported, not cancelled.
+  assert.equal(client.cancelled, 1);
+});
+
+test('C-01: kill switch keeps SL/TP checks but never time-stops or checkpoints', async () => {
+  const store = new PlanStore(false, () => NOW);
+  const target = { ...plan(), timeStop: NOW - 1 };
+  const id = livePlan(store, target);
+  const client = new FakeClient('full');
+  client.positions = [position(target.entry, target.entry)];
+  client.algos = []; // no SL/TP → must alert even with kill switch on
+  const alerts = new AlertBus(() => NOW, 0, fakeDb);
+  const seen: string[] = [];
+  alerts.subscribe((alert) => seen.push(alert.kind));
+  const kill = new KillSwitch();
+  kill.enable(true);
+
+  const result = await new Monitor({ client, plans: store, alerts, killSwitch: kill, now: () => NOW }).tick();
+  assert.equal(result.mode, 'protection_only');
+  assert.ok(seen.includes('SLTP_MISSING'));
+  assert.equal(result.actions.some((action) => action.startsWith('TIME_STOP')), false);
+  assert.equal(result.actions.some((action) => action.startsWith('CHECKPOINT_3H')), false);
+  assert.equal(store.get(id)?.status, 'ENTERED_LIVE');
+  assert.equal(client.closed, 0);
 });
 
 test('alert bus dedupes the same kind+symbol', async () => {

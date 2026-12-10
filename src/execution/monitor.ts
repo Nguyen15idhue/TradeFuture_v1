@@ -29,6 +29,7 @@ export interface MonitorDeps {
 
 export interface MonitorTickResult {
   skipped: boolean;
+  mode: 'full' | 'protection_only';
   checked: number;
   actions: string[];
   alerts: number;
@@ -85,9 +86,8 @@ export class Monitor {
   }
 
   async tick(): Promise<MonitorTickResult> {
-    if (this.deps.killSwitch.status().enabled) {
-      return { skipped: true, checked: 0, actions: [], alerts: 0 };
-    }
+    // C-01: kill switch stops new entries, not protection. It never disables SL/TP checks.
+    const mode: 'full' | 'protection_only' = this.deps.killSwitch.status().enabled ? 'protection_only' : 'full';
     this.lastTickAt = this.now();
     const [positions, algos] = await Promise.all([
       this.deps.client.getPositions(),
@@ -114,13 +114,18 @@ export class Monitor {
         alerts++;
       }
 
-      const { price, basis, closed15m } = await this.priceFor(stored.plan.symbol, position);
+      const priceInfo = mode === 'full'
+        ? await this.priceFor(stored.plan.symbol, position)
+        : { price: 0, basis: 'mark' as const, closed15m: null };
+      const { price, basis, closed15m } = priceInfo;
 
-      // TP1 may have filled between ticks: its algo vanished, or last + closed 15m both reached it.
-      const hasAlgoIds = planAlgos.some((algo) => Boolean(algo.clientAlgoId));
-      const tp1Id = `${stored.id}-tp1`.slice(0, 32);
-      const tp1Gone = hasAlgoIds && !planAlgos.some((algo) => algo.clientAlgoId === tp1Id);
-      if (tp1Gone || isTp1Hit(stored.plan, price, closed15m)) this.tp1Hits.add(stored.id);
+      if (mode === 'full') {
+        // TP1 may have filled between ticks: its algo vanished, or last + closed 15m both reached it.
+        const hasAlgoIds = planAlgos.some((algo) => Boolean(algo.clientAlgoId));
+        const tp1Id = `${stored.id}-tp1`.slice(0, 32);
+        const tp1Gone = hasAlgoIds && !planAlgos.some((algo) => algo.clientAlgoId === tp1Id);
+        if (tp1Gone || isTp1Hit(stored.plan, price, closed15m)) this.tp1Hits.add(stored.id);
+      }
 
       // Mark is only used to measure liquidation distance, never for R/TP1.
       const mark = Number(position.markPrice);
@@ -135,24 +140,27 @@ export class Monitor {
         alerts++;
       }
 
-      const now = this.now();
-      const enteredAt = stored.enteredAt ?? stored.createdAt;
-      const r = rFromPrice(stored.plan, price);
-      if (now >= stored.plan.timeStop) {
-        await this.closePlan(stored, position, planAlgos, 'TIME_STOP', price, basis, r);
-        actions.push(`TIME_STOP ${stored.plan.symbol}`);
-        alerts++;
-        continue;
-      }
-
-      // A-04: record r@3h once, then decide from that value — never from a later tick.
-      if (basis !== 'mark' && now - enteredAt >= this.checkpointMs) {
-        if (stored.rAt3h === null) this.deps.plans.recordRAt3h(stored.id, r);
-        const rAt3h = stored.rAt3h ?? r;
-        if (rAt3h < 0) {
-          await this.closePlan(stored, position, planAlgos, 'CHECKPOINT_3H', price, basis, rAt3h);
-          actions.push(`CHECKPOINT_3H ${stored.plan.symbol} R=${rAt3h.toFixed(2)}`);
+      // C-01: protection_only never closes a position or moves SL/TP.
+      if (mode === 'full') {
+        const now = this.now();
+        const enteredAt = stored.enteredAt ?? stored.createdAt;
+        const r = rFromPrice(stored.plan, price);
+        if (now >= stored.plan.timeStop) {
+          await this.closePlan(stored, position, planAlgos, 'TIME_STOP', price, basis, r);
+          actions.push(`TIME_STOP ${stored.plan.symbol}`);
           alerts++;
+          continue;
+        }
+
+        // A-04: record r@3h once, then decide from that value — never from a later tick.
+        if (basis !== 'mark' && now - enteredAt >= this.checkpointMs) {
+          if (stored.rAt3h === null) this.deps.plans.recordRAt3h(stored.id, r);
+          const rAt3h = stored.rAt3h ?? r;
+          if (rAt3h < 0) {
+            await this.closePlan(stored, position, planAlgos, 'CHECKPOINT_3H', price, basis, rAt3h);
+            actions.push(`CHECKPOINT_3H ${stored.plan.symbol} R=${rAt3h.toFixed(2)}`);
+            alerts++;
+          }
         }
       }
     }
@@ -161,10 +169,13 @@ export class Monitor {
     const orphanSymbols = new Set(algos.filter((algo) => !positionSymbols.has(algo.symbol)).map((algo) => algo.symbol));
     for (const symbol of orphanSymbols) {
       const list = algos.filter((algo) => algo.symbol === symbol);
-      for (const algo of list) {
-        try { await this.deps.client.cancelAlgo(symbol, algo.algoId); } catch { /* ignore */ }
+      // protection_only is read-only: report orphan algos, do not cancel them.
+      if (mode === 'full') {
+        for (const algo of list) {
+          try { await this.deps.client.cancelAlgo(symbol, algo.algoId); } catch { /* ignore */ }
+        }
       }
-      await this.deps.alerts.raise({ severity: 'warn', kind: 'ORPHAN_ALGO', symbol, message: `cancel ${list.length} algo mồ côi`, payload: { count: list.length } });
+      await this.deps.alerts.raise({ severity: 'warn', kind: 'ORPHAN_ALGO', symbol, message: mode === 'full' ? `cancel ${list.length} algo mồ côi` : `phát hiện ${list.length} algo mồ côi (protection_only)`, payload: { count: list.length } });
       actions.push(`ORPHAN_ALGO ${symbol}`);
       alerts++;
     }
@@ -177,7 +188,7 @@ export class Monitor {
       }
     }
 
-    return { skipped: false, checked: positions.length, actions, alerts };
+    return { skipped: false, mode, checked: positions.length, actions, alerts };
   }
 
   private async priceFor(symbol: string, position: PositionRow): Promise<{ price: number; basis: PriceBasis; closed15m?: { closeTime: number; close: number } | null }> {

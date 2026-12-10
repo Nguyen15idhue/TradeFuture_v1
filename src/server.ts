@@ -405,8 +405,8 @@ app.post('/api/ops/kill-switch', async (request, reply) => {
     reply.code(400);
     return { ok: false, code: result.code, reply: 'cần confirm=true' };
   }
-  if (body.enabled) monitor?.stop();
-  else if (config.monitorEnabled) monitor?.start();
+  // C-01: kill switch blocks new entries only; the protection loop keeps running.
+  if (config.monitorEnabled) monitor?.start();
   return { ok: true, status: killSwitch.status(), monitor: monitor?.status() ?? null };
 });
 

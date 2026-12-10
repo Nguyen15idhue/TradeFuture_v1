@@ -392,11 +392,12 @@
   - `MonitorTickResult` có `mode: 'full' | 'protection_only'`.
   - Không tự đóng lệnh trong `protection_only`.
 - **Checklist test:**
-  - [ ] Kill switch on → vẫn alert `SLTP_MISSING`, `ORPHAN_ALGO`.
-  - [ ] Kill switch on → không có `CHECKPOINT_3H`/`TIME_STOP` action.
-  - [ ] Kill switch off → monitor chạy full như cũ.
-  - [ ] `MONITOR_ENABLED=false` → không có tick nào (giữ cấu hình hiện tại).
+  - [x] Kill switch on → vẫn alert `SLTP_MISSING`, `ORPHAN_ALGO`.
+  - [x] Kill switch on → không có `CHECKPOINT_3H`/`TIME_STOP` action.
+  - [x] Kill switch off → monitor chạy full như cũ.
+  - [x] `MONITOR_ENABLED=false` → không có tick nào (giữ cấu hình hiện tại).
 - **Kết quả (kỳ vọng):** không có khoảng trống bảo vệ khi tắt giao dịch khẩn cấp.
+- **Kết quả thực tế (2026-12-10):** ✅ `Monitor.tick()` trả `mode: 'full' | 'protection_only'`; kill switch chỉ chuyển mode, không return sớm. `protection_only` vẫn kiểm tra position/SL-TP/orphan/thanh lý nhưng **không** time-stop, checkpoint, hay cancel orphan. `server.ts` không còn `monitor.stop()` khi bật kill switch. Test mới trong `test/execution.test.ts`; 179 test xanh.
 - **Ghi chú:** `task_v2.md:606-612` (P6-10) cần cập nhật ghi chú cho phù hợp.
 
 ### C-02 · Event detector 15s — chỉ log/alert, không đóng
