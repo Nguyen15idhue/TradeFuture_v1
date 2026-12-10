@@ -59,6 +59,8 @@ export interface PlanRequest {
   env?: EnvGuardInput;
   /** P-03: trend is the default; BOUNCE_RECLAIM has its own gate set. */
   playbook?: 'TREND' | 'BOUNCE_RECLAIM';
+  /** Test/ops override: allow bounce even when the rule flag is off. */
+  allowBounce?: boolean;
 }
 
 export interface TradePlan {
@@ -88,6 +90,7 @@ export interface TradePlan {
   spreadPct: number;
   horizonHours: number;
   playbook: 'TREND' | 'BOUNCE_RECLAIM';
+  tp1Ratio: number;
   /** H-06: funding cost over the hold, expressed in R. */
   fundingCostR: number;
 }
@@ -190,6 +193,10 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     const reason = `horizon không hợp lệ: ${request.horizonHours}`;
     return noTrade([reason]);
   }
+  if (request.playbook === 'BOUNCE_RECLAIM') {
+    if (!RULES.playbooks.bounce.enabled && !request.allowBounce) return noTrade(['BOUNCE_RECLAIM đang tắt (chờ E-02)']);
+    return evaluateBouncePlan(request);
+  }
   const bucket = bucketFor(request.horizonHours);
   const ruleset = rulesetFor(pack.class, bucket);
   const reasons: string[] = [];
@@ -267,7 +274,7 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     hardFails,
     trend4Pass: gates.find((gate) => gate.id === 'trend4')?.pass ?? false,
     corrPass: gates.find((gate) => gate.id === 'corr')?.pass ?? false,
-    bounce: request.playbook === 'BOUNCE_RECLAIM'
+    bounce: false
   });
   const funding = pack.derivatives.funding;
   const fundingMinutes = request.fundingMinutes ?? (
@@ -371,10 +378,146 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     spreadPct: pack.liquidity?.spreadPct ?? pack.price.spreadPct,
     horizonHours: request.horizonHours,
     playbook: request.playbook ?? 'TREND',
+    tp1Ratio: 0.4,
     fundingCostR
   };
 
   return { valid, plan, gates, corePass, scenario, risk, reasons, probe, env, tier: resultTier, softFails, hardFails, horizonSuggestion };
+}
+
+/**
+ * P-03: BOUNCE_RECLAIM is a separate playbook, not a relaxation of trend gates.
+ * It requires exhaustion + BTC reclaim + clean funding; SL is 1.5 ATR below structure.
+ */
+function evaluateBouncePlan(request: PlanRequest): PlanResult {
+  const { pack, side, equity } = request;
+  const hours = request.horizonHours;
+  if (hours < 4 || hours > 12) return noTrade(['BOUNCE_RECLAIM chỉ áp dụng 4–12h']);
+  const bucket = bucketFor(hours);
+  const bounce = RULES.playbooks.bounce;
+  const atr = pack.structure.atr1h;
+  const swing = pack.structure.swing6 ?? pack.structure.swing20;
+  if (!atr || !swing || !pack.contract) return noTrade(['thiếu ATR/swing/contract']);
+
+  const tick = pack.contract.tickSize ?? 0;
+  const step = pack.contract.stepSize ?? 0;
+  let entry = side === 1 ? pack.price.bid : pack.price.ask;
+  if (!(entry > 0)) entry = pack.price.last;
+  entry = roundPrice(entry, tick);
+  let sl = side === 1 ? swing.low - bounce.slAtr * atr : swing.high + bounce.slAtr * atr;
+  sl = roundPrice(sl, tick);
+  if (side === 1 ? sl >= entry : sl <= entry) return noTrade(['SL bounce sai phía']);
+
+  const stopDist = Math.abs(entry - sl);
+  const stopPct = (stopDist / entry) * 100;
+  const funding = pack.derivatives.funding;
+  const fundingRate = funding?.fundingRate ?? 0;
+  const rsi = pack.structure.rsi15;
+  const rsiPass = rsi !== null && (side === 1 ? rsi <= 30 : rsi >= 70);
+  const lowsPass = pack.structure.higherLows >= 3;
+  const btcPass = side === 1 ? pack.context.btcReclaim : pack.context.btcChg1h < -0.3;
+  const crowded = side === 1 ? fundingRate > bounce.fundingCrowdedAbs : fundingRate < -bounce.fundingCrowdedAbs;
+  const fundingPass = !crowded;
+  const fee = (2 * RULES.fees[pack.class]) / (stopPct / 100);
+  const costPass = fee <= bounce.costGate;
+
+  const gates: GateResult[] = [
+    gateData(pack),
+    { id: 'bounceRsi', pass: rsiPass, reason: rsiPass ? undefined : `RSI15 ${rsi ?? 'n/a'} không đạt`, value: rsi ?? undefined },
+    { id: 'bounceLows', pass: lowsPass, reason: lowsPass ? undefined : `higherLows ${pack.structure.higherLows} < 3`, value: pack.structure.higherLows },
+    { id: 'bounceBtc', pass: btcPass, reason: btcPass ? undefined : 'BTC chưa reclaim / chưa thuận', value: pack.context.btcChg1h },
+    { id: 'bounceFunding', pass: fundingPass, reason: fundingPass ? undefined : `funding ${(fundingRate * 100).toFixed(4)}% crowded`, value: fundingRate },
+    { id: 'cost', pass: costPass, reason: costPass ? undefined : `feeR ${fee.toFixed(3)} > ${bounce.costGate}`, value: fee },
+    gateReach(pack, stopPct, bucket, hours),
+    gateRR(stopPct, bucket),
+    gateCorr(pack, side)
+  ];
+  const corePass = gates.filter((gate) => gate.pass).length;
+  const fundingMinutes = funding ? Math.max(0, (funding.nextFundingTime - pack.ts) / 60_000) : undefined;
+  const scenario = checkScenarios(pack, { fundingMinutes, gap: request.gap });
+  const risk = computeRisk({
+    stopPct,
+    atr1hPct: pack.structure.atr1hPct ?? 0.1,
+    corePass,
+    softPass: 0,
+    softTotal: 0,
+    tier: 'FULL',
+    equity,
+    drawdownPct: request.drawdownPct,
+    consecutiveLosses: request.consecutiveLosses,
+    portfolioRiskPct: request.portfolioRiskPct,
+    openPositions: request.openPositions
+  });
+  let riskPct = Math.min(risk.riskPct, bounce.riskCapPct) * scenario.sizeMultiplier;
+  if (riskPct < RULES.risk.minPct) {
+    scenario.blocked = true;
+    scenario.reasons.push(`risk bounce ${riskPct.toFixed(2)}% dưới sàn`);
+  }
+
+  const tp1 = roundPrice(entry + side * stopDist, tick);
+  const tp2 = roundPrice(entry + side * 2 * stopDist, tick);
+  const riskUsdt = (equity * riskPct) / 100;
+  let qty = roundDown(riskUsdt / stopDist, step);
+  if (!(qty > 0) && step === 0) qty = riskUsdt / stopDist;
+  const notional = qty * entry;
+  const margin = notional / RULES.risk.leverage;
+  const minQty = pack.contract.minQty ?? 0;
+  const minNotional = pack.contract.minNotional ?? 0;
+  const notionalCap = (equity * RULES.risk.notionalCapPct) / 100;
+  const marginCap = (equity * RULES.risk.marginCapPct) / 100;
+
+  const reasons: string[] = [];
+  for (const gate of gates) if (!gate.pass) reasons.push(`${gate.id}: ${gate.reason ?? 'fail'}`);
+  reasons.push(...scenario.reasons, ...risk.reasons);
+  if (qty < minQty) reasons.push(`qty ${qty} < minQty ${minQty}`);
+  if (notional < minNotional) reasons.push(`notional ${notional.toFixed(0)} < minNotional ${minNotional}`);
+  if (notional > notionalCap) reasons.push(`notional ${notional.toFixed(0)} > cap ${notionalCap.toFixed(0)}`);
+  if (margin > marginCap) reasons.push(`margin ${margin.toFixed(0)} > cap ${marginCap.toFixed(0)}`);
+
+  const hardFails = gates.filter((gate) => !gate.pass).map(toFailure);
+  const valid = hardFails.length === 0 && !scenario.blocked && riskPct > 0
+    && qty >= minQty && notional >= minNotional && notional <= notionalCap && margin <= marginCap;
+  const tier: PlanTier = valid ? 'FULL' : 'NO_TRADE';
+  const reachFail = gates.find((gate) => gate.id === 'reach' && !gate.pass);
+  const horizonSuggestion = reachFail ? suggestHorizon(pack.class, stopPct, hours) : null;
+  if (!valid) {
+    return { valid: false, plan: null, gates, corePass, scenario, risk, reasons, probe: false, env: null, tier, softFails: [], hardFails, horizonSuggestion };
+  }
+
+  const fundingPeriods = hours >= 8 ? Math.ceil(hours / 8) : 0;
+  const directionalRate = side === 1 ? fundingRate : -fundingRate;
+  const fundingCostR = fundingPeriods * Math.max(0, directionalRate) / Math.max(1e-9, stopPct / 100);
+  const plan: TradePlan = {
+    symbol: pack.symbol,
+    assetClass: pack.class,
+    side,
+    bucket,
+    ruleset: ['BOUNCE_RECLAIM'],
+    ruleVersion: RULES.version,
+    ruleHash: RULES_HASH,
+    atrPct: pack.structure.atr1hPct ?? undefined,
+    entry,
+    sl,
+    tp1,
+    tp2,
+    qty,
+    stopPct,
+    feeR: fee,
+    riskPct,
+    riskUsdt,
+    notional,
+    margin,
+    timeStop: pack.ts + hours * 3_600_000,
+    expiresAt: pack.ts + 5 * 60_000,
+    probe: false,
+    tier,
+    spreadPct: pack.liquidity?.spreadPct ?? pack.price.spreadPct,
+    horizonHours: hours,
+    playbook: 'BOUNCE_RECLAIM',
+    tp1Ratio: bounce.tp1Ratio,
+    fundingCostR
+  };
+  return { valid, plan, gates, corePass, scenario, risk, reasons, probe: false, env: null, tier, softFails: [], hardFails, horizonSuggestion };
 }
 
 export { clamp };

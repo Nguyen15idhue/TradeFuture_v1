@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { beSl, isBarAboveTp1, isBetterSl, trailSl } from '../src/execution/exits.js';
+import { beSl, checkpointHours, isBarAboveTp1, isBetterSl, shouldPartial, trailSl } from '../src/execution/exits.js';
 import { basePack, validPlan } from './helpers/pack.js';
 
 test('D-02: TP1 is confirmed only by a closed bar on the right side', () => {
@@ -36,3 +36,22 @@ test('D-02: isBetterSl ignores noise smaller than 0.05 ATR', () => {
   assert.equal(isBetterSl(plan, 100, 101, 2), true);
   assert.equal(isBetterSl(plan, 100, 100.05, 2), false);
 });
+
+test('P-04: bounce checkpoint is 25% of horizon; trend stays 3h', () => {
+  const plan = validPlan(basePack()).plan!;
+  const bounce = { ...plan, playbook: 'BOUNCE_RECLAIM' as const };
+  assert.equal(checkpointHours({ ...bounce, horizonHours: 4 }), 1);
+  assert.equal(checkpointHours({ ...bounce, horizonHours: 8 }), 2);
+  assert.equal(checkpointHours({ ...bounce, horizonHours: 12 }), 3);
+  assert.equal(checkpointHours(plan), 3);
+});
+
+test('P-04: only partial when R >= 0 and no confirmation', () => {
+  const plan = validPlan(basePack()).plan!;
+  const bounce = { ...plan, playbook: 'BOUNCE_RECLAIM' as const };
+  assert.equal(shouldPartial(bounce, 0.2, false), true);
+  assert.equal(shouldPartial(bounce, -0.1, false), false);
+  assert.equal(shouldPartial(bounce, 0.2, true), false);
+  assert.equal(shouldPartial(plan, 0.2, false), false);
+});
+

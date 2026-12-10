@@ -37,3 +37,13 @@ export function isBetterSl(plan: TradePlan, currentSl: number, nextSl: number, a
   const epsilon = 0.05 * atr1h;
   return plan.side === 1 ? nextSl > currentSl + epsilon : nextSl < currentSl - epsilon;
 }
+
+/** P-04: bounce checkpoint = ~25% horizon (4h→1h, 8h→2h, 12h→3h); trend stays 3h. */
+export function checkpointHours(plan: TradePlan): number {
+  return plan.playbook === 'BOUNCE_RECLAIM' ? Math.max(1, plan.horizonHours * 0.25) : 3;
+}
+
+/** P-04: only take half when R >= 0 and no closed-bar confirmation. */
+export function shouldPartial(plan: TradePlan, r: number, confirmed: boolean): boolean {
+  return plan.playbook === 'BOUNCE_RECLAIM' && r >= 0 && !confirmed;
+}

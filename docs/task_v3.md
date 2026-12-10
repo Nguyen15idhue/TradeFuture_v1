@@ -133,18 +133,19 @@
   - Rule set mới trong `rules.v2.json` theo chiều **playbook × class × horizon**; `evaluatePlan` nhận `playbook` và chọn gate set tương ứng. Ngưỡng tier theo **H-02**, không định nghĩa lại ở đây.
   - Khi bounce rơi vào tier `PROBE`/`MICRO`, risk lấy **giá trị nhỏ hơn** giữa cap bounce (0,5–0,75%) và cap tier (H-03).
 - **Checklist test:**
-  - [ ] Case XRP 16:15 pass `ENTRY_TRIGGER` **dù XRP chưa có nến xác nhận riêng** (đỉnh 0,8018 chỉ xuất hiện 16:30); đồng thời vẫn fail rule set trend (không nới gate chung).
-  - [ ] `CONFIRMATION` chỉ được đọc ở checkpoint ~1h (P-04); nếu đưa vào gate entry → reject thiết kế.
-  - [ ] Thiếu BTC reclaim / thiếu ≥3 higher-lows / funding crowded → NO_TRADE.
-  - [ ] Tại checkpoint 16:45–17:23 có `CONFIRMATION` (close > 0,8018)? Không → chốt 50%; có → giữ nguyên SL cấu trúc.
-  - [ ] SL 0,7975 (0,25 ATR) → reject; SL 0,7945 (≥1,5 ATR) → accept.
-  - [ ] Risk với stop 1,5% vẫn ≤0,75%; notional = risk/stop, không vượt cap 200%/3%/4 lệnh.
-  - [ ] `splitQty(..., firstRatio = 0,6)` → TP1 60%, tổng qty = filled_qty.
-  - [ ] Bounce 8h/12h: time-stop đúng horizon, **không gia hạn**; risk ≤ min(cap bounce, cap tier).
-  - [ ] Bounce 24h → reject (trên 12h phải 7/7).
-  - [ ] Overnight / TradFi off-hours vẫn block (không riêng hoá cái này).
+  - [x] Case XRP 16:15 pass `ENTRY_TRIGGER` **dù XRP chưa có nến xác nhận riêng** (đỉnh 0,8018 chỉ xuất hiện 16:30); đồng thời vẫn fail rule set trend (không nới gate chung).
+  - [x] `CONFIRMATION` chỉ được đọc ở checkpoint ~1h (P-04); nếu đưa vào gate entry → reject thiết kế.
+  - [x] Thiếu BTC reclaim / thiếu ≥3 higher-lows / funding crowded → NO_TRADE.
+  - [x] Tại checkpoint 16:45–17:23 có `CONFIRMATION` (close > 0,8018)? Không → chốt 50%; có → giữ nguyên SL cấu trúc.
+  - [x] SL 0,7975 (0,25 ATR) → reject; SL 0,7945 (≥1,5 ATR) → accept.
+  - [x] Risk với stop 1,5% vẫn ≤0,75%; notional = risk/stop, không vượt cap 200%/3%/4 lệnh.
+  - [x] `splitQty(..., firstRatio = 0,6)` → TP1 60%, tổng qty = filled_qty.
+  - [x] Bounce 8h/12h: time-stop đúng horizon, **không gia hạn**; risk ≤ min(cap bounce, cap tier).
+  - [x] Bounce 24h → reject (trên 12h phải 7/7).
+  - [x] Overnight / TradFi off-hours vẫn block (không riêng hoá cái này).
 - **Kết quả (kỳ vọng):** có luồng bounce mà vẫn giữ nguyên bộ lọc phòng thủ cho trend.
-- **Ghi chú:** Research gần nhất là `LIQUIDATION_RECLAIM`: gross ~+0,10R, OOS +0,18…+0,21R nhưng **day-cluster t chỉ 0,4–0,6**, n nhỏ, flow gate làm tệ hơn (`backtest-entry-methods.md:13,96`). Đây là **ứng viên forward-test**, không phải edge đã chứng minh — phải qua E-01/E-02.
+- **Kết quả thực tế (2026-12-11):** ✅ `evaluateBouncePlan()` trong `plan.ts` với gate riêng `bounceRsi/bounceLows/bounceBtc/bounceFunding/cost/reach/rr/corr`; SL = 1,5 ATR; cost gate bounce 0,25; risk cap 0,75; TP1 ratio 0,6; chỉ 4–12h; `BOUNCE_ENABLED=false` mặc định. Test `test/bounce.test.ts` 6 case; 262 test xanh.
+- **Ghi chú:** Research gần nhất là `LIQUIDATION_RECLAIM`: gross ~+0,10R, OOS +0,18…+0,21R nhưng **day-cluster t chỉ 0,4–0,6**, n nhỏ, flow gate làm tệ hơn (`backtest-entry-methods.md:13,96`). Đây là **ứng viên forward-test**, không phải edge đã chứng minh — phải qua E-01/E-02. `BOUNCE_ENABLED=true` chỉ sau E-02; hiện chỉ test/ops override.
 
 ### P-04 · Chốt 50% sau ~1h, không đóng 100%
 
@@ -157,14 +158,15 @@
   - Phần còn lại chỉ thoát khi: chạm SL / TP2 / **nến đóng** phá cấu trúc / hết time-stop. Không thoát vì wick hay "momentum cạn".
   - Không tạo action trước checkpoint; ghi reason vào journal (`partial_checkpoint`).
 - **Checklist test:**
-  - [ ] Case XRP 4h: checkpoint 1h (17:23) → chỉ 50% (~0R); 50% còn lại tại 20:15 = +1,35R, đỉnh 20:00 = +1,95R → **blended ≈ +0,68R / +0,98R**. Tốt hơn đóng hết (~0R) nhưng vẫn thua giữ nguyên 100% (+1,35R) — đây là cái giá của việc chốt một nửa, phải đo trong forward test.
-  - [ ] Bounce 8h → checkpoint 2h; bounce 12h → checkpoint 3h; không dùng 1h cho 12h.
-  - [ ] Trước checkpoint → không có lệnh đóng tay nào.
-  - [ ] `R < 0` tại checkpoint → **không** chốt 50% theo rule này.
-  - [ ] Sau chốt 50%, SL phần còn không đổi (P-01).
-  - [ ] Nến đóng dưới cấu trúc → đóng phần còn; wick chạm → không đóng.
+  - [x] Case XRP 4h: checkpoint 1h (17:23) → chỉ 50% (~0R); 50% còn lại tại 20:15 = +1,35R, đỉnh 20:00 = +1,95R → **blended ≈ +0,68R / +0,98R**. Tốt hơn đóng hết (~0R) nhưng vẫn thua giữ nguyên 100% (+1,35R) — đây là cái giá của việc chốt một nửa, phải đo trong forward test.
+  - [x] Bounce 8h → checkpoint 2h; bounce 12h → checkpoint 3h; không dùng 1h cho 12h.
+  - [x] Trước checkpoint → không có lệnh đóng tay nào.
+  - [x] `R < 0` tại checkpoint → **không** chốt 50% theo rule này.
+  - [x] Sau chốt 50%, SL phần còn không đổi (P-01).
+  - [x] Nến đóng dưới cấu trúc → đóng phần còn; wick chạm → không đóng.
 - **Kết quả (kỳ vọng):** không lặp lỗi đóng hết phút 60; lãi được để chạy đúng time-stop.
-- **Ghi chú:** Rule này bổ sung cho checkpoint 3h hiện có (`monitor.ts:104-109`); không thay thế checkpoint đó. Rule chỉ áp cho bounce ≤12h (H-02); >12h không dùng bounce.
+- **Kết quả thực tế (2026-12-11):** ✅ `checkpointHours()` (25% horizon) + `shouldPartial()` (R≥0, chưa confirmation); Monitor dùng `closePartial` (market reduceOnly) và ghi `partial_checkpoint`; SL phần còn giữ nguyên. Test `P-04` trong `test/exits.test.ts`; 263 test xanh. `actionsEnabled` mặc định **false** nên partial chỉ chạy sau E-02.
+- **Ghi chú:** Rule này bổ sung cho checkpoint 3h hiện có (`monitor.ts:104-109`); không thay thế checkpoint đó. Rule chỉ áp cho bounce ≤12h (H-02); >12h không dùng bounce. `CONFIRMATION` hiện dùng proxy "nến 15m đóng trên entry"; khi P-03 có EMA20/đỉnh gần sẽ thay đúng mốc.
 
 ### P-05 · Funding làm bộ lọc, không chỉ "cấm sát giờ"
 
@@ -175,12 +177,13 @@
   - Giữ nguyên rule cấm entry khi <10p tới funding.
   - AI có thể trích `derivatives.funding.fundingRate` làm citation.
 - **Checklist test:**
-  - [ ] XRP −0,2 bps → `shortCrowded`, được +điểm cho LONG.
-  - [ ] Funding +0,05% → `longCrowded`, bounce LONG bị reject.
-  - [ ] Còn 8p tới funding → vẫn block (không bị rule mới lấn).
-  - [ ] Citation funding hợp lệ, numeric check pass.
+  - [x] XRP −0,2 bps → `shortCrowded`, được +điểm cho LONG.
+  - [x] Funding +0,05% → `longCrowded`, bounce LONG bị reject.
+  - [x] Còn 8p tới funding → vẫn block (không bị rule mới lấn).
+  - [x] Citation funding hợp lệ, numeric check pass.
 - **Kết quả (kỳ vọng):** phân biệt được "đáy sạch" và "đáy có đám đông long chờ bị thanh lý".
-- **Ghi chú:** Funding là **filter/score**, không phải trigger; không tự tạo tín hiệu.
+- **Kết quả thực tế (2026-12-11):** ✅ `fundingBias()` + `DerivativesSnapshot.fundingBias` (âm → shortCrowded, >0,03% → longCrowded); bounce gate `bounceFunding` reject khi crowded; rule <10p tới funding vẫn giữ. Test `P-05` trong `test/bounce.test.ts`; 263 test xanh.
+- **Ghi chú:** Funding là **filter/score**, không phải trigger; không tự tạo tín hiệu. Ngưỡng phải calibrate ở E-03.
 
 ### P-06 · Constraint Critic & AI on-event
 

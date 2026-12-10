@@ -7,7 +7,7 @@ import { absorption, cvd, deltaSlope, flowDivergence, takerRatio } from './featu
 import type { CorrelationSnapshot } from './features/correlation.js';
 import { CorrelationService } from './features/correlation.js';
 import { summarizeDepth, type DepthSummary } from './collectors/depth.js';
-import { collectDerivatives, type DerivativesSnapshot } from './collectors/derivatives.js';
+import { collectDerivatives, fundingBias, type DerivativesSnapshot } from './collectors/derivatives.js';
 import { SessionCalendar, type SessionInfo } from './sessions.js';
 import type { NewsItem, NewsSource, NewsStatus } from './collectors/news.js';
 import type { EnvName } from './config.js';
@@ -264,7 +264,10 @@ export function buildFactPack(input: FactPackInput): FactPack {
       absorption: absorption(bars.m15),
       divergence: flowDivergence(bars.m15, 15)
     },
-    derivatives: input.derivatives,
+    derivatives: {
+      ...input.derivatives,
+      fundingBias: fundingBias(input.derivatives.funding?.fundingRate ?? 0)
+    },
     liquidity,
     context: {
       btcChg1h: input.correlation.btcChg1h,

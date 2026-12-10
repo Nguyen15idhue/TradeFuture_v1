@@ -31,7 +31,7 @@ export function basePack(patch?: (pack: FactPack) => void): FactPack {
       funding: { symbol: 'BTCUSDT', fundingRate: 0.0001, markPrice: 100, nextFundingTime: NOW + 3_600_000, ts: NOW },
       oi: { symbol: 'BTCUSDT', ts: NOW, openInterest: 1000, openInterestUsd: 100_000 },
       ls: { symbol: 'BTCUSDT', ts: NOW, longAccount: 0.6, shortAccount: 0.4, ratio: 1.5 },
-      topLs: null, oiDelta: { abs: 1, pct: 1 }
+      topLs: null, oiDelta: { abs: 1, pct: 1 }, fundingBias: 'neutral'
     },
     liquidity: { symbol: 'BTCUSDT', ts: NOW, bidUsd: 5_000_000, askUsd: 5_000_000, imbalancePct: 50, spreadPct: 0.02, thin: false, levels: 20 },
     context: { btcChg1h: 0.5, btcChg4h: 1, ethChg1h: 0.4, ethChg4h: 0.8, beta: 1, session: sessionAt(NOW), newsRisk: false, news: [], newsStatus: 'ok', btcReclaim: true, market: { btcLast: 100, ethLast: 200, btcChg1h: 0.5, btcChg4h: 1, ethChg1h: 0.4, ethChg4h: 0.8, beta: 1, breadth: { at: NOW, hours: 8, scanned: 10, upPct: 60, passPct: 20, pass6Pct: 20, pass7Pct: 10 } }, recentJournal: [], asOf: { price: NOW, depth: NOW, funding: NOW, oi: NOW } },

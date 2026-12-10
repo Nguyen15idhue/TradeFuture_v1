@@ -23,7 +23,7 @@ interface Spec {
 const SPEC: Record<CommandName, Spec> = {
   allsymbol: { min: 0, max: 4 },
   onesymbol: { min: 1, max: 2 },
-  plan: { min: 2, max: 3 },
+  plan: { min: 2, max: 4 },
   enter: { min: 1, max: 1 },
   ask: { min: 1, max: 99 },
   status: { min: 0, max: 0 },

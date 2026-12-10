@@ -6,7 +6,7 @@ import type { KillSwitch } from './killSwitch.js';
 import type { Journal } from '../journal.js';
 import type { ClassifiedEvent } from './classifier.js';
 import { PlanStateMachine } from './stateMachine.js';
-import { beSl, trailSl, isBetterSl, isBarAboveTp1, type TrailMarket } from './exits.js';
+import { beSl, trailSl, isBetterSl, isBarAboveTp1, checkpointHours, shouldPartial, type TrailMarket } from './exits.js';
 import { canExtendPlan } from './extension.js';
 import { logger } from '../util/logger.js';
 
@@ -285,13 +285,30 @@ export class Monitor {
         }
 
         // A-04: record r@3h once, then decide from that value — never from a later tick.
-        if (basis !== 'mark' && now - enteredAt >= this.checkpointMs) {
-          if (stored.rAt3h === null) this.deps.plans.recordRAt3h(stored.id, r);
-          const rAt3h = stored.rAt3h ?? r;
-          if (rAt3h < 0) {
-            await this.closePlan(stored, position, planAlgos, 'CHECKPOINT_3H', price, basis, rAt3h);
-            actions.push(`CHECKPOINT_3H ${stored.plan.symbol} R=${rAt3h.toFixed(2)}`);
-            alerts++;
+        const checkpointMs = stored.plan.playbook === 'BOUNCE_RECLAIM' ? checkpointHours(stored.plan) * 3_600_000 : this.checkpointMs;
+        if (basis !== 'mark' && now - enteredAt >= checkpointMs) {
+          if (stored.plan.playbook === 'BOUNCE_RECLAIM') {
+            if (this.deps.actionsEnabled && !stored.partialAtCheckpoint && r >= 0) {
+              const confirmed = closed15m
+                ? (stored.plan.side === 1 ? closed15m.close > stored.plan.entry : closed15m.close < stored.plan.entry)
+                : false;
+              if (shouldPartial(stored.plan, r, confirmed)) {
+                const ok = await this.closePartial(stored, position, price, basis);
+                if (ok) {
+                  stored.partialAtCheckpoint = true;
+                  actions.push(`PARTIAL_CHECKPOINT ${stored.plan.symbol}`);
+                  alerts++;
+                }
+              }
+            }
+          } else {
+            if (stored.rAt3h === null) this.deps.plans.recordRAt3h(stored.id, r);
+            const rAt3h = stored.rAt3h ?? r;
+            if (rAt3h < 0) {
+              await this.closePlan(stored, position, planAlgos, 'CHECKPOINT_3H', price, basis, rAt3h);
+              actions.push(`CHECKPOINT_3H ${stored.plan.symbol} R=${rAt3h.toFixed(2)}`);
+              alerts++;
+            }
           }
         }
       }

@@ -205,7 +205,7 @@ export class ExecutionService {
       return { ok: false, code: 'SL_REJECTED', algos: 0, reasons: [String(error)] };
     }
 
-    const [first, second] = splitQty(filledQty, filters.stepSize);
+    const [first, second] = splitQty(filledQty, filters.stepSize, plan.tp1Ratio ?? 0.4);
     if (!(first > 0) || !(second > 0)) {
       return { ok: false, code: 'SPLIT_INVALID', algos: 1, reasons: ['qty quá nhỏ để chia 2 TP'] };
     }

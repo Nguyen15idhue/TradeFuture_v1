@@ -193,14 +193,15 @@ export class CommandService {
     const symbol = (args[0] ?? '').toUpperCase();
     const hours = Number(args[1] ?? 8);
     const side = sideFrom(args[2]);
-    if (!symbol || !Number.isFinite(hours)) return { ok: false, code: 'BAD_ARGS', reply: 'Dùng /plan <SYMBOL> <giờ> [long|short].' };
+    const playbook = (args[3] ?? '').toLowerCase() === 'bounce' ? 'BOUNCE_RECLAIM' as const : 'TREND' as const;
+    if (!symbol || !Number.isFinite(hours)) return { ok: false, code: 'BAD_ARGS', reply: 'Dùng /plan <SYMBOL> <giờ> [long|short] [bounce].' };
     const pack = await this.deps.factPack.build(symbol);
     const env = await this.envFor(symbol);
     let result: PlanResult;
     if (side !== 0) {
-      result = evaluatePlan({ pack, side, horizonHours: hours, equity: this.deps.equity ?? 4855, env });
+      result = evaluatePlan({ pack, side, horizonHours: hours, equity: this.deps.equity ?? 4855, env, playbook, allowBounce: config.bounceEnabled });
     } else {
-      const both = [1, -1].map((s) => evaluatePlan({ pack, side: s as 1 | -1, horizonHours: hours, equity: this.deps.equity ?? 4855, env }));
+      const both = [1, -1].map((s) => evaluatePlan({ pack, side: s as 1 | -1, horizonHours: hours, equity: this.deps.equity ?? 4855, env, playbook, allowBounce: config.bounceEnabled }));
       result = both.find((item) => item.valid) ?? both.sort((a, b) => b.corePass - a.corePass)[0]!;
     }
     if (!result.valid || !result.plan) {

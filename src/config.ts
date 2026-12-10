@@ -53,6 +53,7 @@ export const config = {
   universeRefreshMs: integer('UNIVERSE_REFRESH_MS', 900_000),
   metadataTtlMs: integer('METADATA_TTL_MS', 900_000),
   execMode: oneOf('EXEC_MODE', ['paper', 'live'] as const, 'paper'),
+  bounceEnabled: boolean('BOUNCE_ENABLED', false),
   monitorEnabled: boolean('MONITOR_ENABLED', false),
   monitorIntervalMs: integer('MONITOR_INTERVAL_MS', 15_000),
   streamTickMs: integer('STREAM_TICK_MS', 1_000),

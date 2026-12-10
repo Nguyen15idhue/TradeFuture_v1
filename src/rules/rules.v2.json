@@ -58,6 +58,17 @@
       "24-48h": ["trend4", "cost", "vol", "mag03"]
     }
   },
+  "playbooks": {
+    "bounce": {
+      "enabled": false,
+      "riskCapPct": 0.75,
+      "costGate": 0.25,
+      "slAtr": 1.5,
+      "tp1Ratio": 0.6,
+      "fundingNeutralAbs": 0.0001,
+      "fundingCrowdedAbs": 0.0003
+    }
+  },
   "probe2h": { "riskPct": 0.25, "maxPerDay": 1 },
   "scenarios": {
     "lowVolAtrPct": 0.4,

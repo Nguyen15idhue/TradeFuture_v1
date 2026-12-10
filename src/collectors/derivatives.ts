@@ -30,6 +30,14 @@ export interface DerivativesSnapshot {
   ls: LsSnapshot | null;
   topLs: LsSnapshot | null;
   oiDelta: { abs: number; pct: number } | null;
+  /** P-05: informational funding bias; the bounce gate uses the raw rate. */
+  fundingBias?: 'neutral' | 'shortCrowded' | 'longCrowded';
+}
+
+export function fundingBias(rate: number): 'neutral' | 'shortCrowded' | 'longCrowded' {
+  if (rate < 0) return 'shortCrowded';
+  if (rate > 0.0003) return 'longCrowded';
+  return 'neutral';
 }
 
 export function normalizeFunding(raw: PremiumIndex): FundingSnapshot {
@@ -91,7 +99,8 @@ export async function collectDerivatives(client: BinanceClient, symbol: string):
     oi: oi.at(-1) ?? null,
     ls: ls.at(-1) ?? null,
     topLs: top.at(-1) ?? null,
-    oiDelta: oi.length >= 2 ? oiDelta(oi) : null
+    oiDelta: oi.length >= 2 ? oiDelta(oi) : null,
+    fundingBias: premiumRow ? fundingBias(Number(premiumRow.lastFundingRate)) : 'neutral'
   };
 }
 

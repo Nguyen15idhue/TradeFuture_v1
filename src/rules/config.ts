@@ -38,6 +38,17 @@ export interface RulesConfig {
   rr: Record<HorizonBucket, [number, number]>;
   reach: Record<AssetClass, Record<ReachKey, ReachRow>>;
   rulesets: Record<AssetClass, Record<Exclude<HorizonBucket, '2h'>, string[]>>;
+  playbooks: {
+    bounce: {
+      enabled: boolean;
+      riskCapPct: number;
+      costGate: number;
+      slAtr: number;
+      tp1Ratio: number;
+      fundingNeutralAbs: number;
+      fundingCrowdedAbs: number;
+    };
+  };
   probe2h: { riskPct: number; maxPerDay: number };
   scenarios: {
     lowVolAtrPct: number;
