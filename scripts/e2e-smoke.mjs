@@ -44,7 +44,9 @@ try {
 
   await visit('Copilot', 'Copilot');
   result.placeholder = (await page.getByLabel('Tin nhắn').getAttribute('placeholder')) ?? '';
-  await page.getByRole('button', { name: '/risk', exact: true }).click();
+  result.chatModes = await page.getByRole('tab', { name: /ASK|EXECUTE/ }).count();
+  await page.getByRole('tab', { name: /EXECUTE/ }).click();
+  result.executePlaceholder = (await page.getByLabel('Tin nhắn').getAttribute('placeholder')) ?? '';
 
   if (token) {
     const anon = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -65,7 +67,9 @@ try {
     && result.overviewErrors === 0
     && (token ? result.kpi.includes('%') : true)
     && (token ? result.scanRows > 0 : true)
-    && result.placeholder.includes('/help')
+    && result.placeholder.includes('Hỏi')
+    && result.chatModes === 2
+    && result.executePlaceholder.includes('/plan')
     && result.errors.length === 0;
 } catch (error) {
   result.errors.push(String(error));

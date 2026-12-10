@@ -7,6 +7,7 @@ export type CommandName =
   | 'status'
   | 'close'
   | 'risk'
+  | 'scout'
   | 'help';
 
 export type ParsedCommand =
@@ -28,6 +29,7 @@ const SPEC: Record<CommandName, Spec> = {
   status: { min: 0, max: 0 },
   close: { min: 1, max: 1 },
   risk: { min: 0, max: 0 },
+  scout: { min: 0, max: 4 },
   help: { min: 0, max: 0 }
 };
 

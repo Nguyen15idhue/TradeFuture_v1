@@ -28,6 +28,14 @@ const json = (res, body) => {
   res.end(JSON.stringify(body));
 };
 
+const readBody = (req) => new Promise((resolve) => {
+  let data = '';
+  req.on('data', (chunk) => { data += chunk; });
+  req.on('end', () => {
+    try { resolve(JSON.parse(data || '{}')); } catch { resolve({}); }
+  });
+});
+
 const snapshot = () => ({
   ts: now(),
   sourceTs: { price: now(), positions: now(), alerts: alerts[0]?.ts ?? now() },
@@ -91,6 +99,20 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/api/ops/ai-metrics') return json(res, { at: now(), summary: { count: 0, errors: 0, fallbackRate: 0, p50Ms: 0, p95Ms: 0, tokensIn: 0, tokensOut: 0, costUsd: 0, dailyCostUsd: 0 }, overBudget: false, samples: [] });
   if (url.pathname === '/api/ops/env-diff') return json(res, { diff: { missingInExec: [], missingInData: [], filterChanged: [], contractTypeChanged: [] } });
   if (url.pathname === '/api/journal') return json(res, { at: now(), count: 0, entries: [] });
+  if (url.pathname === '/api/chat') {
+    const body = await readBody(req);
+    const message = String(body.message ?? '');
+    if (body.mode === 'ask') {
+      if (/đóng lệnh/i.test(message)) return json(res, { mode: 'ask', intent: 'refuse', answer: 'ASK chỉ đọc. Chuyển sang EXECUTE.', citations: [] });
+      return json(res, { mode: 'ask', intent: 'knowledge', answer: '7 gate...', citations: ['src/rules/gates.ts:23'] });
+    }
+    if (/đóng lệnh/i.test(message)) {
+      return json(res, { mode: 'execute', intent: 'execute', action: 'close', draftId: 'drf_test', preview: { symbol: 'BNBUSDT' }, reply: 'Đã tạo draft đóng BNBUSDT.' });
+    }
+    return json(res, { mode: 'execute', intent: 'data', reply: 'positions 0', data: {} });
+  }
+  if (url.pathname === '/api/chat/confirm') return json(res, { mode: 'execute', ok: true, reply: 'closed BNBUSDT' });
+  if (url.pathname === '/api/chat/cancel') return json(res, { mode: 'execute', ok: true, reply: 'cancelled' });
 
   const file = path.join(root, url.pathname === '/' ? 'index.html' : url.pathname);
   try {
@@ -145,8 +167,45 @@ try {
     await page.close();
   }
 
+  await tabA.locator('.rail__item[data-label="Copilot"]').click();
+  await tabA.getByRole('heading', { name: 'Copilot' }).waitFor({ timeout: 10_000 });
+  const askPlaceholder = (await tabA.getByLabel('Tin nhắn').getAttribute('placeholder')) ?? '';
+  await tabA.getByRole('tab', { name: /EXECUTE/ }).click();
+  const execPlaceholder = (await tabA.getByLabel('Tin nhắn').getAttribute('placeholder')) ?? '';
+  const execSuggestion = await tabA.getByRole('button', { name: '/plan BTCUSDT 12 long' }).count();
+  await tabA.reload({ waitUntil: 'domcontentloaded' });
+  await tabA.getByRole('heading', { name: 'Tổng quan' }).waitFor({ timeout: 15_000 });
+  await tabA.locator('.rail__item[data-label="Copilot"]').click();
+  await tabA.getByRole('heading', { name: 'Copilot' }).waitFor({ timeout: 10_000 });
+  const modePersisted = await tabA.getByRole('tab', { name: /EXECUTE/ }).getAttribute('aria-selected') === 'true';
+
+  await tabA.getByRole('tab', { name: /ASK/ }).click();
+  await tabA.getByLabel('Tin nhắn').fill('đóng lệnh BNBUSDT');
+  await tabA.getByRole('button', { name: 'Gửi' }).click();
+  await tabA.getByText(/ASK chỉ đọc/).first().waitFor({ timeout: 5000 });
+  const askConfirmButtons = await tabA.getByRole('button', { name: 'Xác nhận' }).count();
+
+  await tabA.getByRole('tab', { name: /EXECUTE/ }).click();
+  await tabA.getByLabel('Tin nhắn').fill('đóng lệnh BNBUSDT');
+  await tabA.getByRole('button', { name: 'Gửi' }).click();
+  await tabA.getByText(/Xác nhận close/).first().waitFor({ timeout: 5000 });
+  const execConfirmButtons = await tabA.getByRole('button', { name: 'Xác nhận' }).count();
+  result.chat = { askPlaceholder, execPlaceholder, execSuggestion, modePersisted, askConfirmButtons, execConfirmButtons };
+  result.chatOk = askPlaceholder.includes('Hỏi')
+    && execPlaceholder.includes('/plan')
+    && execSuggestion === 1
+    && modePersisted
+    && askConfirmButtons === 0
+    && execConfirmButtons === 1;
+
+  await tabA.getByRole('button', { name: 'Chuyển sang nền tối' }).click();
+  result.darkMode = await tabA.evaluate(() => document.documentElement.dataset.theme === 'dark');
+  await tabA.getByRole('button', { name: 'Chuyển sang nền sáng' }).click();
+
   result.ok = result.noReload && result.reconnectDeduped
     && Object.values(result.viewports).every(Boolean)
+    && result.chatOk
+    && result.darkMode
     && errors.length === 0;
   result.alertCount = await tabA.getByText(/Realtime-/).count();
 } catch (error) {

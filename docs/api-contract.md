@@ -37,8 +37,9 @@ GET /api/health
 | GET | `/api/symbol/:sym/candles?tf=1h&limit=300` | nến |
 | POST | `/api/brief` `{symbol, horizonMinutes?}` | AI brief + guardrails |
 | GET | `/api/briefs` | audit |
-| POST | `/api/chat` `{sessionId?, message, horizonMinutes?}` | SSE typed response |
-| GET | `/api/chat/:sessionId` | lịch sử phiên |
+| POST | `/api/chat` `{mode: "ask"\|"execute", message}` | JSON; `ask` read-only, `execute` draft + confirm |
+| POST | `/api/chat/confirm` `{draftId}` | xác nhận draft EXECUTE (idempotent) |
+| POST | `/api/chat/cancel` `{draftId}` | huỷ draft EXECUTE |
 | POST | `/api/scan` `{ai?: boolean}` | quét universe, trả 1 kèo |
 | GET | `/api/scan/:id` | audit scan |
 | POST | `/api/order-ticket` `{briefId, qtyMode, qty?}` | tính qty/risk |
@@ -58,32 +59,27 @@ GET /api/health
 | GET | `/api/ops/backups` | trạng thái backup |
 | SSE | `/api/stream` | watchlist/positions/alerts |
 
-## Chat SSE
+## Chat (JSON, 2 mode)
 
-`POST /api/chat` trả `text/event-stream`, mỗi event là JSON:
+`POST /api/chat` nhận:
 
-```text
-event: stage
-data: {"type":"stage","stage":"data"}
-
-event: delta
-data: {"type":"delta","text":"..."}
-
-event: ticket
-data: {"type":"ticket","ticket":{...}}
-
-event: facts
-data: {"type":"facts","facts":[...]}
-
-event: done
-data: {"type":"done","tokens":123,"costUsd":0}
-
-event: error
-data: {"type":"error","message":"..."}
+```json
+{ "mode": "ask", "message": "7 gate là gì?" }
 ```
 
-- Chat **không** đặt lệnh. Nếu có ticket, response chỉ chứa `ticketId`.
-- Đặt lệnh vẫn qua `POST /api/orders` + `confirmToken` (2 phút, dùng 1 lần).
+- `mode` thiếu → `ask`; `mode` lạ → `400`.
+- `ask` trả JSON, **không mutate**:
+  ```json
+  { "mode": "ask", "intent": "knowledge|data|external|refuse|clarify", "answer": "...", "citations": ["file:line"], "data": {} }
+  ```
+- `execute` trả JSON; hành động đóng/vào lệnh chỉ tạo draft:
+  ```json
+  { "mode": "execute", "action": "close|enter|plan", "draftId": "drf_...", "preview": { "symbol": "BNBUSDT" }, "reply": "..." }
+  ```
+- `POST /api/chat/confirm` `{draftId}` mới thực thi; gọi 2 lần không double.
+- `POST /api/chat/cancel` `{draftId}` huỷ draft.
+- ASK không có đường nào chạm executor; EXECUTE vẫn cần confirm.
+- Chat **không** đặt lệnh trực tiếp. Không dùng SSE cho chat (contract cũ đã bỏ).
 
 ## Conditional orders (Binance USD-M)
 

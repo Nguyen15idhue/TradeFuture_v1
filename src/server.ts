@@ -33,6 +33,11 @@ import { RateLimiter } from './util/rateLimit.js';
 import { SlowClock } from './slowClock.js';
 import { StreamHub } from './realtime.js';
 import { breadthStore } from './breadth.js';
+import { AskService } from './chat/askService.js';
+import { ExecuteService } from './chat/executeService.js';
+import { DraftStore } from './chat/drafts.js';
+import { ChatService } from './chat/chatService.js';
+import { parseChatMode } from './chat/chatService.js';
 import type { EnvName } from './config.js';
 
 assertConfig();
@@ -103,6 +108,19 @@ const monitor = privateClient
       }
     })
   : null;
+const execPrice = async (symbol: string, side: 1 | -1): Promise<number | null> => {
+  const raw = await clients[config.execEnv].getBookTicker(symbol);
+  const row = Array.isArray(raw) ? raw[0] : raw;
+  if (!row) return null;
+  const value = side === 1 ? Number(row.askPrice) : Number(row.bidPrice);
+  return Number.isFinite(value) && value > 0 ? value : null;
+};
+const aiReview = async (pack: Parameters<typeof runAiReview>[0]['pack'], planResult: Parameters<typeof runAiReview>[0]['planResult']) => runAiReview({
+  pack,
+  planResult,
+  analystProvider: providerFromEnv('analyst'),
+  criticProvider: providerFromEnv('critic')
+});
 const commandService = new CommandService({
   universe: universeService,
   factPack: factPackService,
@@ -115,20 +133,44 @@ const commandService = new CommandService({
   killSwitch,
   journal,
   slowClock,
-  execPrice: async (symbol, side) => {
-    const raw = await clients[config.execEnv].getBookTicker(symbol);
-    const row = Array.isArray(raw) ? raw[0] : raw;
-    if (!row) return null;
-    const value = side === 1 ? Number(row.askPrice) : Number(row.bidPrice);
-    return Number.isFinite(value) && value > 0 ? value : null;
-  },
-  aiReview: async (pack, planResult) => runAiReview({
-    pack,
-    planResult,
-    analystProvider: providerFromEnv('analyst'),
-    criticProvider: providerFromEnv('critic')
-  })
+  execPrice,
+  aiReview
 });
+const readPositions = privateClient
+  ? async () => {
+      const [positions, algos] = await Promise.all([privateClient.getPositions(), privateClient.getOpenAlgos()]);
+      return { positions, algos };
+    }
+  : undefined;
+const askService = new AskService({
+  universe: universeService,
+  factPack: factPackService,
+  plans,
+  scanner,
+  aiReview,
+  positions: readPositions,
+  journal,
+  equity: 4855,
+  slowClock
+});
+const executeService = new ExecuteService(askService, {
+  universe: universeService,
+  factPack: factPackService,
+  plans,
+  scanner,
+  aiReview,
+  positions: readPositions,
+  journal,
+  equity: 4855,
+  slowClock,
+  executor,
+  privateClient,
+  killSwitch,
+  paper: config.execMode !== 'live',
+  execPrice
+});
+const drafts = new DraftStore();
+const chatService = new ChatService(askService, executeService, drafts);
 const streamHub = new StreamHub({
   dataClient: clients[config.dataEnv],
   privateClient,
@@ -284,12 +326,37 @@ const cleanSymbol = (value: unknown): string => String(value ?? '').toUpperCase(
 const cleanId = (value: unknown): string => String(value ?? '').replace(/[^A-Za-z0-9_]/g, '');
 
 app.post('/api/chat', async (request, reply) => {
-  const body = (request.body ?? {}) as { message?: unknown };
+  const body = (request.body ?? {}) as { mode?: unknown; message?: unknown };
+  const mode = parseChatMode(body.mode);
+  if (!mode) {
+    reply.code(400);
+    return { error: 'bad_mode', reply: 'mode phải là ask|execute' };
+  }
   if (typeof body.message !== 'string' || !body.message.trim()) {
     reply.code(400);
     return { ok: false, code: 'BAD_REQUEST', reply: 'thiếu message' };
   }
-  return commandService.execute(body.message);
+  return chatService.handle(mode, body.message);
+});
+
+app.post('/api/chat/confirm', async (request, reply) => {
+  const body = (request.body ?? {}) as { draftId?: unknown };
+  const draftId = cleanId(body.draftId);
+  if (!draftId) {
+    reply.code(400);
+    return { ok: false, code: 'BAD_REQUEST', reply: 'thiếu draftId' };
+  }
+  return chatService.confirm(draftId);
+});
+
+app.post('/api/chat/cancel', async (request, reply) => {
+  const body = (request.body ?? {}) as { draftId?: unknown };
+  const draftId = cleanId(body.draftId);
+  if (!draftId) {
+    reply.code(400);
+    return { ok: false, code: 'BAD_REQUEST', reply: 'thiếu draftId' };
+  }
+  return chatService.cancel(draftId);
 });
 
 app.get('/api/scan', async (request) => {

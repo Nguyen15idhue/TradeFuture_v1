@@ -12,6 +12,8 @@ import type { ExecutionService } from '../execution/executor.js';
 import type { KillSwitch } from '../execution/killSwitch.js';
 import type { Journal } from '../journal.js';
 import type { SlowClock } from '../slowClock.js';
+import type { AnalystMemo, CriticMemo } from '../ai/schema.js';
+import type { NumericCheck } from '../ai/numeric.js';
 import { breadthStore } from '../breadth.js';
 
 export interface CommandResult {
@@ -27,7 +29,12 @@ export interface AiDecisionView {
   requiresConfirm: boolean;
 }
 
-export type AiReviewFn = (pack: FactPack, planResult: PlanResult) => Promise<{ decision: AiDecisionView }>;
+export type AiReviewFn = (pack: FactPack, planResult: PlanResult) => Promise<{
+  decision: AiDecisionView;
+  analyst?: AnalystMemo;
+  critic?: CriticMemo;
+  numeric?: NumericCheck;
+}>;
 
 export interface CommandDeps {
   universe: UniverseService;
@@ -87,6 +94,7 @@ export class CommandService {
       case 'status': return this.status();
       case 'close': return this.close(parsed.args);
       case 'risk': return this.risk();
+      case 'scout': return { ok: false, code: 'USE_CHAT', reply: 'Dùng chat /scout (ASK/EXECUTE) để xếp hạng kèo.' };
       case 'help': return this.help();
     }
   }
