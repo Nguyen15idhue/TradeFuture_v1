@@ -6,6 +6,7 @@ import type { KillSwitch } from './killSwitch.js';
 import type { Journal } from '../journal.js';
 import type { ClassifiedEvent } from './classifier.js';
 import { PlanStateMachine } from './stateMachine.js';
+import { beSl, trailSl, isBetterSl, isBarAboveTp1, type TrailMarket } from './exits.js';
 import { logger } from '../util/logger.js';
 
 /** A-03: decisions use last/closed bar; mark is only for liquidation distance. */
@@ -31,6 +32,8 @@ export interface MonitorDeps {
   detect?: (plan: TradePlan) => Promise<ClassifiedEvent | null>;
   /** D-01: when false (default), classifications are logged but never acted on. */
   actionsEnabled?: boolean;
+  /** D-02: Donchian20/ATR1h for trailing after TP1. */
+  market?: (symbol: string) => Promise<TrailMarket | null>;
 }
 
 export interface MonitorTickResult {
@@ -133,6 +136,29 @@ export class Monitor {
         const tp1Id = `${stored.id}-tp1`.slice(0, 32);
         const tp1Gone = hasAlgoIds && !planAlgos.some((algo) => algo.clientAlgoId === tp1Id);
         if (tp1Gone || isTp1Hit(stored.plan, price, closed15m)) this.tp1Hits.add(stored.id);
+      }
+
+      // D-02: after TP1, a closed 15m bar above TP1 moves SL to BE; then trail only upward.
+      if (mode === 'full' && this.tp1Hits.has(stored.id)) {
+        const atr = stored.plan.atrPct ? (stored.plan.atrPct / 100) * stored.plan.entry : Math.abs(stored.plan.entry - stored.plan.sl);
+        const currentSl = stored.managedSl ?? stored.plan.sl;
+        if (!stored.beMoved && closed15m && isBarAboveTp1(stored.plan, closed15m)) {
+          const next = beSl(stored.plan);
+          if (isBetterSl(stored.plan, currentSl, next, atr)) {
+            const moved = await this.moveSl(stored, planAlgos, next);
+            if (moved) stored.beMoved = true;
+          }
+        }
+        if (stored.beMoved && this.deps.market) {
+          const market = await this.deps.market(stored.plan.symbol).catch(() => null);
+          if (market) {
+            const sl = stored.managedSl ?? stored.plan.sl;
+            const next = trailSl(stored.plan, sl, market);
+            if (isBetterSl(stored.plan, sl, next, market.atr1h)) {
+              await this.moveSl(stored, planAlgos, next);
+            }
+          }
+        }
       }
 
       // Mark is only used to measure liquidation distance, never for R/TP1.
@@ -288,6 +314,60 @@ export class Monitor {
     // No last/closed bar: keep the position protected but never pretend mark is a decision price.
     const mark = Number(position.markPrice);
     return { price: Number.isFinite(mark) && mark > 0 ? mark : 0, basis: 'mark', closed15m: null };
+  }
+
+  private async moveSl(stored: StoredPlan, planAlgos: AlgoRow[], newSl: number): Promise<boolean> {
+    const symbol = stored.plan.symbol;
+    const closeSide: 'BUY' | 'SELL' = stored.plan.side === 1 ? 'SELL' : 'BUY';
+    const oldAlgo = planAlgos.find((algo) => algo.clientAlgoId === `${stored.id}-sl`.slice(0, 32) || algo.clientAlgoId === `${stored.id}-sl-v2`.slice(0, 32));
+    const oldSl = oldAlgo ? Number(oldAlgo.triggerPrice) : (stored.managedSl ?? stored.plan.sl);
+    if (oldAlgo) {
+      try { await this.deps.client.cancelAlgo(symbol, oldAlgo.algoId); } catch { /* ignore */ }
+    }
+    try {
+      const placed = await this.deps.client.placeAlgoOrder({
+        symbol,
+        side: closeSide,
+        type: 'STOP_MARKET',
+        triggerPrice: newSl,
+        closePosition: true,
+        clientAlgoId: `${stored.id}-sl-v2`.slice(0, 32)
+      });
+      const open = await this.deps.client.getOpenAlgos(symbol);
+      const verified = open.some((algo) => algo.clientAlgoId && (algo.clientAlgoId === placed.clientAlgoId || algo.clientAlgoId === `${stored.id}-sl-v2`.slice(0, 32)));
+      if (!verified) throw new Error('SL verify failed');
+      stored.managedSl = newSl;
+      void this.deps.journal?.append('sl_moved', {
+        from: oldSl,
+        to: newSl,
+        clientAlgoId: placed.clientAlgoId ?? `${stored.id}-sl-v2`.slice(0, 32),
+        priceBasis: 'last'
+      }, stored.id);
+      await this.deps.alerts.raise({
+        severity: 'info', kind: 'SL_MOVED', symbol,
+        message: `dời SL ${symbol} ${oldSl} → ${newSl}`,
+        payload: { planId: stored.id, from: oldSl, to: newSl }
+      });
+      return true;
+    } catch (error) {
+      // Never leave the position unprotected: restore the old stop.
+      try {
+        await this.deps.client.placeAlgoOrder({
+          symbol,
+          side: closeSide,
+          type: 'STOP_MARKET',
+          triggerPrice: oldSl,
+          closePosition: true,
+          clientAlgoId: `${stored.id}-sl`.slice(0, 32)
+        });
+      } catch { /* alert below */ }
+      await this.deps.alerts.raise({
+        severity: 'critical', kind: 'SL_MOVE_FAILED', symbol,
+        message: `dời SL ${symbol} thất bại; đã cố khôi phục SL ${oldSl}`,
+        payload: { planId: stored.id, from: oldSl, to: newSl, error: error instanceof Error ? error.message : 'unknown' }
+      });
+      return false;
+    }
   }
 
   private async closePartial(

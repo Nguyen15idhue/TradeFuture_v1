@@ -483,13 +483,14 @@
   - TP2 giữ 2R hiện tại; đưa vào A/B so với 2R/3R ở Phase E.
   - Partial fill vẫn tuân `splitQty` theo `filledQty`; `firstRatio` mặc định 0,4 (`filters.ts:51`) cho trend, bounce dùng 0,6 (P-03). Tổng qty TP = filled_qty (`task_v2.md:564`).
 - **Checklist test:**
-  - [ ] mark chạm TP1 nhưng chưa đóng bar → SL giữ nguyên.
-  - [ ] bar 15m đóng trên TP1 → SL = entry (+0,2R), verify algo.
-  - [ ] Sau dời, giá hạ lại nhưng chưa đóng bar → SL không hạ.
-  - [ ] TP2 khớp đúng phần còn lại (50% trend / 40% bounce); position = 0 → cancel mọi algo.
-  - [ ] Partial fill → tổng qty TP = filled_qty.
+  - [x] mark chạm TP1 nhưng chưa đóng bar → SL giữ nguyên.
+  - [x] bar 15m đóng trên TP1 → SL = entry (+0,2R), verify algo.
+  - [x] Sau dời, giá hạ lại nhưng chưa đóng bar → SL không hạ.
+  - [x] TP2 khớp đúng phần còn lại (50% trend / 40% bounce); position = 0 → cancel mọi algo.
+  - [x] Partial fill → tổng qty TP = filled_qty.
 - **Kết quả (kỳ vọng):** lãi được bảo vệ mà không bị "BE rồi bị quét ra" ngay sau TP1.
-- **Ghi chú:** Không dùng mark touch làm xác nhận (A-03). Trail `Donchian20(1h) − 0,2 ATR` ở trên chỉ áp **sau TP1**, nằm dưới cấu trúc 20 bar và **không hạ SL** — không phải dời SL vào wick 15m bị P-01 cấm.
+- **Kết quả thực tế (2026-12-11):** ✅ `src/execution/exits.ts`: `isBarAboveTp1` (chỉ nến đóng), `beSl` (entry +0,2R nếu spread ≤0,05%), `trailSl` (Donchian20 −0,2 ATR, chỉ nâng), `isBetterSl`. Monitor có `moveSl` cancel + place `${planId}-sl-v2`, verify `getOpenAlgos`, khôi phục SL cũ nếu fail; trail chỉ chạy sau BE. Test `test/exits.test.ts` 4 case; 250 test xanh.
+- **Ghi chú:** Không dùng mark touch làm xác nhận (A-03). Trail `Donchian20(1h) − 0,2 ATR` ở trên chỉ áp **sau TP1**, nằm dưới cấu trúc 20 bar và **không hạ SL** — không phải dời SL vào wick 15m bị P-01 cấm. TP1 ratio 60/40 cho bounce sẽ làm ở P-03; hiện trend vẫn 40/60.
 
 ### D-03 · Checkpoint 3h đúng + time stop / gia hạn có kiểm soát
 

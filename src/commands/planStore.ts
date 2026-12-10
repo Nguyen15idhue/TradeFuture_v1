@@ -19,6 +19,10 @@ export interface StoredPlan {
   result?: string;
   /** A-04: R measured once at the first tick after 3h; never overwritten. */
   rAt3h: number | null;
+  /** D-02: current SL after BE/trail; plan.sl remains the original risk SL. */
+  managedSl?: number;
+  beMoved?: boolean;
+  partialAtCheckpoint?: boolean;
 }
 
 export interface EnterResult {

@@ -94,6 +94,18 @@ const monitor = privateClient
       intervalMs: config.monitorIntervalMs,
       journal,
       detect: (plan) => detector.detect(plan),
+      market: async (symbol) => {
+        try {
+          const pack = await factPackService.build(symbol);
+          const low = pack.structure.donchian20Low;
+          const high = pack.structure.donchian20High;
+          const atr = pack.structure.atr1h;
+          if (low === null || high === null || atr === null) return null;
+          return { donchian20Low: low, donchian20High: high, atr1h: atr };
+        } catch {
+          return null;
+        }
+      },
       // A-03: last trade + last closed 15m bar from DATA_ENV; mark is never a decision price.
       price: async (symbol) => {
         try {

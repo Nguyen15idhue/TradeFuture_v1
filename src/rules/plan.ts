@@ -85,6 +85,7 @@ export interface TradePlan {
   expiresAt: number;
   probe: boolean;
   tier: PlanTier;
+  spreadPct: number;
   /** H-06: funding cost over the hold, expressed in R. */
   fundingCostR: number;
 }
@@ -365,6 +366,7 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     expiresAt: pack.ts + 5 * 60_000,
     probe,
     tier: resultTier,
+    spreadPct: pack.liquidity?.spreadPct ?? pack.price.spreadPct,
     fundingCostR
   };
 
