@@ -130,6 +130,24 @@ test('A-02: fresh sources expose per-source asOf for citations', () => {
   assert.equal(pack.context.asOf.oi, NOW);
 });
 
+test('A-01: unknown news is a risk, not an all-clear', () => {
+  const unknown = input();
+  unknown.newsRisk = false;
+  unknown.newsStatus = 'unknown';
+  const blocked = buildFactPack(unknown);
+  assert.equal(blocked.context.newsStatus, 'unknown');
+  assert.equal(blocked.context.newsRisk, true);
+
+  const ok = input();
+  ok.newsRisk = false;
+  ok.newsStatus = 'ok';
+  ok.news = [{ id: 'n1', title: 'ETF inflows', ts: NOW, source: 'rss' }];
+  const fresh = buildFactPack(ok);
+  assert.equal(fresh.context.newsStatus, 'ok');
+  assert.equal(fresh.context.newsRisk, false);
+  assert.equal(fresh.context.news.length, 1);
+});
+
 const klineRows = (n: number, step: number): Array<Array<string | number>> =>
   bars(n, step).map((bar) => [bar.t, String(bar.o), String(bar.h), String(bar.l), String(bar.c), '10', bar.closeTime, '100', 1, '5', '55', '0']);
 

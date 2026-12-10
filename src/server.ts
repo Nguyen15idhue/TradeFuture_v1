@@ -28,6 +28,7 @@ import { Journal } from './journal.js';
 import { computeMetrics, filterTrades, groupMetrics, tradesFromJournal } from './analytics/metrics.js';
 import { calibrate } from './analytics/calibration.js';
 import { closedBars, parseKline } from './collectors/klines.js';
+import { NewsService } from './collectors/news.js';
 import { RateLimiter } from './util/rateLimit.js';
 import type { EnvName } from './config.js';
 
@@ -47,12 +48,18 @@ const universeService = new UniverseService({
   minAgeDays: config.universeMinAgeDays
 });
 
+const newsService = new NewsService({ url: config.news.rssUrl, source: config.news.source });
+void newsService.refresh();
+const newsTimer = setInterval(() => { void newsService.refresh(); }, config.news.refreshMs);
+newsTimer.unref?.();
+
 const factPackService = new FactPackService({
   client: clients[config.dataEnv],
   dataEnv: config.dataEnv,
   execEnv: config.execEnv,
   universe: universeService,
-  correlation: new CorrelationService(clients[config.dataEnv])
+  correlation: new CorrelationService(clients[config.dataEnv]),
+  news: newsService
 });
 
 const plans = new PlanStore(true);
@@ -523,6 +530,7 @@ async function main(): Promise<void> {
 
 const shutdown = async (signal: string): Promise<void> => {
   monitor?.stop();
+  clearInterval(newsTimer);
   app.log.info({ signal }, 'shutting down');
   await app.close();
   await closeDb();

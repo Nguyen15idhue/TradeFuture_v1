@@ -76,6 +76,11 @@ export const config = {
     timeoutMs: integer('AI_TIMEOUT_MS', 25_000),
     totalDeadlineMs: integer('AI_TOTAL_DEADLINE_MS', 45_000),
     dailyBudgetUsd: decimal('AI_DAILY_BUDGET_USD', 5)
+  },
+  news: {
+    rssUrl: text('NEWS_RSS_URL'),
+    source: text('NEWS_RSS_SOURCE', 'rss'),
+    refreshMs: integer('NEWS_REFRESH_MS', 60_000)
   }
 } as const;
 

@@ -76,3 +76,78 @@ export class NewsCalendar {
     return [...this.items];
   }
 }
+
+export type NewsStatus = 'ok' | 'unavailable' | 'unknown';
+
+export interface NewsSource {
+  isRisk(ts: number, windowMin?: number): boolean;
+  snapshot(): NewsItem[];
+  status(): NewsStatus;
+}
+
+export interface NewsServiceOptions {
+  url: string;
+  source?: string;
+  refreshMs?: number;
+  fetchImpl?: typeof fetch;
+  now?: () => number;
+}
+
+/**
+ * A-01: fail-safe news source.
+ *
+ * If we have never fetched, or the last fetch failed with no cache, `isRisk()` returns
+ * true: "we do not know" must block entry instead of pretending there is no news.
+ */
+export class NewsService implements NewsSource {
+  private readonly calendar = new NewsCalendar();
+  private lastStatus: NewsStatus = 'unknown';
+  private lastFetchAt = 0;
+  private readonly now: () => number;
+  private readonly fetchImpl: typeof fetch;
+  private readonly source: string;
+  private readonly url: string;
+
+  constructor(options: NewsServiceOptions) {
+    this.url = options.url.trim();
+    this.source = options.source ?? 'rss';
+    this.fetchImpl = options.fetchImpl ?? fetch;
+    this.now = options.now ?? Date.now;
+  }
+
+  async refresh(): Promise<NewsStatus> {
+    if (!this.url) {
+      this.lastStatus = 'unknown';
+      this.lastFetchAt = this.now();
+      return this.lastStatus;
+    }
+    try {
+      const items = await fetchNews(this.url, this.source, this.fetchImpl, this.now());
+      this.calendar.addMany(items);
+      this.calendar.prune(this.now());
+      this.lastStatus = 'ok';
+    } catch {
+      // No cache means "unknown"; cached headlines are stale but still a known risk set.
+      this.lastStatus = this.calendar.list().length > 0 ? 'unavailable' : 'unknown';
+    }
+    this.lastFetchAt = this.now();
+    return this.lastStatus;
+  }
+
+  isRisk(ts: number, windowMin = 15): boolean {
+    if (this.lastStatus !== 'ok') return true;
+    return this.calendar.isRisk(ts, windowMin);
+  }
+
+  snapshot(): NewsItem[] {
+    return this.calendar.list();
+  }
+
+  status(): NewsStatus {
+    return this.lastStatus;
+  }
+
+  lastFetch(): number {
+    return this.lastFetchAt;
+  }
+}

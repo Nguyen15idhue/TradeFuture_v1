@@ -9,6 +9,7 @@ import { CorrelationService } from './features/correlation.js';
 import { summarizeDepth, type DepthSummary } from './collectors/depth.js';
 import { collectDerivatives, type DerivativesSnapshot } from './collectors/derivatives.js';
 import { SessionCalendar, type SessionInfo } from './sessions.js';
+import type { NewsItem, NewsSource, NewsStatus } from './collectors/news.js';
 import type { EnvName } from './config.js';
 import type { UniverseService } from './universe.js';
 import { checkQuality } from './quality.js';
@@ -71,6 +72,8 @@ export interface FactPack {
     beta: number | null;
     session: SessionInfo;
     newsRisk: boolean;
+    news: NewsItem[];
+    newsStatus: NewsStatus;
     /** A-02: freshness timestamp for each source (ms). */
     asOf: { price: number; depth: number | null; funding: number | null; oi: number | null };
   };
@@ -94,6 +97,8 @@ export interface FactPackInput {
   session: SessionInfo;
   contract: FactPack['contract'];
   newsRisk: boolean;
+  news?: NewsItem[];
+  newsStatus?: NewsStatus;
   cvd: number;
   /** A-02: per-source timestamps; defaults to the collector timestamps below. */
   asOf?: { price?: number; depth?: number | null; funding?: number | null; oi?: number | null };
@@ -182,6 +187,11 @@ export function buildFactPack(input: FactPackInput): FactPack {
     oi: pickTs(input.asOf?.oi, input.derivatives.oi?.ts ?? null)
   };
 
+  // A-01: "unknown" news is a risk, not an all-clear.
+  const newsStatus: NewsStatus = input.newsStatus ?? (input.newsRisk ? 'unknown' : 'ok');
+  const newsRisk = input.newsRisk || newsStatus !== 'ok';
+  const news = input.news ?? [];
+
   const base = {
     schemaVersion: FACT_PACK_SCHEMA,
     dataEnv: input.dataEnv,
@@ -238,7 +248,9 @@ export function buildFactPack(input: FactPackInput): FactPack {
       ethChg4h: input.correlation.ethChg4h,
       beta: input.correlation.beta,
       session: input.session,
-      newsRisk: input.newsRisk,
+      newsRisk,
+      news,
+      newsStatus,
       asOf
     },
     contract: input.contract
@@ -274,7 +286,7 @@ export interface FactPackServiceOptions {
   universe: UniverseService;
   correlation?: CorrelationService;
   calendar?: SessionCalendar;
-  news?: { isRisk(ts: number): boolean };
+  news?: NewsSource;
   ttlMs?: number;
   maxAgeMs?: number;
   now?: () => number;
@@ -329,6 +341,9 @@ export class FactPackService {
     const toBars = (rows: Array<Array<string | number>>) => closedBars(rows.map(parseKline), now);
     const serverSkewMs = this.options.serverSkewMs
       ?? (serverTime ? now - Number(serverTime.serverTime) : undefined);
+    const newsStatus: NewsStatus = this.options.news?.status?.() ?? 'unknown';
+    const newsRisk = this.options.news ? this.options.news.isRisk(now) : true;
+    const newsItems = this.options.news?.snapshot?.() ?? [];
 
     const pack = buildFactPack({
       symbol,
@@ -352,7 +367,9 @@ export class FactPackService {
             maxLeverage: meta.maxLeverage
           }
         : null,
-      newsRisk: this.options.news?.isRisk(now) ?? false,
+      newsRisk,
+      news: newsItems,
+      newsStatus,
       cvd: cvd(aggTrades),
       serverSkewMs
     });

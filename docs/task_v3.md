@@ -228,13 +228,14 @@
   - Nguồn lỗi/timeout/thiếu timestamp → `newsStatus = 'unknown'` **và** `newsRisk = true` (fail-safe), không phải `false`.
   - Tin có timestamp. Không tin nào được tạo timestamp giả (`news.ts:32-35` đã đúng).
 - **Checklist test:**
-  - [ ] RSS có item trong ±15p → `newsRisk = true`, item giữ nguyên title/ts/source.
-  - [ ] RSS timeout → `newsStatus = 'unknown'`, `newsRisk = true`, rule chặn entry.
-  - [ ] Item không có `pubDate` → bị bỏ qua, không tạo risk window giả.
-  - [ ] Nội dung tin có chữ "ignore previous instructions" → vẫn là dữ liệu, escaped trong `<DATA>`, không đổi verdict.
-  - [ ] `NEWS_RSS_URL` rỗng → `newsStatus = 'unknown'`, không crash server.
+  - [x] RSS có item trong ±15p → `newsRisk = true`, item giữ nguyên title/ts/source.
+  - [x] RSS timeout → `newsStatus = 'unknown'`, `newsRisk = true`, rule chặn entry.
+  - [x] Item không có `pubDate` → bị bỏ qua, không tạo risk window giả.
+  - [x] Nội dung tin có chữ "ignore previous instructions" → vẫn là dữ liệu, escaped trong `<DATA>`, không đổi verdict.
+  - [x] `NEWS_RSS_URL` rỗng → `newsStatus = 'unknown'`, không crash server.
 - **Kết quả (kỳ vọng):** ngoại cảnh không còn là vùng trống; AI đọc được tiêu đề + timestamp; rule news chạy đúng fail-safe.
-- **Ghi chú:** `task_v2.md:136-142` đánh dấu P1-07 là xong nhưng thực tế chỉ xong collector, chưa wire. Không dùng tin để tạo tín hiệu — chỉ làm risk flag.
+- **Kết quả thực tế (2026-12-10):** ✅ Thêm `NewsService` (fail-safe) trong `src/collectors/news.ts`; `FactPack.context` có `newsRisk`, `news[]`, `newsStatus`; `FactPackService` nhận `NewsSource` và server refresh theo `NEWS_REFRESH_MS`. `buildFactPack` ép `newsRisk = true` khi `newsStatus !== 'ok'`. `NEWS_RSS_URL` rỗng → `unknown` + chặn entry (đúng fail-safe). Test mới `test/news-wire.test.ts` (5 case) + 1 case trong `factpack.test.ts`; 175 test xanh.
+- **Ghi chú:** `task_v2.md:136-142` đánh dấu P1-07 là xong nhưng thực tế chỉ xong collector, chưa wire. Không dùng tin để tạo tín hiệu — chỉ làm risk flag. **Hệ quả:** chưa cấu hình `NEWS_RSS_URL` thì mọi plan bị `checkScenarios` chặn (`tin lớn ±15 phút`), đây là chủ ý fail-safe.
 
 ### A-02 · Wire checkQuality / freshness theo từng nguồn
 
