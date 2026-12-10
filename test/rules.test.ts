@@ -300,6 +300,38 @@ test('B-01: 2h and tradfi 1-4h stay NO_TRADE (empty cost/reach window)', () => {
   assert.equal(four.tier, 'NO_TRADE');
 });
 
+test('H-06: low funding cost passes and is exposed on the plan', () => {
+  const result = plan(pack((p) => { p.derivatives.funding!.fundingRate = 0.0001; }), 16);
+  assert.equal(result.valid, true);
+  assert.ok(result.plan);
+  assert.ok(result.plan!.fundingCostR > 0.01 && result.plan!.fundingCostR < 0.02);
+});
+
+test('H-06: funding above 0.05R blocks the plan', () => {
+  const result = plan(pack((p) => { p.derivatives.funding!.fundingRate = 0.001; }), 16);
+  assert.equal(result.valid, false);
+  assert.equal(result.tier, 'NO_TRADE');
+  assert.ok(result.reasons.some((reason) => reason.includes('fundingCostR')));
+});
+
+test('H-06: a 4h hold ignores funding entirely', () => {
+  const tight = pack((p) => {
+    p.structure.swing6 = { low: 99.15, high: 101 };
+    p.derivatives.funding!.fundingRate = 0.01;
+  });
+  const result = plan(tight, 4);
+  assert.equal(result.valid, true);
+  assert.equal(result.plan?.fundingCostR, 0);
+});
+
+test('H-06: 0.02–0.05R reduces size proportionally', () => {
+  const base = plan(pack((p) => { p.derivatives.funding!.fundingRate = 0.0001; }), 16);
+  const mid = plan(pack((p) => { p.derivatives.funding!.fundingRate = 0.00025; }), 16);
+  assert.equal(mid.valid, true);
+  assert.ok(mid.plan!.fundingCostR > 0.02 && mid.plan!.fundingCostR < 0.05);
+  assert.ok(mid.plan!.riskPct < base.plan!.riskPct);
+});
+
 test('30 golden cases', () => {
   const cases: Array<{ name: string; patch?: (p: FactPack) => void; side?: 1 | -1; hours?: number; valid: boolean; fail?: string; scenario?: boolean }> = [
     { name: 'base long', valid: true },

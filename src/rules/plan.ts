@@ -82,6 +82,8 @@ export interface TradePlan {
   timeStop: number;
   expiresAt: number;
   probe: boolean;
+  /** H-06: funding cost over the hold, expressed in R. */
+  fundingCostR: number;
 }
 
 export interface PlanResult {
@@ -199,6 +201,12 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
   const stopDist = Math.abs(entry - sl);
   const stopPct = (stopDist / entry) * 100;
 
+  // H-06: funding is a real cost for holds that cross funding times. Use ceil to stay conservative.
+  const fundingRate = pack.derivatives.funding?.fundingRate ?? 0;
+  const fundingPeriods = request.horizonHours >= 8 ? Math.ceil(request.horizonHours / 8) : 0;
+  const directionalRate = side === 1 ? fundingRate : -fundingRate;
+  const fundingCostR = fundingPeriods * Math.max(0, directionalRate) / Math.max(1e-9, stopPct / 100);
+
   // Context gates come from the rule set: crypto 4-8h/24-48h intentionally have no `sess`.
   const contextGates: GateResult[] = [];
   if (ruleset.includes('sess')) contextGates.push(gateSession(pack));
@@ -247,6 +255,15 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     if (env?.probeOnly) reasons.push(...env.reasons);
   }
   riskPct = riskPct * scenario.sizeMultiplier;
+  // H-06: >0.05R is a hard block; 0.02–0.05R reduces size proportionally.
+  if (fundingCostR > 0.05) {
+    scenario.blocked = true;
+    scenario.reasons.push(`fundingCostR ${fundingCostR.toFixed(3)}R > 0,05R`);
+  } else if (fundingCostR > 0.02) {
+    const fundingSizeMultiplier = clamp(1 - 0.5 * (fundingCostR - 0.02) / 0.03, 0.5, 1);
+    riskPct *= fundingSizeMultiplier;
+    reasons.push(`fundingCostR ${fundingCostR.toFixed(3)}R → size ×${fundingSizeMultiplier.toFixed(2)}`);
+  }
   if (riskPct < RULES.risk.minPct) {
     scenario.blocked = true;
     scenario.reasons.push(`risk sau điều chỉnh ${riskPct.toFixed(2)}% dưới sàn`);
@@ -309,7 +326,8 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     margin,
     timeStop: pack.ts + request.horizonHours * 3_600_000,
     expiresAt: pack.ts + 5 * 60_000,
-    probe
+    probe,
+    fundingCostR
   };
 
   return { valid, plan, gates, corePass, scenario, risk, reasons, probe, env, tier: 'FULL', softFails: [], hardFails: [], horizonSuggestion: null };

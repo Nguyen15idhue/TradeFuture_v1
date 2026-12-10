@@ -1010,11 +1010,12 @@
   - `> 0,05R` → `NO_TRADE`; `0,02–0,05R` → giảm size theo tỷ lệ; hiển thị trong plan/ticket.
   - Chỉ áp cho horizon ≥8h (hold ngắn không đáng kể).
 - **Checklist test:**
-  - [ ] funding 0,01%/8h × 2 kỳ → ~0,014R → pass.
-  - [ ] funding 0,1% × 2 kỳ → ~0,14R → `NO_TRADE`.
-  - [ ] Hold 4h → không áp gate.
-  - [ ] Ticket hiển thị `fundingCostR`.
+  - [x] funding 0,01%/8h × 2 kỳ → ~0,014R → pass.
+  - [x] funding 0,1% × 2 kỳ → ~0,14R → `NO_TRADE`.
+  - [x] Hold 4h → không áp gate.
+  - [x] Ticket hiển thị `fundingCostR`.
 - **Kết quả (kỳ vọng):** lệnh qua đêm không bị funding ăn mòn mà không biết.
+- **Kết quả thực tế (2026-12-10):** ✅ `TradePlan.fundingCostR`; `evaluatePlan` tính `periods = ceil(horizon/8)` (chỉ ≥8h), dùng rate theo side, quy đổi `notional/riskUsdt = 1/stopPct`. `>0,05R` → block; `0,02–0,05R` → size × tuyến tính 1→0,5. Hiển thị ở `planLine` (`/plan`, `/onesymbol`) và ticket UI (`Ticket.svelte`, `Symbol.svelte`). Test mới 4 case trong `test/rules.test.ts`; 188 test xanh; `test:web` + `build:web` + Playwright smoke (8 nav, 0 pageerror) xanh.
 - **Ghi chú:** `collectors/derivatives.ts` đã có `fundingRate` + `nextFundingTime`.
 
 ---

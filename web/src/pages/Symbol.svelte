@@ -195,6 +195,7 @@
         <div><span>Risk</span><strong>{pct(view.riskPct, 2)}</strong></div>
         <div><span>Stop</span><strong>{pct(view.stopPct, 2)}</strong></div>
         <div><span>FeeR</span><strong>{view.feeR.toFixed(3)}</strong></div>
+        <div><span>Funding</span><strong>{view.fundingCostR === undefined ? '—' : `${view.fundingCostR.toFixed(3)}R`}</strong></div>
         <div><span>Notional</span><strong>{money(view.notional, 0)}</strong></div>
       </div>
       <div class="track-legend" style="margin-top:12px">

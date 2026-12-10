@@ -192,6 +192,8 @@ export interface PlanView {
   timeStop: number;
   expiresAt: number;
   probe: boolean;
+  /** H-06: funding cost over the hold, in R. */
+  fundingCostR?: number;
 }
 
 export interface AiDecision {
