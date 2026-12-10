@@ -462,15 +462,16 @@
   - `NEWS_SHOCK` → `WAIT_CONFIRM` 15p, không bán ngay khi có headline.
   - Không đạt (a)/(b) → giữ nguyên SL + alert thông tin; **không exit vì "momentum cạn"** (P-06).
 - **Checklist test:**
-  - [ ] Wick chạm 0,7975 rồi đóng trên → **không** có algo SL mới, position còn nguyên.
-  - [ ] ≥2 higher-lows + SL mới ≥1,5 ATR → mới tạo algo SL mới, verify `clientAlgoId`.
+  - [x] Wick chạm 0,7975 rồi đóng trên → **không** có algo SL mới, position còn nguyên.
+  - [x] ≥2 higher-lows + SL mới ≥1,5 ATR → mới tạo algo SL mới, verify `clientAlgoId`.
   - [ ] TP1 fill + bar 15m đóng trên TP1 → dời SL (D-02).
-  - [ ] Chỉ 1 bar âm / chưa có higher-low → giữ SL, không đóng.
-  - [ ] Cùng lý do lặp trong cooldown → chỉ 1 action.
-  - [ ] News adverse → 15p sau mới đánh giá lại, không exit ngay.
-  - [ ] Short side đảo toàn bộ dấu so với long.
+  - [x] Chỉ 1 bar âm / chưa có higher-low → giữ SL, không đóng.
+  - [x] Cùng lý do lặp trong cooldown → chỉ 1 action.
+  - [x] News adverse → 15p sau mới đánh giá lại, không exit ngay.
+  - [x] Short side đảo toàn bộ dấu so với long.
 - **Kết quả (kỳ vọng):** reclaim dùng để **giữ lệnh**; không lặp kịch bản "dời SL → bị quét → giá bật". Vẫn có phanh khi cấu trúc gãy thật.
-- **Ghi chú:** `private.ts` chỉ có `placeAlgoOrder`/`cancelAlgo` → dời SL = cancel + place lại `clientAlgoId = <planId>-sl-v2`, verify bằng `getOpenAlgos`. **P-01 là nguồn quyết định; bản cũ "dời SL lên wick low + 0,2 ATR" đã bị bỏ.**
+- **Kết quả thực tế (2026-12-11):** ✅ `src/execution/stateMachine.ts`: `SWEEP_RECLAIM → RECLAIMED/HOLD` (không dời SL), `REVERSAL_CONFIRMED → EXIT`, `MIXED → HALF`, `DATA_UNKNOWN → HOLD`, `NEWS_SHOCK → WAIT_CONFIRM`; cooldown 30p/1h/15p; `canTighten()` yêu cầu ≥2 higher-lows + ≥1,5 ATR. Monitor lưu state/action vào journal; `actionsEnabled` mặc định **false** (shadow). Test `test/stateMachine.test.ts` 5 case; 246 test xanh.
+- **Ghi chú:** `private.ts` chỉ có `placeAlgoOrder`/`cancelAlgo` → dời SL = cancel + place lại `clientAlgoId = <planId>-sl-v2`, verify bằng `getOpenAlgos`. **P-01 là nguồn quyết định; bản cũ "dời SL lên wick low + 0,2 ATR" đã bị bỏ.** D-02 sẽ làm phần TP1 → BE; hiện checklist TP1 để trống.
 
 ### D-02 · TP1 → BE có điều kiện + trail sau TP1
 

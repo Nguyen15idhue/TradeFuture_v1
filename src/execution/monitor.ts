@@ -5,6 +5,7 @@ import type { AlertBus } from '../alerts.js';
 import type { KillSwitch } from './killSwitch.js';
 import type { Journal } from '../journal.js';
 import type { ClassifiedEvent } from './classifier.js';
+import { PlanStateMachine } from './stateMachine.js';
 import { logger } from '../util/logger.js';
 
 /** A-03: decisions use last/closed bar; mark is only for liquidation distance. */
@@ -28,6 +29,8 @@ export interface MonitorDeps {
   price?: (symbol: string) => Promise<MonitorPrice | null>;
   /** C-02/C-03: shadow detector; it must never place/cancel an order. */
   detect?: (plan: TradePlan) => Promise<ClassifiedEvent | null>;
+  /** D-01: when false (default), classifications are logged but never acted on. */
+  actionsEnabled?: boolean;
 }
 
 export interface MonitorTickResult {
@@ -61,6 +64,7 @@ export class Monitor {
   private lastTickAt = 0;
   private readonly tp1Hits = new Set<string>();
   private readonly eventSeen = new Set<string>();
+  private readonly stateMachines = new Map<string, PlanStateMachine>();
   private readonly now: () => number;
   private readonly intervalMs: number;
   private readonly checkpointMs: number;
@@ -149,6 +153,14 @@ export class Monitor {
         try {
           const classified = await this.deps.detect(stored.plan);
           if (classified) {
+            const machine = this.stateMachines.get(stored.id) ?? new PlanStateMachine();
+            this.stateMachines.set(stored.id, machine);
+            const decision = machine.transition({
+              classification: classified.classification,
+              confirmations: classified.confirmations,
+              newsShock: false,
+              ts: classified.ts
+            }, this.now());
             const key = `${stored.id}:${classified.ts}:${classified.classification}`;
             if (!this.eventSeen.has(key)) {
               this.eventSeen.add(key);
@@ -168,8 +180,9 @@ export class Monitor {
                 marketWide: classified.marketWide,
                 news_id: classified.newsId,
                 btc_state: classified.marketWide ? 'wick' : 'normal',
+                state: decision.state,
                 r_at_decision: rFromPrice(stored.plan, price),
-                action: 'HOLD'
+                action: decision.action
               }, stored.id);
               if (classified.classification !== 'NOISE') {
                 const kind = classified.classification === 'SWEEP_RECLAIM'
@@ -187,6 +200,21 @@ export class Monitor {
                 });
                 actions.push(`${kind} ${stored.plan.symbol}`);
                 alerts++;
+              }
+              if (this.deps.actionsEnabled) {
+                if (decision.action === 'EXIT') {
+                  await this.closePlan(stored, position, planAlgos, 'REVERSAL', price, basis, rFromPrice(stored.plan, price));
+                  actions.push(`REVERSAL_EXIT ${stored.plan.symbol}`);
+                  alerts++;
+                  continue;
+                }
+                if (decision.action === 'HALF') {
+                  const ok = await this.closePartial(stored, position, price, basis);
+                  if (ok) {
+                    actions.push(`MIXED_HALF ${stored.plan.symbol}`);
+                    alerts++;
+                  }
+                }
               }
             }
           }
@@ -260,6 +288,40 @@ export class Monitor {
     // No last/closed bar: keep the position protected but never pretend mark is a decision price.
     const mark = Number(position.markPrice);
     return { price: Number.isFinite(mark) && mark > 0 ? mark : 0, basis: 'mark', closed15m: null };
+  }
+
+  private async closePartial(
+    stored: StoredPlan,
+    position: PositionRow,
+    price: number,
+    basis: PriceBasis
+  ): Promise<boolean> {
+    const amount = Number(position.positionAmt);
+    if (!(Math.abs(amount) > 0)) return false;
+    const half = amount / 2;
+    try {
+      await this.deps.client.closePartial(stored.plan.symbol, half);
+    } catch {
+      await this.deps.alerts.raise({
+        severity: 'critical', kind: 'CLOSE_FAILED', symbol: stored.plan.symbol,
+        message: `đóng 50% ${stored.plan.symbol} THẤT BẠI - giữ nguyên SL/TP`,
+        payload: { planId: stored.id, amount: half }
+      });
+      return false;
+    }
+    void this.deps.journal?.append('partial_checkpoint', {
+      symbol: stored.plan.symbol,
+      amount: half,
+      r: rFromPrice(stored.plan, price),
+      priceBasis: basis,
+      action: 'HALF'
+    }, stored.id);
+    await this.deps.alerts.raise({
+      severity: 'info', kind: 'PARTIAL', symbol: stored.plan.symbol,
+      message: `chốt 50% ${stored.plan.symbol} (${stored.id})`,
+      payload: { planId: stored.id, amount: half, r: rFromPrice(stored.plan, price), priceBasis: basis }
+    });
+    return true;
   }
 
   private async closePlan(

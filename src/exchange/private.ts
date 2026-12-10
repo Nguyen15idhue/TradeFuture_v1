@@ -76,6 +76,7 @@ export interface PrivateClient {
   cancelAlgo(symbol: string, algoId: number): Promise<unknown>;
   cancelOrder(symbol: string, orderId: number): Promise<unknown>;
   closePosition(symbol: string, amount: number): Promise<unknown>;
+  closePartial(symbol: string, amount: number): Promise<unknown>;
   closeSymbol(symbol: string): Promise<{ closed: boolean; cancelledAlgos: number; remainingAlgos: number }>;
 }
 
@@ -162,6 +163,15 @@ export function createPrivateClient(options: PrivateClientOptions): PrivateClien
         quantity: Math.abs(amount),
         reduceOnly: 'true',
         newClientOrderId: `mc-close-${randomUUID().replace(/-/g, '').slice(0, 16)}`
+      }),
+    closePartial: (symbol: string, amount: number) =>
+      call('POST', '/fapi/v1/order', {
+        symbol,
+        side: amount < 0 ? 'BUY' : 'SELL',
+        type: 'MARKET',
+        quantity: Math.abs(amount),
+        reduceOnly: 'true',
+        newClientOrderId: `mc-part-${randomUUID().replace(/-/g, '').slice(0, 16)}`
       }),
     closeSymbol: async (symbol: string) => {
       // Close the position first so it stays protected; clean up leftover algos after.
