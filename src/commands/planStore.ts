@@ -17,6 +17,8 @@ export interface StoredPlan {
   enteredAt?: number;
   entryPrice?: number;
   result?: string;
+  /** A-04: R measured once at the first tick after 3h; never overwritten. */
+  rAt3h: number | null;
 }
 
 export interface EnterResult {
@@ -42,7 +44,8 @@ export class PlanStore {
       createdAt: now,
       expiresAt: Math.min(now + ttlMs, plan.expiresAt || now + ttlMs),
       status: 'NEW',
-      approved
+      approved,
+      rAt3h: null
     };
     this.plans.set(stored.id, stored);
     if (this.persist) void this.save(stored);
@@ -96,6 +99,14 @@ export class PlanStore {
     stored.result = result;
     if (this.persist) void this.save(stored);
     return { ok: true, stored };
+  }
+
+  /** A-04: capture R exactly once at the first tick at/after the 3h checkpoint. */
+  recordRAt3h(id: string, value: number): void {
+    const stored = this.plans.get(id);
+    if (!stored || stored.rAt3h !== null || !Number.isFinite(value)) return;
+    stored.rAt3h = value;
+    if (this.persist) void this.save(stored);
   }
 
   private async save(stored: StoredPlan): Promise<void> {

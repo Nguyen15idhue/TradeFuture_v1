@@ -136,20 +136,24 @@ export class Monitor {
       }
 
       const now = this.now();
+      const enteredAt = stored.enteredAt ?? stored.createdAt;
+      const r = rFromPrice(stored.plan, price);
       if (now >= stored.plan.timeStop) {
-        await this.closePlan(stored, position, planAlgos, 'TIME_STOP', price, basis);
+        await this.closePlan(stored, position, planAlgos, 'TIME_STOP', price, basis, r);
         actions.push(`TIME_STOP ${stored.plan.symbol}`);
         alerts++;
         continue;
       }
 
-      const enteredAt = stored.enteredAt ?? stored.createdAt;
-      const r = rFromPrice(stored.plan, price);
-      // Never decide on mark: if no last/closed bar is available, wait for one.
-      if (basis !== 'mark' && now - enteredAt >= this.checkpointMs && r < 0) {
-        await this.closePlan(stored, position, planAlgos, 'CHECKPOINT_3H', price, basis);
-        actions.push(`CHECKPOINT_3H ${stored.plan.symbol} R=${r.toFixed(2)}`);
-        alerts++;
+      // A-04: record r@3h once, then decide from that value — never from a later tick.
+      if (basis !== 'mark' && now - enteredAt >= this.checkpointMs) {
+        if (stored.rAt3h === null) this.deps.plans.recordRAt3h(stored.id, r);
+        const rAt3h = stored.rAt3h ?? r;
+        if (rAt3h < 0) {
+          await this.closePlan(stored, position, planAlgos, 'CHECKPOINT_3H', price, basis, rAt3h);
+          actions.push(`CHECKPOINT_3H ${stored.plan.symbol} R=${rAt3h.toFixed(2)}`);
+          alerts++;
+        }
       }
     }
 
@@ -198,7 +202,8 @@ export class Monitor {
     planAlgos: AlgoRow[],
     reason: string,
     price: number,
-    basis: PriceBasis
+    basis: PriceBasis,
+    rAtDecision: number
   ): Promise<void> {
     const amount = Number(position.positionAmt);
     let closed = false;
@@ -233,6 +238,15 @@ export class Monitor {
       tp1Hit: this.tp1Hits.has(stored.id),
       reason,
       priceBasis: basis,
+      // A-04: fields Phase C/D will fill; present now so exports are stable.
+      event_type: null,
+      classification: null,
+      confirmations: 0,
+      r_at_decision: rAtDecision,
+      r_after_4h: null,
+      btc_state: null,
+      news_id: null,
+      action: 'EXIT',
       slippagePct: slip,
       entry,
       exit: price,

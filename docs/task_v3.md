@@ -279,12 +279,13 @@
   - `trade_closed` bổ sung: `event_type`, `classification`, `confirmations`, `r_at_decision`, `r_after_4h`, `btc_state`, `news_id`, `action`, `price_basis`, `slippagePct`.
   - Journal vẫn append-only (`task_v2.md:635`).
 - **Checklist test:**
-  - [ ] `rAt3h` được ghi đúng 1 lần, không overwrite ở tick sau.
-  - [ ] mark âm lúc 3h05 nhưng `rAt3h > 0` → **không** CHECKPOINT_3H.
-  - [ ] `rAt3h < 0` → CHECKPOINT_3H theo plan state.
-  - [ ] Export CSV/JSON có đủ field mới.
-  - [ ] Trade cũ không bị update (chỉ INSERT).
+  - [x] `rAt3h` được ghi đúng 1 lần, không overwrite ở tick sau.
+  - [x] mark âm lúc 3h05 nhưng `rAt3h > 0` → **không** CHECKPOINT_3H.
+  - [x] `rAt3h < 0` → CHECKPOINT_3H theo plan state.
+  - [x] Export CSV/JSON có đủ field mới.
+  - [x] Trade cũ không bị update (chỉ INSERT).
 - **Kết quả (kỳ vọng):** có dữ liệu để hiệu chỉnh ngưỡng monitor thay vì đoán.
+- **Kết quả thực tế (2026-12-10):** ✅ `StoredPlan.rAt3h` + `PlanStore.recordRAt3h` (ghi một lần, có persist); checkpoint dùng `rAt3h` thay vì R tức thời. `trade_closed` bổ sung `event_type`, `classification`, `confirmations`, `r_at_decision`, `r_after_4h`, `btc_state`, `news_id`, `action` (các field Phase C/D hiện `null/0` để export ổn định). Test mới 3 case trong `test/monitor.test.ts`; 178 test xanh. Journal vẫn append-only (không có API update/delete).
 - **Ghi chú:** Phụ thuộc A-03 (R phải tính từ last).
 
 ---

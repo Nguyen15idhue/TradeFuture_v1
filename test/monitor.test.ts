@@ -59,13 +59,14 @@ const algosFor = (planId: string): AlgoRow[] => ['sl', 'tp1', 'tp2'].map((suffix
 }));
 
 const setup = (options: {
-  price?: MonitorPrice | null;
+  price?: MonitorPrice | null | (() => MonitorPrice | null);
   position?: Partial<PositionRow>;
   plan?: Partial<TradePlan>;
   enteredAt?: number;
-  now?: number;
+  now?: number | (() => number);
 } = {}) => {
-  const now = options.now ?? NOW;
+  const nowFn = typeof options.now === 'function' ? options.now : () => options.now ?? NOW;
+  const now = nowFn();
   const plans = new PlanStore(false, () => options.enteredAt ?? NOW);
   const created = plans.create(plan(options.plan), 60 * 60_000, true);
   plans.markLive(created.id, created.plan.entry);
@@ -75,11 +76,11 @@ const setup = (options: {
   const alertBus = {
     raise: async (input: AlertInput) => {
       alerts.push(input);
-      return { ...input, id: 'a', ts: now };
+      return { ...input, id: 'a', ts: nowFn() };
     }
   } as unknown as AlertBus;
   const killSwitch = { status: () => ({ enabled: false, reason: '' }) } as unknown as KillSwitch;
-  const journal = new Journal(null, () => now);
+  const journal = new Journal(null, nowFn);
 
   const client = {
     getPositions: async () => [position(options.position)],
@@ -94,8 +95,11 @@ const setup = (options: {
     alerts: alertBus,
     killSwitch,
     journal,
-    now: () => now,
-    price: async () => options.price ?? { last: 100, closed15m: { closeTime: NOW, close: 100 } }
+    now: nowFn,
+    price: async () => {
+      const value = typeof options.price === 'function' ? options.price() : options.price;
+      return value ?? { last: 100, closed15m: { closeTime: NOW, close: 100 } };
+    }
   });
 
   return { monitor, plans, created, alerts, journal, now };
@@ -169,3 +173,56 @@ test('A-03: time-stop journal records priceBasis and last exit', async () => {
   assert.equal(closed[0]?.payload.exit, 100.7);
   assert.ok(Math.abs(Number(closed[0]?.payload.r) - 0.7) < 1e-9);
 });
+
+test('A-04: rAt3h is recorded once and later losing ticks do not overwrite it', async () => {
+  let now = NOW + 4 * 3_600_000;
+  let last = 100.5;
+  const { monitor, created } = setup({
+    now: () => now,
+    enteredAt: NOW,
+    position: { markPrice: '99', liquidationPrice: '90' },
+    price: () => ({ last, closed15m: { closeTime: NOW, close: last } })
+  });
+
+  await monitor.tick();
+  assert.equal(created.rAt3h, 0.5);
+  assert.equal(created.status, 'ENTERED_LIVE');
+
+  now += 3_600_000;
+  last = 98;
+  await monitor.tick();
+  assert.equal(created.rAt3h, 0.5);
+  assert.equal(created.status, 'ENTERED_LIVE');
+});
+
+test('A-04: negative rAt3h closes the position and journals r_at_decision', async () => {
+  const { monitor, created, journal } = setup({
+    now: NOW + 4 * 3_600_000,
+    enteredAt: NOW,
+    position: { markPrice: '100.5', liquidationPrice: '90' },
+    price: { last: 99.5, closed15m: { closeTime: NOW, close: 99.5 } }
+  });
+  await monitor.tick();
+  assert.equal(created.rAt3h, -0.5);
+  assert.equal(created.status, 'CANCELLED');
+  const closed = await journal.list({ kind: 'trade_closed' });
+  assert.equal(closed.length, 1);
+  assert.equal(closed[0]?.payload.r_at_decision, -0.5);
+  assert.equal(closed[0]?.payload.action, 'EXIT');
+});
+
+test('A-04: trade_closed export includes the new fields', async () => {
+  const { monitor, journal } = setup({
+    now: NOW + 4 * 3_600_000,
+    enteredAt: NOW,
+    price: { last: 99.5, closed15m: { closeTime: NOW, close: 99.5 } }
+  });
+  await monitor.tick();
+  const closed = await journal.list({ kind: 'trade_closed' });
+  const json = journal.exportJson(closed);
+  for (const key of ['event_type', 'classification', 'confirmations', 'r_at_decision', 'r_after_4h', 'btc_state', 'news_id', 'action', 'priceBasis', 'slippagePct']) {
+    assert.ok(json.includes(`"${key}"`), key);
+  }
+  assert.ok(journal.exportCsv(closed).includes('r_at_decision'));
+});
+
