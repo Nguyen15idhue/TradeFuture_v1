@@ -100,6 +100,24 @@ export class Monitor {
     return { running: Boolean(this.timer), lastTickAt: this.lastTickAt };
   }
 
+  /** F-07: per-plan monitor state for the Positions page. */
+  snapshot(): Array<{ planId: string; symbol: string; state: string; cooldownUntil: number; lastClassification: string | null; lastAction: string; lastReason: string }> {
+    return [...this.stateMachines.entries()].flatMap(([planId, machine]) => {
+      const stored = this.deps.plans.get(planId);
+      if (!stored) return [];
+      const current = machine.current();
+      return [{
+        planId,
+        symbol: stored.plan.symbol,
+        state: current.state,
+        cooldownUntil: current.cooldownUntil,
+        lastClassification: current.lastClassification,
+        lastAction: current.lastAction,
+        lastReason: current.lastReason
+      }];
+    });
+  }
+
   async tick(): Promise<MonitorTickResult> {
     // C-01: kill switch stops new entries, not protection. It never disables SL/TP checks.
     const mode: 'full' | 'protection_only' = this.deps.killSwitch.status().enabled ? 'protection_only' : 'full';

@@ -50,6 +50,7 @@
   let side = $state<1 | -1>(1);
   let plan = $state<PlanResponse | null>(null);
   let version = $state(0);
+  let journalRef = $state('');
   let theme = $state<'light' | 'dark'>('light');
   let authMissing = $state(!getControlToken());
   let streamStatus = $state<StreamStatus>(getStreamStatus());
@@ -109,6 +110,7 @@
     if (target?.symbol) symbol = target.symbol.toUpperCase();
     if (target?.horizon) horizon = target.horizon;
     if (target?.side) side = target.side;
+    if (target?.refId !== undefined) journalRef = target.refId;
     if (next === 'ticket') plan = (target?.plan as PlanResponse | undefined) ?? plan;
     page = next as PageId;
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
@@ -206,7 +208,7 @@
     {:else if page === 'positions'}
       <Positions {navigate} {version} />
     {:else if page === 'journal'}
-      <Journal {navigate} {version} />
+      <Journal {navigate} {version} refId={journalRef} />
     {:else if page === 'ops'}
       <Ops {navigate} {version} />
     {:else if page === 'settings'}

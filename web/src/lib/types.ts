@@ -323,6 +323,15 @@ export interface MonitorResponse {
   at: number;
   killSwitch: { enabled: boolean; reason: string };
   monitor: { running: boolean; lastTickAt: number } | null;
+  states?: Array<{
+    planId: string;
+    symbol: string;
+    state: string;
+    cooldownUntil: number;
+    lastClassification: string | null;
+    lastAction: string;
+    lastReason: string;
+  }>;
   plans: number;
 }
 

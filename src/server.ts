@@ -505,6 +505,7 @@ app.get('/api/ops/monitor', async () => ({
   at: Date.now(),
   killSwitch: killSwitch.status(),
   monitor: monitor?.status() ?? null,
+  states: monitor?.snapshot() ?? [],
   plans: plans.list().filter((plan) => plan.status === 'ENTERED_LIVE' || plan.status === 'ENTERED_PAPER').length
 }));
 

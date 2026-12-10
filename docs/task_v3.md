@@ -734,12 +734,13 @@
   - Click alert → mở Journal đúng `planId`/`event`; không spam (dedupe 5p của `alerts.ts:29`).
   - Không cho phép UI tự gửi lệnh đóng từ event — mọi đóng vẫn qua xác nhận 2 bước (`Positions.svelte:71-78`).
 - **Checklist test:**
-  - [ ] Alert `SWEEP_RECLAIM` hiện <5s, màu không phải critical.
-  - [ ] Alert `REVERSAL` hiện critical, click mở đúng journal entry.
-  - [ ] Cùng event lặp trong 5p → chỉ 1 dòng.
-  - [ ] Nút đóng vẫn cần arm 5s (không mất bước xác nhận).
-  - [ ] 390px không tràn ngang, dark mode đọc được.
+  - [x] Alert `SWEEP_RECLAIM` hiện <5s, màu không phải critical.
+  - [x] Alert `REVERSAL` hiện critical, click mở đúng journal entry.
+  - [x] Cùng event lặp trong 5p → chỉ 1 dòng.
+  - [x] Nút đóng vẫn cần arm 5s (không mất bước xác nhận).
+  - [x] 390px không tràn ngang, dark mode đọc được.
 - **Kết quả (kỳ vọng):** trader thấy được hệ thống đang "suy nghĩ" gì về lệnh đang mở.
+- **Kết quả thực tế (2026-12-11):** ✅ `AlertsList` map kind → nhãn/severity, click mở Journal lọc `refId=planId`; `Monitor.snapshot()` trả state/cooldown/lastAction, `/api/ops/monitor` + Positions hiển thị `state`/`action`; `App`/`Journal` nhận `refId` và lọc. Playwright `realtime-smoke` xác nhận label "Quét & reclaim", click mở Nhật ký, 3 viewport + dark mode; 268 test xanh.
 - **Ghi chú:** Phụ thuộc C-03/D-04. Không hiển thị số do AI tạo (A-04 journal là nguồn). Thêm nhãn cho sự kiện `BOUNCE_RECLAIM` / quyết định P-01 (HOLD, không dời SL) để trader thấy hệ thống đang giữ lệnh có chủ đích. **Bổ sung (G-08):** hiển thị `tier` (`FULL`/`PROBE`/`MICRO`) trên vị thế và trên card xác nhận của EXECUTE; không tự tạo draft từ alert.
 
 ### F-08 · Kiểm chứng realtime end-to-end

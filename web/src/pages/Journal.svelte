@@ -10,8 +10,9 @@
   interface Props {
     navigate: Navigate;
     version: number;
+    refId?: string;
   }
-  const { navigate, version }: Props = $props();
+  const { navigate, version, refId = '' }: Props = $props();
 
   const kinds = [
     { id: '', label: 'Tất cả' },
@@ -34,6 +35,7 @@
 
   $effect(() => {
     version;
+    refId;
     void load();
   });
 
@@ -49,8 +51,11 @@
       api<{ entries: JournalRow[] }>(`/api/journal?${params.toString()}`),
       api<AnalyticsResponse>('/api/analytics')
     ]);
-    if (entriesResult.status === 'fulfilled') rows = entriesResult.value.entries;
-    else error = 'Không đọc được journal. Kiểm tra CONTROL_TOKEN.';
+    if (entriesResult.status === 'fulfilled') {
+      rows = refId
+        ? entriesResult.value.entries.filter((row) => row.refId === refId)
+        : entriesResult.value.entries;
+    } else error = 'Không đọc được journal. Kiểm tra CONTROL_TOKEN.';
     visible = 60;
     if (analyticsResult.status === 'fulfilled') {
       metrics = analyticsResult.value.metrics;
@@ -102,9 +107,16 @@
       journal append-only
       <span class="sep">·</span>
       {rows.length} bản ghi đang xem
+      {#if refId}
+        <span class="sep">·</span>
+        <span class="chip">plan {refId}</span>
+      {/if}
     </p>
   </div>
   <div class="page-head__actions">
+    {#if refId}
+      <button class="btn btn--ghost btn--sm" onclick={() => navigate('journal', { refId: '' })}>Bỏ lọc plan</button>
+    {/if}
     <a class="btn" href={exportUrl('csv')}><Icon name="download" size={15} /> CSV</a>
     <a class="btn" href={exportUrl('json')}><Icon name="download" size={15} /> JSON</a>
   </div>

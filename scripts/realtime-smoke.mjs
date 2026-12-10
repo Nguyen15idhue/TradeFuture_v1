@@ -95,7 +95,7 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/api/status') return json(res, { ok: true, reply: '', data: { asOf: now(), stale: false, positions: [], algos: [], plans: [] } });
   if (url.pathname === '/api/analytics') return json(res, { at: now(), trades: 0, metrics: { n: 0, winRate: 0, avgR: 0, pf: 0, maxDD: 0, tp1HitRate: 0, slRate: 0, avgSlippagePct: 0 }, byClass: [], byHorizon: [], byPlaybook: [] });
   if (url.pathname === '/api/scan') return json(res, { ok: true, reply: '', data: { asOf: now(), stale: false, scanned: 0, total: 0, rows: [] } });
-  if (url.pathname === '/api/ops/monitor') return json(res, { at: now(), killSwitch: { enabled: false, reason: '' }, monitor: { running: false, lastTickAt: 0 }, plans: 0 });
+  if (url.pathname === '/api/ops/monitor') return json(res, { at: now(), killSwitch: { enabled: false, reason: '' }, monitor: { running: false, lastTickAt: 0 }, states: [], plans: 0 });
   if (url.pathname === '/api/ops/ai-metrics') return json(res, { at: now(), summary: { count: 0, errors: 0, fallbackRate: 0, p50Ms: 0, p95Ms: 0, tokensIn: 0, tokensOut: 0, costUsd: 0, dailyCostUsd: 0 }, overBudget: false, samples: [] });
   if (url.pathname === '/api/ops/env-diff') return json(res, { diff: { missingInExec: [], missingInData: [], filterChanged: [], contractTypeChanged: [] } });
   if (url.pathname === '/api/journal') return json(res, { at: now(), count: 0, entries: [] });
@@ -149,6 +149,15 @@ try {
   await tabA.getByText('Realtime-A').first().waitFor({ timeout: 5000 });
   await tabB.getByText('Realtime-A').first().waitFor({ timeout: 5000 });
   result.noReload = await tabA.evaluate(() => window.__mcMarker) === 'alive' && await tabB.evaluate(() => window.__mcMarker) === 'alive';
+  result.alertLabel = await tabB.getByText('Quét & reclaim').count() > 0;
+  result.alertTitles = await tabB.locator('.alert-item__title').allTextContents();
+  if (result.alertLabel) {
+    await tabB.getByText('Quét & reclaim').first().click();
+    await tabB.getByRole('heading', { name: /Nhật ký/ }).waitFor({ timeout: 10_000 });
+    result.journalOpen = true;
+  } else {
+    result.journalOpen = false;
+  }
 
   await fetch(`${base}/test/kill-stream`);
   await tabA.getByText(/Mất kết nối realtime/).waitFor({ timeout: 5000 });
@@ -205,6 +214,8 @@ try {
   result.ok = result.noReload && result.reconnectDeduped
     && Object.values(result.viewports).every(Boolean)
     && result.chatOk
+    && result.alertLabel
+    && result.journalOpen
     && result.darkMode
     && errors.length === 0;
   result.alertCount = await tabA.getByText(/Realtime-/).count();

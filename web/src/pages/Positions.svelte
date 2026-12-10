@@ -5,7 +5,7 @@
   import { money, pct, price, signed } from '../lib/format';
   import Freshness from '../components/Freshness.svelte';
   import type { Navigate } from '../lib/nav';
-  import type { AlertRow, AlertsResponse, StatusResponse, StoredPlanView } from '../lib/types';
+  import type { AlertRow, AlertsResponse, MonitorResponse, StatusResponse, StoredPlanView } from '../lib/types';
   import AlertsList from '../components/AlertsList.svelte';
   import Icon from '../components/Icon.svelte';
 
@@ -17,6 +17,7 @@
 
   let status = $state<StatusResponse | null>(null);
   let alerts = $state<AlertRow[]>([]);
+  let monitorStates = $state<NonNullable<MonitorResponse['states']>>([]);
   let loading = $state(true);
   let error = $state('');
   let armedSymbol = $state('');
@@ -44,9 +45,10 @@
   async function load(): Promise<void> {
     loading = true;
     error = '';
-    const [statusResult, alertsResult] = await Promise.allSettled([
+    const [statusResult, alertsResult, monitorResult] = await Promise.allSettled([
       api<StatusResponse>('/api/status'),
-      api<AlertsResponse>('/api/alerts?limit=10')
+      api<AlertsResponse>('/api/alerts?limit=10'),
+      api<MonitorResponse>('/api/ops/monitor')
     ]);
     if (statusResult.status === 'fulfilled') {
       status = statusResult.value;
@@ -55,7 +57,13 @@
       error = 'Không đọc được vị thế.';
     }
     if (alertsResult.status === 'fulfilled') alerts = alertsResult.value.alerts;
+    if (monitorResult.status === 'fulfilled') monitorStates = monitorResult.value.states ?? [];
     loading = false;
+  }
+
+  function stateFor(symbol: string): NonNullable<MonitorResponse['states']>[number] | undefined {
+    const plan = plans.find((item) => item.plan.symbol === symbol);
+    return monitorStates.find((state) => state.planId === plan?.id || state.symbol === symbol);
   }
 
   function planFor(symbol: string): StoredPlanView | undefined {
@@ -158,7 +166,7 @@
             <thead>
               <tr>
                 <th>Symbol</th><th class="num">Qty</th><th class="num">Entry</th><th class="num">Mark</th>
-                <th class="num">uPnL</th><th class="num">SL</th><th class="num">TP1</th><th class="num">TP2</th><th></th>
+                <th class="num">uPnL</th><th class="num">SL</th><th class="num">TP1</th><th class="num">TP2</th><th>Monitor</th><th></th>
               </tr>
             </thead>
             <tbody>
@@ -174,6 +182,15 @@
                   <td class="num" data-label="SL">{protection.sl === null ? '—' : price(protection.sl)}</td>
                   <td class="num" data-label="TP1">{protection.tp1 === null ? '—' : price(protection.tp1)}</td>
                   <td class="num" data-label="TP2">{protection.tp2 === null ? '—' : price(protection.tp2)}</td>
+                  <td data-label="Monitor">
+                    {#if stateFor(position.symbol)}
+                      {@const monitor = stateFor(position.symbol)!}
+                      <span class="chip">{monitor.state}</span>
+                      <span class="faint"> · {monitor.lastAction}</span>
+                    {:else}
+                      <span class="faint">—</span>
+                    {/if}
+                  </td>
                   <td class="num" data-label="Hành động">
                     <button
                       class="btn btn--danger btn--sm"
@@ -237,7 +254,7 @@
         <div class="table-wrap">
           <table class="table table--responsive">
             <thead>
-              <tr><th>Symbol</th><th>Hướng</th><th class="num">Entry</th><th class="num">SL</th><th class="num">TP1</th><th class="num">Risk</th><th>Trạng thái</th><th>Time stop</th></tr>
+              <tr><th>Symbol</th><th>Hướng</th><th class="num">Entry</th><th class="num">SL</th><th class="num">TP1</th><th class="num">Risk</th><th>Trạng thái</th><th>Monitor</th><th>Time stop</th></tr>
             </thead>
             <tbody>
               {#each plans as plan (plan.id)}
@@ -249,6 +266,15 @@
                   <td class="num" data-label="TP1">{price(plan.plan.tp1)}</td>
                   <td class="num" data-label="Risk">{pct(plan.plan.riskPct, 2)}</td>
                   <td data-label="Trạng thái"><span class="chip" class:chip--ok={plan.status === 'ENTERED_LIVE'}>{plan.status.replace('ENTERED_', '')}</span></td>
+                  <td data-label="Monitor">
+                    {#if stateFor(plan.plan.symbol)}
+                      {@const monitor = stateFor(plan.plan.symbol)!}
+                      <span class="chip">{monitor.state}</span>
+                      <span class="faint"> · {monitor.lastAction}</span>
+                    {:else}
+                      <span class="faint">—</span>
+                    {/if}
+                  </td>
                   <td class="dim" data-label="Time stop">{new Date(plan.plan.timeStop).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td>
                 </tr>
               {/each}
@@ -264,7 +290,7 @@
       <h2 class="panel__title">Alert</h2>
       <span class="panel__meta">{alerts.filter((alert) => !alert.ackAt).length} chờ</span>
     </div>
-    <AlertsList {alerts} onAck={ack} empty="Không có alert." />
+    <AlertsList {alerts} onAck={ack} onOpen={(alert) => navigate('journal', { refId: String(alert.payload.planId ?? '') })} empty="Không có alert." />
     {#if algos.length > 0}
       <div class="track-legend" style="margin-top:12px">
         <span>Algo đang bảo vệ <strong>{algos.length}</strong></span>

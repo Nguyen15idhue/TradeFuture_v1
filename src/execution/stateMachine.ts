@@ -30,9 +30,23 @@ export class PlanStateMachine {
   private state: MonitorState = 'NORMAL';
   private cooldownUntil = 0;
   private lastClassification: EventClassification | null = null;
+  private lastAction: MonitorAction = 'HOLD';
+  private lastReason = '';
 
-  current(): { state: MonitorState; cooldownUntil: number } {
-    return { state: this.state, cooldownUntil: this.cooldownUntil };
+  current(): { state: MonitorState; cooldownUntil: number; lastClassification: EventClassification | null; lastAction: MonitorAction; lastReason: string } {
+    return {
+      state: this.state,
+      cooldownUntil: this.cooldownUntil,
+      lastClassification: this.lastClassification,
+      lastAction: this.lastAction,
+      lastReason: this.lastReason
+    };
+  }
+
+  private result(action: MonitorAction, reason: string): StateDecision {
+    this.lastAction = action;
+    this.lastReason = reason;
+    return { state: this.state, action, reason, cooldownUntil: this.cooldownUntil };
   }
 
   transition(event: StateEvent, now = Date.now()): StateDecision {
@@ -40,16 +54,16 @@ export class PlanStateMachine {
       this.state = 'NEWS_SHOCK';
       this.cooldownUntil = now + COOLDOWN_MS.NEWS_SHOCK;
       this.lastClassification = event.classification;
-      return { state: this.state, action: 'WAIT_CONFIRM', reason: 'news shock ±15p', cooldownUntil: this.cooldownUntil };
+      return this.result('WAIT_CONFIRM', 'news shock ±15p');
     }
     if (event.classification === 'DATA_UNKNOWN') {
       this.state = 'DATA_UNKNOWN';
       this.cooldownUntil = now + COOLDOWN_MS.DATA_UNKNOWN;
       this.lastClassification = event.classification;
-      return { state: this.state, action: 'HOLD', reason: 'data unknown: giữ SL gốc', cooldownUntil: this.cooldownUntil };
+      return this.result('HOLD', 'data unknown: giữ SL gốc');
     }
     if (now < this.cooldownUntil && this.lastClassification === event.classification) {
-      return { state: this.state, action: 'HOLD', reason: 'cooldown', cooldownUntil: this.cooldownUntil };
+      return this.result('HOLD', 'cooldown');
     }
 
     switch (event.classification) {
@@ -57,22 +71,22 @@ export class PlanStateMachine {
         this.state = 'RECLAIMED';
         this.cooldownUntil = now + COOLDOWN_MS.RECLAIMED;
         this.lastClassification = event.classification;
-        return { state: this.state, action: 'HOLD', reason: 'reclaim: giữ SL gốc, không dời', cooldownUntil: this.cooldownUntil };
+        return this.result('HOLD', 'reclaim: giữ SL gốc, không dời');
       case 'REVERSAL_CONFIRMED':
         this.state = 'REVERSAL';
         this.cooldownUntil = now + COOLDOWN_MS.REVERSAL;
         this.lastClassification = event.classification;
-        return { state: this.state, action: 'EXIT', reason: `reversal ${event.confirmations}/4`, cooldownUntil: this.cooldownUntil };
+        return this.result('EXIT', `reversal ${event.confirmations}/4`);
       case 'MIXED':
         this.state = 'MIXED';
         this.cooldownUntil = now + COOLDOWN_MS.MIXED;
         this.lastClassification = event.classification;
-        return { state: this.state, action: 'HALF', reason: `mixed ${event.confirmations}/4`, cooldownUntil: this.cooldownUntil };
+        return this.result('HALF', `mixed ${event.confirmations}/4`);
       default:
         this.state = 'NORMAL';
         this.cooldownUntil = 0;
         this.lastClassification = event.classification;
-        return { state: this.state, action: 'HOLD', reason: 'noise', cooldownUntil: 0 };
+        return this.result('HOLD', 'noise');
     }
   }
 }

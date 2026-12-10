@@ -3,6 +3,7 @@ export type NavTarget = {
   horizon?: number;
   side?: 1 | -1;
   plan?: unknown;
+  refId?: string;
 };
 
 export type Navigate = (page: string, target?: NavTarget) => void;
