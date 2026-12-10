@@ -35,6 +35,8 @@ const plan = (overrides: Partial<TradePlan> = {}): TradePlan => ({
   probe: false,
   tier: 'FULL',
   spreadPct: 0.02,
+  horizonHours: 8,
+  playbook: 'TREND',
   fundingCostR: 0,
   ...overrides
 });

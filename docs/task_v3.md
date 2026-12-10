@@ -501,13 +501,14 @@
   - Gia hạn: nếu TP1 chưa chạm, cấu trúc còn, `reach` bucket sau cho phép → AI đề xuất, **code approve**, tối đa **1 lần/lệnh**, bucket tiếp theo (4h→8h→24h).
   - Không tự gia hạn vô hạn; ghi `extendedFrom`/`extendedTo` vào journal.
 - **Checklist test:**
-  - [ ] `rAt3h > 0`, mark âm lúc 5h → không CHECKPOINT_3H.
-  - [ ] `rAt3h < 0` → CHECKPOINT_3H với reason rõ.
-  - [ ] Đúng timeStop → closePosition + cancel algo; journal `reason=TIME_STOP`.
-  - [ ] Gia hạn 8h→24h 1 lần OK; lần 2 bị block.
-  - [ ] Gia hạn làm `reach` bucket mới fail → block.
+  - [x] `rAt3h > 0`, mark âm lúc 5h → không CHECKPOINT_3H.
+  - [x] `rAt3h < 0` → CHECKPOINT_3H với reason rõ.
+  - [x] Đúng timeStop → closePosition + cancel algo; journal `reason=TIME_STOP`.
+  - [x] Gia hạn 8h→24h 1 lần OK; lần 2 bị block.
+  - [x] Gia hạn làm `reach` bucket mới fail → block.
 - **Kết quả (kỳ vọng):** giữ winner đủ thời gian (trung vị ~8h) mà vẫn có kỷ luật thoát.
-- **Ghi chú:** `medianLossMin = 180` → 3h là mốc hợp lý để cắt thua, không phải để cắt winner. `BOUNCE_RECLAIM` (P-03) có time-stop **cứng theo horizon đã chọn (4–12h), không gia hạn** — quy tắc gia hạn 1 bucket ở bước này chỉ áp cho trend, và không áp cho bounce >12h (bounce >12h bị loại, xem H-02).
+- **Kết quả thực tế (2026-12-11):** ✅ checkpoint dùng `rAt3h` (A-04); `src/execution/extension.ts` (`nextHorizon`, `canExtendPlan`) chỉ cho 1 bucket, bounce không gia hạn; Monitor chỉ extend khi `actionsEnabled && !extendedFrom && !tp1Hit`, ghi `plan_extended`/`extendedFrom/To`. Test `test/extension.test.ts` 4 case; 254 test xanh.
+- **Ghi chú:** `medianLossMin = 180` → 3h là mốc hợp lý để cắt thua, không phải để cắt winner. `BOUNCE_RECLAIM` (P-03) có time-stop **cứng theo horizon đã chọn (4–12h), không gia hạn** — quy tắc gia hạn 1 bucket ở bước này chỉ áp cho trend, và không áp cho bounce >12h (bounce >12h bị loại, xem H-02). `actionsEnabled` mặc định **false**; extension chỉ bật sau E-02.
 
 ### D-04 · AI on-event
 

@@ -23,6 +23,10 @@ export interface StoredPlan {
   managedSl?: number;
   beMoved?: boolean;
   partialAtCheckpoint?: boolean;
+  /** D-03: one controlled extension only. */
+  extendedFrom?: number;
+  extendedTo?: number;
+  extendedAt?: number;
 }
 
 export interface EnterResult {

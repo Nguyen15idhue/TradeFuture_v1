@@ -86,6 +86,8 @@ export interface TradePlan {
   probe: boolean;
   tier: PlanTier;
   spreadPct: number;
+  horizonHours: number;
+  playbook: 'TREND' | 'BOUNCE_RECLAIM';
   /** H-06: funding cost over the hold, expressed in R. */
   fundingCostR: number;
 }
@@ -367,6 +369,8 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     probe,
     tier: resultTier,
     spreadPct: pack.liquidity?.spreadPct ?? pack.price.spreadPct,
+    horizonHours: request.horizonHours,
+    playbook: request.playbook ?? 'TREND',
     fundingCostR
   };
 

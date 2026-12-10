@@ -7,6 +7,7 @@ import type { Journal } from '../journal.js';
 import type { ClassifiedEvent } from './classifier.js';
 import { PlanStateMachine } from './stateMachine.js';
 import { beSl, trailSl, isBetterSl, isBarAboveTp1, type TrailMarket } from './exits.js';
+import { canExtendPlan } from './extension.js';
 import { logger } from '../util/logger.js';
 
 /** A-03: decisions use last/closed bar; mark is only for liquidation distance. */
@@ -255,6 +256,28 @@ export class Monitor {
         const enteredAt = stored.enteredAt ?? stored.createdAt;
         const r = rFromPrice(stored.plan, price);
         if (now >= stored.plan.timeStop) {
+          if (this.deps.actionsEnabled && !stored.extendedFrom && !this.tp1Hits.has(stored.id)) {
+            const check = canExtendPlan(stored.plan);
+            if (check.ok && check.hours) {
+              const from = stored.plan.horizonHours;
+              stored.plan.timeStop += (check.hours - from) * 3_600_000;
+              stored.plan.horizonHours = check.hours;
+              stored.extendedFrom = from;
+              stored.extendedTo = check.hours;
+              stored.extendedAt = now;
+              void this.deps.journal?.append('plan_extended', {
+                from, to: check.hours, timeStop: stored.plan.timeStop, priceBasis: basis
+              }, stored.id);
+              await this.deps.alerts.raise({
+                severity: 'info', kind: 'PLAN_EXTENDED', symbol: stored.plan.symbol,
+                message: `gia hạn ${stored.plan.symbol} ${from}h → ${check.hours}h`,
+                payload: { planId: stored.id, from, to: check.hours }
+              });
+              actions.push(`EXTEND ${stored.plan.symbol} ${check.hours}h`);
+              alerts++;
+              continue;
+            }
+          }
           await this.closePlan(stored, position, planAlgos, 'TIME_STOP', price, basis, r);
           actions.push(`TIME_STOP ${stored.plan.symbol}`);
           alerts++;
