@@ -3,6 +3,7 @@ import raw from './rules.v2.json' with { type: 'json' };
 
 export type AssetClass = 'crypto' | 'tradfi';
 export type HorizonBucket = '2h' | '1-4h' | '4-8h' | '8-24h' | '24-48h';
+export type ReachKey = '2h' | '4h' | '8h' | '12h' | '24h' | '48h';
 export type Side = 1 | -1;
 
 export interface ReachRow {
@@ -35,7 +36,7 @@ export interface RulesConfig {
     drawdownStopPct: number;
   };
   rr: Record<HorizonBucket, [number, number]>;
-  reach: Record<AssetClass, Record<'2h' | '4h' | '8h' | '24h' | '48h', ReachRow>>;
+  reach: Record<AssetClass, Record<ReachKey, ReachRow>>;
   rulesets: Record<AssetClass, Record<Exclude<HorizonBucket, '2h'>, string[]>>;
   probe2h: { riskPct: number; maxPerDay: number };
   scenarios: {
@@ -64,15 +65,25 @@ export function horizonHours(bucket: HorizonBucket): number {
   return { '2h': 2, '1-4h': 4, '4-8h': 8, '8-24h': 24, '24-48h': 48 }[bucket];
 }
 
-export function reachKey(bucket: HorizonBucket): '2h' | '4h' | '8h' | '24h' | '48h' {
-  const map: Record<HorizonBucket, '2h' | '4h' | '8h' | '24h' | '48h'> = {
+export function reachKey(bucket: HorizonBucket): ReachKey {
+  const map: Record<HorizonBucket, ReachKey> = {
     '2h': '2h', '1-4h': '4h', '4-8h': '8h', '8-24h': '24h', '24-48h': '48h'
   };
   return map[bucket];
 }
 
-export function reachFor(assetClass: AssetClass, bucket: HorizonBucket): ReachRow {
-  return RULES.reach[assetClass][reachKey(bucket)];
+/** H-01: pick the measured row for the actual hold, not the coarse bucket. */
+export function reachKeyForHours(hours: number): ReachKey {
+  if (hours <= 2) return '2h';
+  if (hours <= 4) return '4h';
+  if (hours <= 8) return '8h';
+  if (hours <= 12) return '12h';
+  if (hours <= 24) return '24h';
+  return '48h';
+}
+
+export function reachFor(assetClass: AssetClass, bucket: HorizonBucket, hours?: number): ReachRow {
+  return RULES.reach[assetClass][hours !== undefined ? reachKeyForHours(hours) : reachKey(bucket)];
 }
 
 export function rulesetFor(assetClass: AssetClass, bucket: HorizonBucket): string[] {

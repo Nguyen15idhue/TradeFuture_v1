@@ -7,7 +7,7 @@ import { load15m, aggregate } from './lib/engine.mjs';
 const OUT = path.resolve('research/backtest/out');
 const meta = JSON.parse(fs.readFileSync(path.join(OUT, 'meta.json'), 'utf8'));
 const symbols = Object.entries(meta.symbols).filter(([, v]) => !v.skipped).map(([s, v]) => ({ symbol: s, cls: v.universe }));
-const H = [2, 4, 8, 24, 48];
+const H = [2, 4, 8, 12, 24, 48];
 
 const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
 const byClass = { crypto: {}, tradfi: {} };

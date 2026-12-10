@@ -925,12 +925,13 @@
   - Thêm dòng `12h` vào `rules.v2.json` cho cả crypto và tradfi.
   - `reachKey`/`reachFor` chọn theo **horizon thực** (`request.horizonHours`), không theo bucket.
 - **Checklist test:**
-  - [ ] crypto 12h tp1Max ≈ **2,0%** (không phải 2,99%).
-  - [ ] tradfi 12h tp1Max ≈ **1,67%** (không phải 2,65%).
-  - [ ] Plan 12h dùng bảng 12h; plan 24h vẫn dùng 24h.
-  - [ ] Plan 10h dùng bảng 12h (làm tròn lên), không dùng 8h.
+  - [x] crypto 12h tp1Max ≈ **2,0%** (không phải 2,99%).
+  - [x] tradfi 12h tp1Max ≈ **1,67%** (không phải 2,65%).
+  - [x] Plan 12h dùng bảng 12h; plan 24h vẫn dùng 24h.
+  - [x] Plan 10h dùng bảng 12h (làm tròn lên), không dùng 8h.
 - **Kết quả (kỳ vọng):** TP khớp khả năng thật của 12h; không còn "TP1 đặt xa rồi thoát bằng time-stop".
-- **Ghi chú:** dữ liệu 15m đã cache (`research/backtest/data/`) nên chạy nhanh. Nếu chưa có 12h, nội suy tuyến tính 8h↔24h cho crypto ~2,85 / tradfi ~2,39.
+- **Kết quả thực tế (2026-12-10):** ✅ Chạy lại `range-by-horizon.mjs` với `H=[2,4,8,12,24,48]`: crypto 12h `p75 2.98 / tp1Max 2.08 / p90 5.22`; tradfi 12h `p75 2.48 / tp1Max 1.74 / p90 5.13`. Đã thêm dòng `12h` vào `rules.v2.json`, `ReachKey`, `reachKeyForHours()`; `gateReach`/`suggestHorizon` nhận `horizonHours` thực. Test `H-01` trong `test/rules.test.ts`; 202 test xanh.
+- **Ghi chú:** dữ liệu 15m đã cache (`research/backtest/data/`) nên chạy nhanh. Bảng các horizon cũ cũng được cập nhật theo lần đo mới (sai lệch ~2% so với bảng trước).
 
 ### H-02 · Tier engine theo horizon (thay `gates.every`)
 

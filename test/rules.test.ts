@@ -4,7 +4,7 @@ import type { FactPack } from '../src/factpack.js';
 import { evaluatePlan, checkScenarios } from '../src/rules/plan.js';
 import { computeRisk } from '../src/rules/risk.js';
 import { feeR, gateCost, gateMagnet, gateReach, gateRR, gateSession, gateVol, gateTrend, GATE_CLASS, gateClass } from '../src/rules/gates.js';
-import { bucketFor, reachFor, rulesetFor } from '../src/rules/config.js';
+import { bucketFor, reachFor, reachKeyForHours, rulesetFor } from '../src/rules/config.js';
 import { checkEnvGuard, FILTER_TTL_MS } from '../src/rules/envguard.js';
 import { sessionAt } from '../src/sessions.js';
 import type { UniverseEntry } from '../src/universe.js';
@@ -68,7 +68,7 @@ test('feeR and cost gate', () => {
 
 test('reach and rr gates reflect the calibrated table', () => {
   const p = pack();
-  assert.equal(reachFor('crypto', '2h').tp1Max, 0.81);
+  assert.equal(reachFor('crypto', '2h').tp1Max, 0.83);
   assert.equal(gateReach(p, 1, '2h').pass, false);
   assert.equal(gateReach(p, 1, '1-4h').pass, true);
   assert.equal(gateReach(pack((x) => { x.class = 'tradfi'; }), 1, '1-4h').pass, false);
@@ -330,6 +330,17 @@ test('H-06: 0.02–0.05R reduces size proportionally', () => {
   assert.equal(mid.valid, true);
   assert.ok(mid.plan!.fundingCostR > 0.02 && mid.plan!.fundingCostR < 0.05);
   assert.ok(mid.plan!.riskPct < base.plan!.riskPct);
+});
+
+test('H-01: 12h uses the measured 12h row; 10h rounds up to 12h', () => {
+  assert.equal(reachKeyForHours(8), '8h');
+  assert.equal(reachKeyForHours(10), '12h');
+  assert.equal(reachKeyForHours(12), '12h');
+  assert.equal(reachKeyForHours(24), '24h');
+  assert.equal(reachFor('crypto', '8-24h', 12).tp1Max, 2.08);
+  assert.equal(reachFor('crypto', '8-24h', 24).tp1Max, 3.03);
+  assert.equal(reachFor('crypto', '4-8h', 10).tp1Max, 2.08);
+  assert.equal(reachFor('tradfi', '8-24h', 12).tp1Max, 1.74);
 });
 
 test('30 golden cases', () => {

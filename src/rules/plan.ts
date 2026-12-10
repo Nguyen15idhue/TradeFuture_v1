@@ -143,7 +143,7 @@ export function suggestHorizon(
   for (const hours of [2, 4, 8, 12, 24, 48]) {
     if (hours <= currentHours) continue;
     const bucket = bucketFor(hours);
-    const row = reachFor(assetClass, bucket);
+    const row = reachFor(assetClass, bucket, hours);
     const reachPass = stopPct <= row.p75 * 1.5 && stopPct <= row.tp1Max && stopPct * 2 <= row.p90;
     const [min, max] = RULES.rr[bucket];
     if (reachPass && stopPct >= min && stopPct <= max) return { hours, bucket };
@@ -216,7 +216,7 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     gateTrend(pack, side),
     gateFlow(pack, side),
     gateCost(pack, stopPct),
-    gateReach(pack, stopPct, bucket),
+    gateReach(pack, stopPct, bucket, request.horizonHours),
     gateRR(stopPct, bucket),
     gateCorr(pack, side),
     ...contextGates

@@ -70,8 +70,8 @@ export function gateCost(pack: FactPack, stopPct: number): GateResult {
   return value <= limit ? ok('cost', value) : fail('cost', `feeR ${value.toFixed(3)} > ${limit}`, value);
 }
 
-export function gateReach(pack: FactPack, stopPct: number, bucket: HorizonBucket): GateResult {
-  const row = reachFor(pack.class, bucket);
+export function gateReach(pack: FactPack, stopPct: number, bucket: HorizonBucket, hours?: number): GateResult {
+  const row = reachFor(pack.class, bucket, hours);
   const tp1Pct = stopPct;
   const tp2Pct = stopPct * 2;
   const pass = stopPct <= row.p75 * 1.5 && tp1Pct <= row.tp1Max && tp2Pct <= row.p90;
