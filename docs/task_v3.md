@@ -260,11 +260,12 @@
   - `markPrice` chỉ sinh alert khi khoảng cách tới `liquidationPrice` < 0,5×ATR1h.
   - Journal ghi rõ `priceBasis: 'last' | 'closed15m' | 'mark'`.
 - **Checklist test:**
-  - [ ] mark > tp1 nhưng last < tp1 → **không** đánh dấu TP1 hit.
-  - [ ] last ≥ tp1 và bar 15m đóng trên tp1 → đánh dấu hit.
-  - [ ] mark cách thanh lý 0,4 ATR → alert `LIQUIDATION_NEAR`; 0,6 ATR → không alert.
-  - [ ] R tính từ last khớp kỳ vọng với entry/SL trong golden case.
+  - [x] mark > tp1 nhưng last < tp1 → **không** đánh dấu TP1 hit.
+  - [x] last ≥ tp1 và bar 15m đóng trên tp1 → đánh dấu hit.
+  - [x] mark cách thanh lý 0,4 ATR → alert `LIQUIDATION_NEAR`; 0,6 ATR → không alert.
+  - [x] R tính từ last khớp kỳ vọng với entry/SL trong golden case.
 - **Kết quả (kỳ vọng):** không còn exit/wrong-journal do mark lệch trên demo.
+- **Kết quả thực tế (2026-12-10):** ✅ `Monitor` nhận `price()` trả `last` + nến 15m đã đóng; `rFromPrice`/`isTp1Hit`/`liquidationDistanceAtr` là hàm thuần có test. `mark` chỉ dùng cho `LIQUIDATION_NEAR`; checkpoint bị bỏ qua nếu chỉ có mark. Journal `trade_closed` có `priceBasis: 'last' | 'closed15m' | 'mark'` và `exit` theo last. `server.ts` wire price từ `DATA_ENV` (aggTrades + klines 15m). Test `test/monitor.test.ts` (7 case) + 2 test cũ trong `execution.test.ts` đã cập nhật; 166 test xanh.
 - **Ghi chú:** `AGENTS.md`: "Demo mark/last can diverge... Do not use demo fills/slippage as a proxy for live."
 
 ### A-04 · Lưu `r@3h` và mở rộng journal

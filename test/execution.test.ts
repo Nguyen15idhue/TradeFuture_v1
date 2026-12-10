@@ -210,7 +210,8 @@ test('monitor journals real TP1 hit and asset class on close', async () => {
   const journal = new Journal(null, () => now);
   const monitor = new Monitor({
     client, plans: store, alerts: new AlertBus(() => now, 5000, fakeDb),
-    killSwitch: new KillSwitch(), now: () => now, journal
+    killSwitch: new KillSwitch(), now: () => now, journal,
+    price: async () => ({ last: target.tp1 + 1, closed15m: { closeTime: NOW, close: target.tp1 + 1 } })
   });
   await monitor.tick();
   const closed = (await journal.list({ kind: 'trade_closed' }))[0];
@@ -228,7 +229,10 @@ test('monitor 3h checkpoint closes a losing position', async () => {
   const client = new FakeClient('full');
   client.positions = [position(100, 99)];
   const alerts = new AlertBus(() => now, 5000, fakeDb);
-  const monitor = new Monitor({ client, plans: store, alerts, killSwitch: new KillSwitch(), now: () => now });
+  const monitor = new Monitor({
+    client, plans: store, alerts, killSwitch: new KillSwitch(), now: () => now,
+    price: async () => ({ last: 99, closed15m: { closeTime: NOW, close: 99 } })
+  });
   const result = await monitor.tick();
   assert.ok(result.actions.some((action) => action.startsWith('CHECKPOINT_3H')));
   assert.equal(store.get(id)?.status, 'CANCELLED');

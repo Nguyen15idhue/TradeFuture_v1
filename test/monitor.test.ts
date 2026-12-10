@@ -1,0 +1,171 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Monitor, isTp1Hit, liquidationDistanceAtr, rFromPrice, type MonitorPrice } from '../src/execution/monitor.js';
+import { PlanStore } from '../src/commands/planStore.js';
+import { Journal } from '../src/journal.js';
+import type { AlertBus, AlertInput } from '../src/alerts.js';
+import type { KillSwitch } from '../src/execution/killSwitch.js';
+import type { AlgoRow, PositionRow, PrivateClient } from '../src/exchange/private.js';
+import type { TradePlan } from '../src/rules/plan.js';
+
+const NOW = Date.parse('2026-12-09T15:00:00Z');
+
+const plan = (overrides: Partial<TradePlan> = {}): TradePlan => ({
+  symbol: 'BTCUSDT',
+  side: 1,
+  bucket: '4-8h',
+  ruleset: ['trend4', 'flow3', 'cost'],
+  ruleVersion: '2.0.0',
+  ruleHash: 'x'.repeat(64),
+  assetClass: 'crypto',
+  atrPct: 1,
+  entry: 100,
+  sl: 99,
+  tp1: 101,
+  tp2: 102,
+  qty: 1,
+  stopPct: 1,
+  feeR: 0.1,
+  riskPct: 1,
+  riskUsdt: 48.55,
+  notional: 100,
+  margin: 20,
+  timeStop: NOW + 10 * 3_600_000,
+  expiresAt: NOW + 5 * 60_000,
+  probe: false,
+  ...overrides
+});
+
+const position = (overrides: Partial<PositionRow> = {}): PositionRow => ({
+  symbol: 'BTCUSDT',
+  positionAmt: '1',
+  entryPrice: '100',
+  markPrice: '100',
+  unRealizedProfit: '0',
+  leverage: '5',
+  marginType: 'isolated',
+  liquidationPrice: '99.5',
+  ...overrides
+});
+
+const algosFor = (planId: string): AlgoRow[] => ['sl', 'tp1', 'tp2'].map((suffix, index) => ({
+  algoId: index + 1,
+  symbol: 'BTCUSDT',
+  orderType: suffix === 'sl' ? 'STOP_MARKET' : 'TAKE_PROFIT_MARKET',
+  triggerPrice: '0',
+  quantity: '1',
+  algoStatus: 'NEW',
+  clientAlgoId: `${planId}-${suffix}`.slice(0, 32)
+}));
+
+const setup = (options: {
+  price?: MonitorPrice | null;
+  position?: Partial<PositionRow>;
+  plan?: Partial<TradePlan>;
+  enteredAt?: number;
+  now?: number;
+} = {}) => {
+  const now = options.now ?? NOW;
+  const plans = new PlanStore(false, () => options.enteredAt ?? NOW);
+  const created = plans.create(plan(options.plan), 60 * 60_000, true);
+  plans.markLive(created.id, created.plan.entry);
+  if (options.enteredAt !== undefined) created.enteredAt = options.enteredAt;
+
+  const alerts: AlertInput[] = [];
+  const alertBus = {
+    raise: async (input: AlertInput) => {
+      alerts.push(input);
+      return { ...input, id: 'a', ts: now };
+    }
+  } as unknown as AlertBus;
+  const killSwitch = { status: () => ({ enabled: false, reason: '' }) } as unknown as KillSwitch;
+  const journal = new Journal(null, () => now);
+
+  const client = {
+    getPositions: async () => [position(options.position)],
+    getOpenAlgos: async () => algosFor(created.id),
+    closePosition: async () => ({}),
+    cancelAlgo: async () => ({})
+  } as unknown as PrivateClient;
+
+  const monitor = new Monitor({
+    client,
+    plans,
+    alerts: alertBus,
+    killSwitch,
+    journal,
+    now: () => now,
+    price: async () => options.price ?? { last: 100, closed15m: { closeTime: NOW, close: 100 } }
+  });
+
+  return { monitor, plans, created, alerts, journal, now };
+};
+
+test('A-03: R is computed from last, not mark', () => {
+  const p = plan();
+  assert.equal(rFromPrice(p, 100.5), 0.5);
+  assert.equal(rFromPrice(p, 99.5), -0.5);
+  assert.equal(rFromPrice(p, 100), 0);
+});
+
+test('A-03: mark above TP1 does not count when last is below', () => {
+  const p = plan();
+  assert.equal(isTp1Hit(p, 100.8, { close: 100.8 }), false);
+  assert.equal(isTp1Hit(p, 101.2, { close: 101.2 }), true);
+  assert.equal(isTp1Hit(p, 101.2, null), false);
+});
+
+test('A-03: short side mirrors the TP1 rule', () => {
+  const p = plan({ side: -1, entry: 100, sl: 101, tp1: 99, tp2: 98 });
+  assert.equal(isTp1Hit(p, 98.9, { close: 98.9 }), true);
+  assert.equal(isTp1Hit(p, 99.2, { close: 99.2 }), false);
+});
+
+test('A-03: liquidation distance is measured in ATR1h', () => {
+  assert.ok(Math.abs(liquidationDistanceAtr(100, 99.6, 1) - 0.4) < 1e-9);
+  assert.ok(liquidationDistanceAtr(100, 99.4, 1) >= 0.5);
+});
+
+test('A-03: checkpoint uses last R even when mark shows a profit', async () => {
+  const { monitor, alerts, journal, now } = setup({
+    now: NOW + 4 * 3_600_000,
+    enteredAt: NOW,
+    plan: { timeStop: NOW + 10 * 3_600_000 },
+    position: { markPrice: '100.5', liquidationPrice: '90' },
+    price: { last: 99.5, closed15m: { closeTime: NOW, close: 99.5 } }
+  });
+  const result = await monitor.tick();
+  assert.ok(result.actions.some((action) => action.startsWith('CHECKPOINT_3H')));
+  assert.ok(alerts.some((alert) => alert.kind === 'CHECKPOINT_3H'));
+  const closed = await journal.list({ kind: 'trade_closed' });
+  assert.equal(closed.length, 1);
+  assert.equal(closed[0]?.payload.priceBasis, 'last');
+  assert.equal(closed[0]?.payload.exit, 99.5);
+  assert.ok(Math.abs(Number(closed[0]?.payload.r) + 0.5) < 1e-9);
+  assert.equal(now, NOW + 4 * 3_600_000);
+});
+
+test('A-03: mark near liquidation raises LIQUIDATION_NEAR; 0.6 ATR does not', async () => {
+  const near = setup({ position: { markPrice: '100', liquidationPrice: '99.6' } });
+  await near.monitor.tick();
+  assert.ok(near.alerts.some((alert) => alert.kind === 'LIQUIDATION_NEAR'));
+
+  const far = setup({ position: { markPrice: '100', liquidationPrice: '99.4' } });
+  await far.monitor.tick();
+  assert.equal(far.alerts.some((alert) => alert.kind === 'LIQUIDATION_NEAR'), false);
+});
+
+test('A-03: time-stop journal records priceBasis and last exit', async () => {
+  const { monitor, journal } = setup({
+    now: NOW + 2 * 3_600_000,
+    plan: { timeStop: NOW + 3_600_000 },
+    price: { last: 100.7, closed15m: { closeTime: NOW, close: 100.7 } }
+  });
+  await monitor.tick();
+  const closed = await journal.list({ kind: 'trade_closed' });
+  assert.equal(closed.length, 1);
+  assert.equal(closed[0]?.payload.reason, 'TIME_STOP');
+  assert.equal(closed[0]?.payload.priceBasis, 'last');
+  assert.equal(closed[0]?.payload.exit, 100.7);
+  assert.ok(Math.abs(Number(closed[0]?.payload.r) - 0.7) < 1e-9);
+});

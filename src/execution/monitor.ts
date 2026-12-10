@@ -1,9 +1,18 @@
 import type { PrivateClient, PositionRow, AlgoRow } from '../exchange/private.js';
 import type { PlanStore, StoredPlan } from '../commands/planStore.js';
+import type { TradePlan } from '../rules/plan.js';
 import type { AlertBus } from '../alerts.js';
 import type { KillSwitch } from './killSwitch.js';
 import type { Journal } from '../journal.js';
 import { logger } from '../util/logger.js';
+
+/** A-03: decisions use last/closed bar; mark is only for liquidation distance. */
+export type PriceBasis = 'last' | 'closed15m' | 'mark';
+
+export interface MonitorPrice {
+  last: number;
+  closed15m?: { closeTime: number; close: number } | null;
+}
 
 export interface MonitorDeps {
   client: PrivateClient;
@@ -14,6 +23,8 @@ export interface MonitorDeps {
   intervalMs?: number;
   checkpointMs?: number;
   journal?: Journal;
+  /** DATA_ENV price snapshot: last trade + last closed 15m bar. */
+  price?: (symbol: string) => Promise<MonitorPrice | null>;
 }
 
 export interface MonitorTickResult {
@@ -21,6 +32,24 @@ export interface MonitorTickResult {
   checked: number;
   actions: string[];
   alerts: number;
+}
+
+export function rFromPrice(plan: TradePlan, price: number): number {
+  const distance = Math.abs(plan.entry - plan.sl);
+  if (!(distance > 0) || !(price > 0)) return 0;
+  return plan.side === 1 ? (price - plan.entry) / distance : (plan.entry - price) / distance;
+}
+
+/** TP1 needs both last and the closed 15m bar on the same side of the trigger. */
+export function isTp1Hit(plan: TradePlan, price: number, closed15m?: { close: number } | null): boolean {
+  const lastHit = plan.side === 1 ? price >= plan.tp1 : price <= plan.tp1;
+  if (!lastHit || !closed15m) return false;
+  return plan.side === 1 ? closed15m.close >= plan.tp1 : closed15m.close <= plan.tp1;
+}
+
+export function liquidationDistanceAtr(mark: number, liquidation: number, atr1h: number): number {
+  if (!(mark > 0) || !(liquidation > 0) || !(atr1h > 0)) return Infinity;
+  return Math.abs(mark - liquidation) / atr1h;
 }
 
 export class Monitor {
@@ -85,26 +114,40 @@ export class Monitor {
         alerts++;
       }
 
-      // TP1 may have filled between ticks: mark reached TP1 or its algo vanished.
-      const mark = Number(position.markPrice);
-      const markHit = stored.plan.side === 1 ? mark >= stored.plan.tp1 : mark <= stored.plan.tp1;
+      const { price, basis, closed15m } = await this.priceFor(stored.plan.symbol, position);
+
+      // TP1 may have filled between ticks: its algo vanished, or last + closed 15m both reached it.
       const hasAlgoIds = planAlgos.some((algo) => Boolean(algo.clientAlgoId));
       const tp1Id = `${stored.id}-tp1`.slice(0, 32);
       const tp1Gone = hasAlgoIds && !planAlgos.some((algo) => algo.clientAlgoId === tp1Id);
-      if (markHit || tp1Gone) this.tp1Hits.add(stored.id);
+      if (tp1Gone || isTp1Hit(stored.plan, price, closed15m)) this.tp1Hits.add(stored.id);
+
+      // Mark is only used to measure liquidation distance, never for R/TP1.
+      const mark = Number(position.markPrice);
+      const liquidation = Number(position.liquidationPrice);
+      const atr1h = stored.plan.atrPct ? (stored.plan.atrPct / 100) * stored.plan.entry : 0;
+      if (liquidationDistanceAtr(mark, liquidation, atr1h) < 0.5) {
+        await this.deps.alerts.raise({
+          severity: 'critical', kind: 'LIQUIDATION_NEAR', symbol: stored.plan.symbol,
+          message: `mark ${mark} cách thanh lý ${liquidation} < 0,5 ATR1h`,
+          payload: { planId: stored.id, mark, liquidation, atr1h }
+        });
+        alerts++;
+      }
 
       const now = this.now();
       if (now >= stored.plan.timeStop) {
-        await this.closePlan(stored, position, planAlgos, 'TIME_STOP');
+        await this.closePlan(stored, position, planAlgos, 'TIME_STOP', price, basis);
         actions.push(`TIME_STOP ${stored.plan.symbol}`);
         alerts++;
         continue;
       }
 
       const enteredAt = stored.enteredAt ?? stored.createdAt;
-      const r = this.rMultiple(stored, position);
-      if (now - enteredAt >= this.checkpointMs && r < 0) {
-        await this.closePlan(stored, position, planAlgos, 'CHECKPOINT_3H');
+      const r = rFromPrice(stored.plan, price);
+      // Never decide on mark: if no last/closed bar is available, wait for one.
+      if (basis !== 'mark' && now - enteredAt >= this.checkpointMs && r < 0) {
+        await this.closePlan(stored, position, planAlgos, 'CHECKPOINT_3H', price, basis);
         actions.push(`CHECKPOINT_3H ${stored.plan.symbol} R=${r.toFixed(2)}`);
         alerts++;
       }
@@ -133,16 +176,30 @@ export class Monitor {
     return { skipped: false, checked: positions.length, actions, alerts };
   }
 
-  private rMultiple(stored: StoredPlan, position: PositionRow): number {
-    const entry = stored.plan.entry;
-    const stop = stored.plan.sl;
+  private async priceFor(symbol: string, position: PositionRow): Promise<{ price: number; basis: PriceBasis; closed15m?: { closeTime: number; close: number } | null }> {
+    if (this.deps.price) {
+      try {
+        const snapshot = await this.deps.price(symbol);
+        if (snapshot && Number.isFinite(snapshot.last) && snapshot.last > 0) {
+          return { price: snapshot.last, basis: 'last', closed15m: snapshot.closed15m ?? null };
+        }
+      } catch (error) {
+        logger.warn('monitor_price_failed', { symbol, error });
+      }
+    }
+    // No last/closed bar: keep the position protected but never pretend mark is a decision price.
     const mark = Number(position.markPrice);
-    const distance = Math.abs(entry - stop);
-    if (!(distance > 0) || !(mark > 0)) return 0;
-    return stored.plan.side === 1 ? (mark - entry) / distance : (entry - mark) / distance;
+    return { price: Number.isFinite(mark) && mark > 0 ? mark : 0, basis: 'mark', closed15m: null };
   }
 
-  private async closePlan(stored: StoredPlan, position: PositionRow, planAlgos: AlgoRow[], reason: string): Promise<void> {
+  private async closePlan(
+    stored: StoredPlan,
+    position: PositionRow,
+    planAlgos: AlgoRow[],
+    reason: string,
+    price: number,
+    basis: PriceBasis
+  ): Promise<void> {
     const amount = Number(position.positionAmt);
     let closed = false;
     try {
@@ -163,7 +220,6 @@ export class Monitor {
     stored.status = 'CANCELLED';
     stored.result = reason;
     const entry = stored.plan.entry;
-    const exit = Number(position.markPrice);
     const slip = stored.entryPrice && entry > 0
       ? (stored.plan.side === 1 ? (stored.entryPrice / entry - 1) : (entry / stored.entryPrice - 1)) * 100
       : 0;
@@ -173,12 +229,13 @@ export class Monitor {
       class: stored.plan.assetClass ?? 'crypto',
       playbook: stored.plan.ruleset.join('+'),
       horizon: stored.plan.bucket,
-      r: this.rMultiple(stored, position),
+      r: rFromPrice(stored.plan, price),
       tp1Hit: this.tp1Hits.has(stored.id),
       reason,
+      priceBasis: basis,
       slippagePct: slip,
       entry,
-      exit,
+      exit: price,
       atrPct: stored.plan.atrPct ?? 0
     }, stored.id);
     this.tp1Hits.delete(stored.id);
@@ -187,7 +244,7 @@ export class Monitor {
       kind: reason,
       symbol: stored.plan.symbol,
       message: `đóng ${stored.plan.symbol} (${reason})`,
-      payload: { planId: stored.id, amount }
+      payload: { planId: stored.id, amount, priceBasis: basis }
     });
   }
 }

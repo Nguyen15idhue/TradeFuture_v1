@@ -63,7 +63,29 @@ const killSwitch = new KillSwitch();
 const journal = new Journal();
 const executor = privateClient ? new ExecutionService({ client: privateClient, alerts, journal }) : null;
 const monitor = privateClient
-  ? new Monitor({ client: privateClient, plans, alerts, killSwitch, intervalMs: config.monitorIntervalMs, journal })
+  ? new Monitor({
+      client: privateClient,
+      plans,
+      alerts,
+      killSwitch,
+      intervalMs: config.monitorIntervalMs,
+      journal,
+      // A-03: last trade + last closed 15m bar from DATA_ENV; mark is never a decision price.
+      price: async (symbol) => {
+        try {
+          const [trades, klines] = await Promise.all([
+            clients[config.dataEnv].getAggTrades(symbol, 1),
+            clients[config.dataEnv].getKlines(symbol, '15m', { limit: 2 })
+          ]);
+          const last = Number(trades.at(-1)?.p ?? 0);
+          if (!(last > 0)) return null;
+          const bar = closedBars(klines.map(parseKline), Date.now()).at(-1);
+          return { last, closed15m: bar ? { closeTime: bar.closeTime, close: bar.c } : null };
+        } catch {
+          return null;
+        }
+      }
+    })
   : null;
 const commandService = new CommandService({
   universe: universeService,
