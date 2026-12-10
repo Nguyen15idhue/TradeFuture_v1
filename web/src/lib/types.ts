@@ -43,6 +43,8 @@ export interface ScanRow {
   side: 'LONG' | 'SHORT' | 'NONE';
   pass: number;
   fails: string[];
+  hours: number;
+  gates: string[];
   trend4: number;
   trend1: number;
   flow3: number | null;
@@ -61,6 +63,9 @@ export interface ScanResponse {
   data?: {
     asOf?: number;
     stale?: boolean;
+    hours?: number;
+    gateCount?: number;
+    gates?: string[];
     universe?: UniverseCounts;
     scanned: number;
     limit?: number;

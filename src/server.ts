@@ -290,11 +290,12 @@ app.post('/api/chat', async (request, reply) => {
 });
 
 app.get('/api/scan', async (request) => {
-  const query = request.query as { limit?: string; rows?: string; refresh?: string };
+  const query = request.query as { limit?: string; rows?: string; refresh?: string; hours?: string };
   const limit = Math.max(1, Math.min(1000, Number(query.limit ?? 600) || 600));
   const rows = Math.max(1, Math.min(300, Number(query.rows ?? 120) || 120));
+  const hours = Math.max(1, Math.min(48, Number(query.hours ?? 8) || 8));
   const refresh = query.refresh === '1' ? ' --refresh' : '';
-  return commandService.execute(`/allsymbol --limit=${limit} --rows=${rows}${refresh}`);
+  return commandService.execute(`/allsymbol --limit=${limit} --rows=${rows} --hours=${hours}${refresh}`);
 });
 
 app.get('/api/candles/:symbol', async (request, reply) => {

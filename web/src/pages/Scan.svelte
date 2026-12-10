@@ -30,9 +30,11 @@
   let sortKey = $state<SortKey>('pass');
   let sortDir = $state<1 | -1>(-1);
   let visible = $state(80);
+  let hours = $state(8);
 
   $effect(() => {
     version;
+    hours;
     void load(false);
   });
 
@@ -63,7 +65,7 @@
     loading = true;
     error = '';
     try {
-      const result = await api<ScanResponse>(`/api/scan?limit=1000&rows=300${refresh ? '&refresh=1' : ''}`);
+      const result = await api<ScanResponse>(`/api/scan?limit=1000&rows=300&hours=${hours}${refresh ? '&refresh=1' : ''}`);
       rows = result.data?.rows ?? [];
       scanned = result.data?.scanned ?? 0;
       universeTotal = result.data?.total ?? result.data?.universe?.total ?? scanned;
@@ -93,6 +95,8 @@
       <span class="sep">·</span>
       quét <span class="mono">{scanned}</span>
       <span class="sep">·</span>
+      {hours}h
+      <span class="sep">·</span>
       {strongCount} đạt ≥6/7
       {#if at}<span class="sep">·</span> <Freshness asOf={at} label="quét" />{/if}
     </p>
@@ -117,6 +121,11 @@
   <div class="tabs" role="tablist" aria-label="Lọc hướng">
     {#each [{ id: 'all', label: 'Mọi hướng' }, { id: 'LONG', label: 'Long' }, { id: 'SHORT', label: 'Short' }] as tab}
       <button role="tab" aria-selected={side === tab.id} class:is-active={side === tab.id} onclick={() => (side = tab.id as typeof side)}>{tab.label}</button>
+    {/each}
+  </div>
+  <div class="tabs" role="tablist" aria-label="Horizon">
+    {#each [4, 8, 12, 24] as h}
+      <button role="tab" aria-selected={hours === h} class:is-active={hours === h} onclick={() => (hours = h)}>{h}h</button>
     {/each}
   </div>
   <label class="chip" style="cursor:pointer">

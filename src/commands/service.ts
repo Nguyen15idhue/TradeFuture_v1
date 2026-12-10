@@ -109,20 +109,25 @@ export class CommandService {
   private async allSymbol(args: string[]): Promise<CommandResult> {
     const limitArg = args.find((arg) => arg.startsWith('--limit='));
     const rowsArg = args.find((arg) => arg.startsWith('--rows='));
+    const hoursArg = args.find((arg) => arg.startsWith('--hours='));
     const force = args.includes('--refresh');
     const rowLimit = Math.max(1, Math.min(300, Number(rowsArg?.split('=')[1] ?? 50) || 50));
+    const hours = Math.max(1, Math.min(48, Number(hoursArg?.split('=')[1] ?? 8) || 8));
     const snapshot = await this.deps.universe.get(config.execEnv);
-    const key = `${config.execEnv}:${limitArg ?? 'all'}`;
+    const key = `${config.execEnv}:${limitArg ?? 'all'}:${hours}`;
     const now = this.deps.now?.() ?? Date.now();
     if (!force && this.scanCache && this.scanCache.key === key && now - this.scanCache.at < 60_000) {
       const cached = this.scanCache;
       const top = cached.rows.slice(0, 10).map((row) => `${row.symbol} ${row.side} ${row.pass}/7 fail=${row.fails.join(',') || '-'}`);
       return {
         ok: true,
-        reply: `Quét ${cached.rows.length}/${cached.total} symbol (cache 60s).\n${top.join('\n')}`,
+        reply: `Quét ${cached.rows.length}/${cached.total} symbol (${hours}h, cache 60s).\n${top.join('\n')}`,
         data: {
           asOf: cached.at,
           stale: now - cached.at > config.dataFreshnessMs,
+          hours,
+          gateCount: cached.rows[0]?.gates?.length ?? 7,
+          gates: cached.rows[0]?.gates ?? [],
           scanned: cached.rows.length,
           total: cached.total,
           rows: cached.rows.slice(0, rowLimit)
@@ -130,14 +135,24 @@ export class CommandService {
       };
     }
     const limit = limitArg ? Number(limitArg.split('=')[1]) : snapshot.entries.length;
-    const rows = await this.deps.scanner.scan(snapshot.entries, { limit: Number.isFinite(limit) ? limit : snapshot.entries.length, concurrency: 16 });
+    const rows = await this.deps.scanner.scan(snapshot.entries, { limit: Number.isFinite(limit) ? limit : snapshot.entries.length, concurrency: 16, hours });
     this.scanCache = { at: now, key, rows, total: snapshot.entries.length };
     this.deps.slowClock?.bump();
     const top = rows.slice(0, 10).map((row) => `${row.symbol} ${row.side} ${row.pass}/7 fail=${row.fails.join(',') || '-'}`);
     return {
       ok: true,
-      reply: `Quét ${rows.length}/${snapshot.entries.length} symbol (fast scan).\n${top.join('\n')}`,
-      data: { asOf: now, stale: false, universe: snapshot.counts, scanned: rows.length, limit, rows: rows.slice(0, rowLimit) }
+      reply: `Quét ${rows.length}/${snapshot.entries.length} symbol (${hours}h, fast scan).\n${top.join('\n')}`,
+      data: {
+        asOf: now,
+        stale: false,
+        hours,
+        gateCount: rows[0]?.gates?.length ?? 7,
+        gates: rows[0]?.gates ?? [],
+        universe: snapshot.counts,
+        scanned: rows.length,
+        limit,
+        rows: rows.slice(0, rowLimit)
+      }
     };
   }
 

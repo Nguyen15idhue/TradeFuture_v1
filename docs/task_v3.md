@@ -1006,11 +1006,12 @@
   - `/api/scan?hours=N` tương ứng; `F-04`/`G-05` truyền cùng `hours`.
   - Ghi rõ trong response: số gate đang chấm + danh sách gate (để không so sánh nhầm với plan).
 - **Checklist test:**
-  - [ ] `--hours=12` dùng reach/rr 12h; `--hours=24` dùng 24h.
-  - [ ] Cùng symbol, đổi `hours` → điểm khác nhau.
-  - [ ] Row có field `hours` + `gates[]`.
-  - [ ] UI hiển thị horizon đang chấm.
+  - [x] `--hours=12` dùng reach/rr 12h; `--hours=24` dùng 24h.
+  - [x] Cùng symbol, đổi `hours` → điểm khác nhau.
+  - [x] Row có field `hours` + `gates[]`.
+  - [x] UI hiển thị horizon đang chấm.
 - **Kết quả (kỳ vọng):** con số 5/7, 6/7 khớp với lệnh người dùng định vào.
+- **Kết quả thực tế (2026-12-10):** ✅ `UniverseScanner.scan({hours})` dùng `bucketFor(hours)` + `reachFor(..., hours)`; `ScanRow` có `hours` và `gates` (7 gate). `/allsymbol --hours=N`, `/api/scan?hours=N`, cache key gồm hours; UI Scan có tab 4/8/12/24 và hiển thị horizon. Test trong `test/p9.test.ts`; 210 test xanh.
 - **Ghi chú:** phụ thuộc H-01 (có bảng 12h).
 
 ### H-06 · Gate `fundingCostR` cho hold ≥8h

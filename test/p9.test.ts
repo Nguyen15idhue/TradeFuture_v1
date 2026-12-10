@@ -137,6 +137,12 @@ test('scanner sees 4h trend, not NONE for every symbol', async () => {
   assert.equal(rows[0]!.trend4, 1, 'EMA50(4h) phải có giá trị với 240 nến 1h');
   assert.ok(rows[0]!.pass > 0);
   assert.ok(rows[0]!.stopPct !== null);
+
+  const rows12 = await scanner.scan([entry], { limit: 1, hours: 12 });
+  const rows24 = await scanner.scan([entry], { limit: 1, hours: 24 });
+  assert.equal(rows12[0]!.hours, 12);
+  assert.equal(rows24[0]!.hours, 24);
+  assert.deepEqual(rows12[0]!.gates, ['data', 'trend4', 'flow3', 'cost', 'reach', 'rr', 'corr']);
 });
 
 test('executor rejects a duplicate in-flight planId before placing twice', async () => {

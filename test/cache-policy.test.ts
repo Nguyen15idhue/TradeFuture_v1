@@ -8,7 +8,8 @@ import type { FactPackService } from '../src/factpack.js';
 import type { UniverseScanner, ScanRow } from '../src/commands/scan.js';
 
 const row: ScanRow = {
-  symbol: 'BTCUSDT', side: 'LONG', pass: 7, fails: [], trend4: 1, trend1: 1, flow3: 0.6,
+  symbol: 'BTCUSDT', side: 'LONG', pass: 7, fails: [], hours: 8, gates: ['data', 'trend4', 'flow3', 'cost', 'reach', 'rr', 'corr'],
+  trend4: 1, trend1: 1, flow3: 0.6,
   stopPct: 1, atrPct: 1, price: 100, class: 'crypto', feeR: 0.1, qv24h: 100_000_000, changePct: 1
 };
 
