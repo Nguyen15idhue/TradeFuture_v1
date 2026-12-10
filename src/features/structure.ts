@@ -33,3 +33,27 @@ export function distanceAtr(price: number, emaValue: number | null, atrValue: nu
   if (emaValue === null || atrValue === null || atrValue <= 0) return null;
   return (price - emaValue) / atrValue;
 }
+
+/**
+ * P-02: length of the latest strictly-increasing run of local swing lows.
+ * XRP 0.7954 → 0.7961 → 0.7975 returns 3.
+ */
+export function higherLows(bars: Bar[], lookback = 12): number {
+  const slice = bars.slice(-Math.max(3, lookback));
+  const lows: number[] = [];
+  for (let i = 1; i < slice.length - 1; i += 1) {
+    const current = slice[i]!;
+    const previous = slice[i - 1]!;
+    const next = slice[i + 1]!;
+    if (current.l <= previous.l && current.l <= next.l) lows.push(current.l);
+  }
+  if (lows.length === 0) return 0;
+  const lastClose = bars.at(-1)?.c;
+  // A closed bar below the latest higher-low invalidates the sequence; a wick does not.
+  if (lastClose !== undefined && lastClose < lows[lows.length - 1]!) return 0;
+  let run = 1;
+  for (let i = 1; i < lows.length; i += 1) {
+    run = lows[i]! > lows[i - 1]! ? run + 1 : 1;
+  }
+  return run;
+}

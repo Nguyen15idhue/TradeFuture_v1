@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { BinanceClient, BookTicker, Depth } from './binance.js';
 import { closedBars, parseKline, type Bar } from './collectors/klines.js';
-import { adx, atr, donchian, ema, last, vwapSession } from './features/indicators.js';
-import { distanceAtr, rangeInfo, swingHighLow, type RangeInfo } from './features/structure.js';
+import { adx, atr, donchian, ema, last, rsi, vwapSession } from './features/indicators.js';
+import { distanceAtr, higherLows, rangeInfo, swingHighLow, type RangeInfo } from './features/structure.js';
 import { absorption, cvd, deltaSlope, flowDivergence, takerRatio } from './features/flow.js';
 import type { CorrelationSnapshot } from './features/correlation.js';
 import { CorrelationService } from './features/correlation.js';
@@ -40,6 +40,8 @@ export interface FactPackStructure {
   range55: RangeInfo | null;
   swing6: { high: number; low: number } | null;
   swing20: { high: number; low: number } | null;
+  rsi15: number | null;
+  higherLows: number;
   distEma4hAtr: number | null;
   vwapSession: number | null;
 }
@@ -77,6 +79,7 @@ export interface FactPack {
     newsRisk: boolean;
     news: NewsItem[];
     newsStatus: NewsStatus;
+    btcReclaim: boolean;
     market: {
       btcLast: number | null;
       ethLast: number | null;
@@ -86,6 +89,8 @@ export interface FactPack {
       ethChg4h: number;
       beta: number | null;
       breadth: BreadthSnapshot | null;
+      btcEma20_4h?: number | null;
+      btcAboveEma20_4h?: boolean;
     };
     recentJournal: Array<{ kind: string; ts: number; payload: Record<string, unknown> }>;
     /** A-02: freshness timestamp for each source (ms). */
@@ -188,6 +193,8 @@ export function buildFactPack(input: FactPackInput): FactPack {
   const range55 = rangeInfo(h1, 55);
   const swing6 = swingHighLow(h1, 6);
   const swing20 = swingHighLow(h1, 20);
+  const rsi15 = last(rsi(bars.m15.map((bar) => bar.c), 14));
+  const higherLowsCount = higherLows(bars.m15, 12);
 
   const spreadPct = price > 0 ? ((input.book.ask - input.book.bid) / price) * 100 : 100;
   const liquidity = input.depth ? summarizeDepth(symbol, input.depth, {}, now) : null;
@@ -243,6 +250,8 @@ export function buildFactPack(input: FactPackInput): FactPack {
       range55,
       swing6,
       swing20,
+      rsi15,
+      higherLows: higherLowsCount,
       distEma4hAtr: distanceAtr(price, ema20_4h, atr4h),
       vwapSession: vwapSession(h1, now)
     },
@@ -267,6 +276,7 @@ export function buildFactPack(input: FactPackInput): FactPack {
       newsRisk,
       news,
       newsStatus,
+      btcReclaim: input.correlation.btcReclaim ?? false,
       market: {
         btcLast: input.correlation.btcLast ?? null,
         ethLast: input.correlation.ethLast ?? null,
@@ -275,7 +285,9 @@ export function buildFactPack(input: FactPackInput): FactPack {
         ethChg1h: input.correlation.ethChg1h,
         ethChg4h: input.correlation.ethChg4h,
         beta: input.correlation.beta,
-        breadth: input.breadth ?? null
+        breadth: input.breadth ?? null,
+        btcEma20_4h: input.correlation.btcEma20_4h ?? null,
+        btcAboveEma20_4h: input.correlation.btcAboveEma20_4h ?? false
       },
       recentJournal: input.recentJournal ?? [],
       asOf

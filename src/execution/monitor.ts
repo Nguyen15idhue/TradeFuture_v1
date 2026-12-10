@@ -4,6 +4,7 @@ import type { TradePlan } from '../rules/plan.js';
 import type { AlertBus } from '../alerts.js';
 import type { KillSwitch } from './killSwitch.js';
 import type { Journal } from '../journal.js';
+import type { ClassifiedEvent } from './classifier.js';
 import { logger } from '../util/logger.js';
 
 /** A-03: decisions use last/closed bar; mark is only for liquidation distance. */
@@ -25,6 +26,8 @@ export interface MonitorDeps {
   journal?: Journal;
   /** DATA_ENV price snapshot: last trade + last closed 15m bar. */
   price?: (symbol: string) => Promise<MonitorPrice | null>;
+  /** C-02/C-03: shadow detector; it must never place/cancel an order. */
+  detect?: (plan: TradePlan) => Promise<ClassifiedEvent | null>;
 }
 
 export interface MonitorTickResult {
@@ -57,6 +60,7 @@ export class Monitor {
   private timer: NodeJS.Timeout | null = null;
   private lastTickAt = 0;
   private readonly tp1Hits = new Set<string>();
+  private readonly eventSeen = new Set<string>();
   private readonly now: () => number;
   private readonly intervalMs: number;
   private readonly checkpointMs: number;
@@ -138,6 +142,57 @@ export class Monitor {
           payload: { planId: stored.id, mark, liquidation, atr1h }
         });
         alerts++;
+      }
+
+      // C-02/C-03: shadow event detector. Journal/alert only; never close or move SL.
+      if (this.deps.detect && mode === 'full') {
+        try {
+          const classified = await this.deps.detect(stored.plan);
+          if (classified) {
+            const key = `${stored.id}:${classified.ts}:${classified.classification}`;
+            if (!this.eventSeen.has(key)) {
+              this.eventSeen.add(key);
+              await this.deps.journal?.append('monitor_event', {
+                symbol: stored.plan.symbol,
+                event_type: 'SWEEP',
+                classification: classified.classification,
+                confirmations: classified.confirmations,
+                reasons: classified.reasons,
+                wickAtr: classified.wickAtr,
+                wickRatio: classified.wickRatio,
+                closePosition: classified.closePosition,
+                volumeRatio: classified.volumeRatio,
+                taker15: classified.taker15,
+                cvdDelta: classified.cvdDelta,
+                oiDeltaPct: classified.oiDeltaPct,
+                marketWide: classified.marketWide,
+                news_id: classified.newsId,
+                btc_state: classified.marketWide ? 'wick' : 'normal',
+                r_at_decision: rFromPrice(stored.plan, price),
+                action: 'HOLD'
+              }, stored.id);
+              if (classified.classification !== 'NOISE') {
+                const kind = classified.classification === 'SWEEP_RECLAIM'
+                  ? 'SWEEP_RECLAIM'
+                  : classified.classification === 'REVERSAL_CONFIRMED'
+                    ? 'REVERSAL'
+                    : classified.classification;
+                const severity = classified.classification === 'REVERSAL_CONFIRMED' || classified.classification === 'DATA_UNKNOWN' ? 'critical' : 'warn';
+                await this.deps.alerts.raise({
+                  severity,
+                  kind,
+                  symbol: stored.plan.symbol,
+                  message: `${kind} ${stored.plan.symbol} (${classified.confirmations}/4)`,
+                  payload: { planId: stored.id, classification: classified.classification, confirmations: classified.confirmations, reasons: classified.reasons, marketWide: classified.marketWide, newsId: classified.newsId }
+                });
+                actions.push(`${kind} ${stored.plan.symbol}`);
+                alerts++;
+              }
+            }
+          }
+        } catch (error) {
+          logger.warn('monitor_detector_failed', { symbol: stored.plan.symbol, error });
+        }
       }
 
       // C-01: protection_only never closes a position or moves SL/TP.

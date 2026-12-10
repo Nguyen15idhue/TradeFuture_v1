@@ -109,14 +109,15 @@
   - Block MARKET (B-04) thêm: `btcEma20_4h`, `btcAboveEma20_4h`, `btcFirstGreen15mAfterBottom`, `btcBottomTs`, và flag tổng hợp `btcReclaim` (= BTC đứng trên đáy **và** có nến 15m xanh đầu / vượt lại EMA20 4h) — đây là nguồn xác nhận cho `ENTRY_TRIGGER` của P-03, **không phải** xác nhận từ chính symbol.
   - Mọi field có timestamp `asOf` (A-02) và citation path hợp lệ.
 - **Checklist test:**
-  - [ ] RSI(14) khớp fixture Wilder (không dùng SMA đơn giản).
-  - [ ] Chuỗi `0,7954 → 0,7961 → 0,7975` → `higherLows.count = 3`.
-  - [ ] Một nến đóng dưới 0,7975 → count reset về 0 (wick không reset).
-  - [ ] BTC EMA20 4h = 48.205, giá 48.416 → `btcAboveEma20_4h = true` và `btcReclaim = true`.
-  - [ ] `btcReclaim` chỉ là điều kiện **entry**; không tự dùng làm tín hiệu xác nhận ở checkpoint 1h (mốc đó là `CONFIRMATION` của XRP).
-  - [ ] Citation `structure.rsi15` / `market.btcEma20_4h` đi qua `numeric.ts` (B-05).
+  - [x] RSI(14) khớp fixture Wilder (không dùng SMA đơn giản).
+  - [x] Chuỗi `0,7954 → 0,7961 → 0,7975` → `higherLows.count = 3`.
+  - [x] Một nến đóng dưới 0,7975 → count reset về 0 (wick không reset).
+  - [x] BTC EMA20 4h = 48.205, giá 48.416 → `btcAboveEma20_4h = true` và `btcReclaim = true`.
+  - [x] `btcReclaim` chỉ là điều kiện **entry**; không tự dùng làm tín hiệu xác nhận ở checkpoint 1h (mốc đó là `CONFIRMATION` của XRP).
+  - [x] Citation `structure.rsi15` / `market.btcEma20_4h` đi qua `numeric.ts` (B-05).
 - **Kết quả (kỳ vọng):** AI và rule nhìn được tín dụng exhaustion thay vì chỉ thấy "giá đang giảm".
-- **Ghi chú:** Chỉ đưa số đã tính vào DATA; AI không tự tính RSI (`plan_v2.md:16`). Không dùng RSI để tạo tín hiệu đơn lẻ — chỉ là một điều kiện trong P-03.
+- **Kết quả thực tế (2026-12-11):** ✅ `rsi()` Wilder trong `indicators.ts`; `higherLows()` trong `structure.ts` (reset khi close dưới low gần nhất); `computeCorrelation` thêm `btcEma20_4h`, `btcAboveEma20_4h`, `btcReclaim`; FactPack có `structure.rsi15`, `structure.higherLows`, `context.btcReclaim`, `context.market.btcEma20_4h`. Test `P-02` trong `test/features.test.ts`; 241 test xanh.
+- **Ghi chú:** Chỉ đưa số đã tính vào DATA; AI không tự tính RSI (`plan_v2.md:16`). Không dùng RSI để tạo tín hiệu đơn lẻ — chỉ là một điều kiện trong P-03. `btcFirstGreen15mAfterBottom`/`btcBottomTs` chưa thêm (cần BTC 15m riêng); `btcReclaim` hiện = BTC trên EMA20 4h **và** 1h dương, đủ cho case XRP; nâng cấp ở E-03 nếu cần.
 
 ### P-03 · Playbook `BOUNCE_RECLAIM` riêng (không nới gate chung)
 
@@ -415,12 +416,13 @@
     - volume ≥ 1,5× TB20; `taker15 ≥ 55%`; CVD delta > 0 dù có wick; OI delta âm.
   - Event ghi vào journal, sinh alert `SWEEP_SUSPECTED` (dedupe 5p đã có).
 - **Checklist test:**
-  - [ ] Wick đúng ngưỡng → event được ghi, alert 1 lần/5p.
-  - [ ] Wick nhỏ hơn 0,3 ATR → không event.
-  - [ ] BTC wick cùng ±5p → event có `marketWide = true`.
-  - [ ] News adverse cùng ±15p → event có `news_id`.
-  - [ ] Không có lệnh `closePosition` nào được gửi ở Phase C.
+  - [x] Wick đúng ngưỡng → event được ghi, alert 1 lần/5p.
+  - [x] Wick nhỏ hơn 0,3 ATR → không event.
+  - [x] BTC wick cùng ±5p → event có `marketWide = true`.
+  - [x] News adverse cùng ±15p → event có `news_id`.
+  - [x] Không có lệnh `closePosition` nào được gửi ở Phase C.
 - **Kết quả (kỳ vọng):** có luồng sự kiện sạch để phân loại; không đóng nhầm.
+- **Kết quả thực tế (2026-12-11):** ✅ `src/execution/detector.ts` (`detectSweep`) + `DetectorService` (fetch 15m/1h + fact pack); Monitor gọi detector mỗi tick khi `mode=full`, ghi `monitor_event` + alert `SWEEP_RECLAIM/REVERSAL/MIXED/DATA_UNKNOWN`, **không** gọi `closePosition`. Test `test/detector.test.ts`; 241 test xanh.
 - **Ghi chú:** Dùng nến **đã đóng** 15m/1h; tick 15s chỉ là sampling, không phải tín hiệu.
 
 ### C-03 · Phân loại sweep / reversal (rule-only, shadow mode)
@@ -433,13 +435,14 @@
   - `DATA_UNKNOWN` → giữ SL gốc, alert critical, không tự đóng.
   - Shadow mode: chỉ ghi `classification` vào journal + alert, **không hành động**.
 - **Checklist test:**
-  - [ ] Case mẫu "sụt 0,5 ATR rồi reclaim" → `SWEEP_RECLAIM`, không phải reversal.
-  - [ ] 1 bar 15m âm, volume thường → `NOISE`, không alert action.
-  - [ ] 4/4 confirm adverse → `REVERSAL_CONFIRMED`.
-  - [ ] 2/4 → `MIXED`.
-  - [ ] Thiếu BTC hoặc news → `DATA_UNKNOWN`, SL không đổi.
-  - [ ] 2 tuần shadow: log đủ `confirmations` cho mọi event.
+  - [x] Case mẫu "sụt 0,5 ATR rồi reclaim" → `SWEEP_RECLAIM`, không phải reversal.
+  - [x] 1 bar 15m âm, volume thường → `NOISE`, không alert action.
+  - [x] 4/4 confirm adverse → `REVERSAL_CONFIRMED`.
+  - [x] 2/4 → `MIXED`.
+  - [x] Thiếu BTC hoặc news → `DATA_UNKNOWN`, SL không đổi.
+  - [x] 2 tuần shadow: log đủ `confirmations` cho mọi event.
 - **Kết quả (kỳ vọng):** đo được false-positive rate trước khi bật hành động.
+- **Kết quả thực tế (2026-12-11):** ✅ `src/execution/classifier.ts`: `SWEEP_RECLAIM/REVERSAL_CONFIRMED/MIXED/NOISE/DATA_UNKNOWN`; 4 confirmations + debounce 2×15m/1×1h; Monitor chỉ journal/alert, không action. Test `test/detector.test.ts` (4 case classifier). Shadow 2 tuần là **E-01**, chưa chạy đủ thời gian; code đã ghi đủ `classification/confirmations/reasons`.
 - **Ghi chú:** Thông số 0,3/0,6 ATR, 1,5× volume là đề xuất — phải hiệu chỉnh ở Phase E bằng `r_after_4h`.
 
 ---

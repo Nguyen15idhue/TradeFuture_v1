@@ -24,6 +24,7 @@ import { AlertBus } from './alerts.js';
 import { ExecutionService } from './execution/executor.js';
 import { KillSwitch } from './execution/killSwitch.js';
 import { Monitor } from './execution/monitor.js';
+import { DetectorService } from './execution/detectorService.js';
 import { Journal } from './journal.js';
 import { computeMetrics, filterTrades, groupMetrics, tradesFromJournal } from './analytics/metrics.js';
 import { calibrate } from './analytics/calibration.js';
@@ -82,6 +83,7 @@ const scanner = new UniverseScanner(clients[config.dataEnv]);
 const privateClient = privateClientFromEnv();
 const alerts = new AlertBus();
 const killSwitch = new KillSwitch();
+const detector = new DetectorService({ client: clients[config.dataEnv], factPack: factPackService });
 const executor = privateClient ? new ExecutionService({ client: privateClient, alerts, journal }) : null;
 const monitor = privateClient
   ? new Monitor({
@@ -91,6 +93,7 @@ const monitor = privateClient
       killSwitch,
       intervalMs: config.monitorIntervalMs,
       journal,
+      detect: (plan) => detector.detect(plan),
       // A-03: last trade + last closed 15m bar from DATA_ENV; mark is never a decision price.
       price: async (symbol) => {
         try {

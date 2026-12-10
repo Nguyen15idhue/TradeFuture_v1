@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adx, atr, donchian, ema, last, sessionStart, vwap } from '../src/features/indicators.js';
-import { distanceAtr, rangeInfo, swingHighLow } from '../src/features/structure.js';
+import { adx, atr, donchian, ema, last, rsi, sessionStart, vwap } from '../src/features/indicators.js';
+import { distanceAtr, higherLows, rangeInfo, swingHighLow } from '../src/features/structure.js';
 import { absorption, cvd, deltaSlope, flowDivergence, takerRatio } from '../src/features/flow.js';
 import { beta, computeCorrelation, counterBeta, pctChange } from '../src/features/correlation.js';
 import { SessionCalendar, isTradFiOpen, sessionAt } from '../src/sessions.js';
@@ -86,6 +86,26 @@ test('correlation beta and changes', () => {
   const snapshot = computeCorrelation(bars([1, 2, 3]), bars([2, 4, 6]), bars([3, 6, 9]), 1);
   assert.equal(snapshot.ts, 1);
   assert.ok(snapshot.btcChg1h > 0);
+});
+
+test('P-02: RSI, higherLows and btcReclaim', () => {
+  const up = Array.from({ length: 20 }, (_, i) => 100 + i);
+  const down = Array.from({ length: 20 }, (_, i) => 100 - i);
+  assert.equal(last(rsi(up, 14)), 100);
+  assert.equal(last(rsi(down, 14)), 0);
+
+  const lows = [5, 1, 5, 2, 5, 3, 5];
+  const bars = lows.map((low, i) => bar(i, low + 0.5, low + 1, low, low + 0.5));
+  assert.equal(higherLows(bars, 7), 3);
+  const reset = [...bars, bar(7, 2, 3, 2, 2)];
+  assert.equal(higherLows(reset, 8), 0);
+
+  const rising = Array.from({ length: 100 }, (_, i) => bar(i * 3_600_000, 100 + i, 101 + i, 99 + i, 100 + i));
+  const snapshot = computeCorrelation(rising, rising, rising, 1);
+  assert.equal(snapshot.btcAboveEma20_4h, true);
+  assert.equal(snapshot.btcReclaim, true);
+  const falling = Array.from({ length: 100 }, (_, i) => bar(i * 3_600_000, 100 - i, 101 - i, 99 - i, 100 - i));
+  assert.equal(computeCorrelation(falling, falling, falling, 1).btcReclaim, false);
 });
 
 test('counterBeta flags a long against falling BTC', () => {

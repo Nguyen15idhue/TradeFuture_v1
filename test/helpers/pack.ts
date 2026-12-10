@@ -22,6 +22,7 @@ export function basePack(patch?: (pack: FactPack) => void): FactPack {
       range20: { low: 96, high: 101, position: 0.8, widthPct: 5 },
       range55: { low: 90, high: 105, position: 0.67, widthPct: 15 },
       swing6: { low: 99, high: 101 }, swing20: { low: 97, high: 102 },
+      rsi15: 25, higherLows: 3,
       distEma4hAtr: 1.67, vwapSession: 99
     },
     flow: { taker1: 0.6, taker3: 0.6, taker15: 0.58, cvd: 10, deltaSlope: 0.1, absorption: false, divergence: null },
@@ -33,7 +34,7 @@ export function basePack(patch?: (pack: FactPack) => void): FactPack {
       topLs: null, oiDelta: { abs: 1, pct: 1 }
     },
     liquidity: { symbol: 'BTCUSDT', ts: NOW, bidUsd: 5_000_000, askUsd: 5_000_000, imbalancePct: 50, spreadPct: 0.02, thin: false, levels: 20 },
-    context: { btcChg1h: 0.5, btcChg4h: 1, ethChg1h: 0.4, ethChg4h: 0.8, beta: 1, session: sessionAt(NOW), newsRisk: false, news: [], newsStatus: 'ok', market: { btcLast: 100, ethLast: 200, btcChg1h: 0.5, btcChg4h: 1, ethChg1h: 0.4, ethChg4h: 0.8, beta: 1, breadth: { at: NOW, hours: 8, scanned: 10, upPct: 60, passPct: 20, pass6Pct: 20, pass7Pct: 10 } }, recentJournal: [], asOf: { price: NOW, depth: NOW, funding: NOW, oi: NOW } },
+    context: { btcChg1h: 0.5, btcChg4h: 1, ethChg1h: 0.4, ethChg4h: 0.8, beta: 1, session: sessionAt(NOW), newsRisk: false, news: [], newsStatus: 'ok', btcReclaim: true, market: { btcLast: 100, ethLast: 200, btcChg1h: 0.5, btcChg4h: 1, ethChg1h: 0.4, ethChg4h: 0.8, beta: 1, breadth: { at: NOW, hours: 8, scanned: 10, upPct: 60, passPct: 20, pass6Pct: 20, pass7Pct: 10 } }, recentJournal: [], asOf: { price: NOW, depth: NOW, funding: NOW, oi: NOW } },
     contract: { tickSize: 0.01, stepSize: 0.001, minQty: 0.001, minNotional: 5, maxLeverage: null },
     hash: 'x', valid: true, missing: []
   };

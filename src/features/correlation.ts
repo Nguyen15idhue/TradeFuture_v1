@@ -1,6 +1,7 @@
 import type { Bar } from '../collectors/klines.js';
-import { closedBars, parseKline } from '../collectors/klines.js';
+import { aggregate, closedBars, parseKline } from '../collectors/klines.js';
 import type { BinanceClient } from '../binance.js';
+import { ema, last } from './indicators.js';
 
 export interface CorrelationSnapshot {
   btcChg1h: number;
@@ -11,6 +12,11 @@ export interface CorrelationSnapshot {
   ts: number;
   btcLast?: number;
   ethLast?: number;
+  /** P-02: BTC last close is above its EMA20(4h). */
+  btcEma20_4h?: number | null;
+  btcAboveEma20_4h?: boolean;
+  /** P-02: BTC reclaimed EMA20(4h) and 1h momentum is positive. */
+  btcReclaim?: boolean;
 }
 
 export function pctChange(closes: number[], back: number): number | null {
@@ -50,15 +56,23 @@ export function computeCorrelation(symbolBars: Bar[], btcBars: Bar[], ethBars: B
   const symbolCloses = symbolBars.map((bar) => bar.c);
   const btcCloses = btcBars.map((bar) => bar.c);
   const ethCloses = ethBars.map((bar) => bar.c);
+  const btcLast = btcCloses.at(-1);
+  const btc4h = aggregate(btcBars, 4 * 3_600_000);
+  const btcEma20_4h = last(ema(btc4h.map((bar) => bar.c), 20));
+  const btcChg1h = pctChange(btcCloses, 1) ?? 0;
+  const btcAboveEma20_4h = btcEma20_4h !== null && btcLast !== undefined ? btcLast > btcEma20_4h : false;
   return {
-    btcChg1h: pctChange(btcCloses, 1) ?? 0,
+    btcChg1h,
     btcChg4h: pctChange(btcCloses, 4) ?? 0,
     ethChg1h: pctChange(ethCloses, 1) ?? 0,
     ethChg4h: pctChange(ethCloses, 4) ?? 0,
     beta: beta(symbolCloses, btcCloses, 30),
     ts,
-    btcLast: btcCloses.at(-1),
-    ethLast: ethCloses.at(-1)
+    btcLast,
+    ethLast: ethCloses.at(-1),
+    btcEma20_4h,
+    btcAboveEma20_4h,
+    btcReclaim: btcAboveEma20_4h && btcChg1h > 0
   };
 }
 
