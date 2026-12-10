@@ -1,6 +1,7 @@
 import type { PlanResult } from '../rules/plan.js';
 import type { AnalystMemo, CriticMemo } from './schema.js';
 import type { NumericCheck } from './numeric.js';
+import { findForbiddenExitAdvice } from './constraints.js';
 
 export type AiVerdict = 'ENTER' | 'WAIT' | 'NO_TRADE';
 
@@ -43,6 +44,15 @@ export function decide(input: DecisionInput): AiDecision {
   }
   if (analyst.horizon !== plan.bucket) {
     return { verdict: 'NO_TRADE', reasons: [`analyst horizon ${analyst.horizon} ≠ plan ${plan.bucket}`], requiresConfirm: false };
+  }
+
+  // P-06: entry memos may not smuggle in early-exit advice.
+  const forbiddenExit = findForbiddenExitAdvice([
+    analyst.thesis, analyst.whyNow, analyst.whyNotWait, ...analyst.risks, analyst.invalidation,
+    ...critic.counter, critic.notes
+  ]);
+  if (forbiddenExit.length > 0) {
+    return { verdict: 'NO_TRADE', reasons: ['lời khuyên thoát không hợp lệ', ...forbiddenExit].slice(0, 6), requiresConfirm: false };
   }
 
   if (!numeric.ok) {
