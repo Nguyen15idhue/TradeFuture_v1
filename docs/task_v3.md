@@ -374,12 +374,13 @@
   - Vẫn chặn mọi số **giá/ATR/flow/funding** không khớp fact pack (tolerance 0,5% như hiện tại).
   - Không nới citation check.
 - **Checklist test:**
-  - [ ] 25 memo hợp lệ cũ vẫn pass.
-  - [ ] 25 memo bịa số cũ vẫn reject.
-  - [ ] Memo dùng "3 nến", "50%", "2R" → pass.
-  - [ ] Memo dùng giá 452,22 không có trong pack → reject.
-  - [ ] Citation sai → reject (giữ nguyên).
+  - [x] 25 memo hợp lệ cũ vẫn pass.
+  - [x] 25 memo bịa số cũ vẫn reject.
+  - [x] Memo dùng "3 nến", "50%", "2R" → pass.
+  - [x] Memo dùng giá 452,22 không có trong pack → reject.
+  - [x] Citation sai → reject (giữ nguyên).
 - **Kết quả (kỳ vọng):** AI diễn đạt được ý mà vẫn không bịa số thị trường.
+- **Kết quả thực tế (2026-12-10):** ✅ `numeric.ts` thêm `extractNumberTokens` + `isContextNumber` (whitelist số bar, `2R/3R`, `50%`, `24h`, `15 phút`, `0,5 ATR` khi ATR có); số giá/ATR/flow/funding vẫn phải khớp pack/plan. Test `B-05` trong `test/ai.test.ts`; 211 test xanh.
 - **Ghi chú:** Phụ thuộc B-04.
 
 ---

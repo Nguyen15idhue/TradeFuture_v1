@@ -214,6 +214,15 @@ test('numeric check accepts fact-pack numbers and rejects invented ones', () => 
   assert.equal(checkNumeric(analyst({ citations: ['foo.bar'] }), pack, plan).ok, false);
 });
 
+test('B-05: context numbers are allowed, invented market numbers are not', () => {
+  const pack = basePack();
+  const plan = validPlan(pack).plan;
+  const context = checkNumeric(analyst({ thesis: '3 nến, 50%, 2R, 24h, 15 phút, 0,5 ATR' }), pack, plan);
+  assert.equal(context.ok, true, context.numericIssues.join('; '));
+  assert.equal(checkNumeric(analyst({ thesis: 'mục tiêu 777' }), pack, plan).ok, false);
+  assert.equal(checkNumeric(analyst({ thesis: 'giá 452,22' }), pack, plan).ok, false);
+});
+
 test('50 numeric cases: 25 valid and 25 invented', () => {
   const pack = basePack();
   const plan = validPlan(pack).plan;

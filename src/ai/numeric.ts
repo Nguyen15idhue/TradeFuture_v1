@@ -30,8 +30,14 @@ function collectNumbers(value: unknown, out: Set<number>, depth = 0): void {
   }
 }
 
-export function extractNumbers(text: string): number[] {
-  const numbers: number[] = [];
+export interface NumberToken {
+  value: number;
+  index: number;
+  length: number;
+}
+
+export function extractNumberTokens(text: string): NumberToken[] {
+  const tokens: NumberToken[] = [];
   const pattern = /-?\d+(?:[.,]\d+)?/g;
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(text)) !== null) {
@@ -40,9 +46,24 @@ export function extractNumbers(text: string): number[] {
     // Skip tokens like EMA20, ATR14, TP1, 4h, 1R; keep 54.2%.
     if (/[A-Za-z_]/.test(previous)) continue;
     if (/[A-Za-z]/.test(next)) continue;
-    numbers.push(Number(match[0].replace(',', '.')));
+    tokens.push({ value: Number(match[0].replace(',', '.')), index: match.index, length: match[0].length });
   }
-  return numbers;
+  return tokens;
+}
+
+export function extractNumbers(text: string): number[] {
+  return extractNumberTokens(text).map((token) => token.value);
+}
+
+/** B-05: context numbers are not market data; allow only when a known unit is adjacent. */
+function isContextNumber(window: string, value: number, pack: FactPack): boolean {
+  if ([1, 3, 15, 30, 50, 200].includes(value) && /\b(?:1|3|15|30|50|200)\s*(?:nến|nen|bar)\b/i.test(window)) return true;
+  if ([2, 3].includes(value) && /\b(?:2|3)\s*R\b/i.test(window)) return true;
+  if (value === 50 && /\b50\s*%/.test(window)) return true;
+  if (value === 24 && /\b24\s*(?:h|giờ|gio)\b/i.test(window)) return true;
+  if (value === 15 && /\b15\s*(?:phút|phut)\b/i.test(window)) return true;
+  if (value === 0.5 && pack.structure.atr1h !== null && /\b0[.,]5\s*ATR\b/i.test(window)) return true;
+  return false;
 }
 
 export function checkNumeric(memo: AnalystMemo, pack: FactPack, plan: TradePlan | null): NumericCheck {
@@ -53,7 +74,10 @@ export function checkNumeric(memo: AnalystMemo, pack: FactPack, plan: TradePlan 
   const numericIssues: string[] = [];
   const texts = [memo.thesis, memo.whyNow, memo.whyNotWait, ...memo.risks, memo.invalidation];
   for (const text of texts) {
-    for (const value of extractNumbers(text)) {
+    for (const token of extractNumberTokens(text)) {
+      const window = text.slice(Math.max(0, token.index - 8), token.index + token.length + 10);
+      if (isContextNumber(window, token.value, pack)) continue;
+      const value = token.value;
       const found = [...allowed].some((candidate) => Math.abs(value - candidate) <= Math.max(0.01, Math.abs(candidate) * 0.005));
       if (!found) numericIssues.push(`số ${value} không có trong fact pack/plan`);
     }
