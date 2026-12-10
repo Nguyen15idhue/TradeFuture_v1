@@ -100,6 +100,16 @@ test('P-06: HOLD always passes and needs no evidence', () => {
   assert.equal(result.action, 'HOLD');
 });
 
+test('P-06: a negated exit phrase cannot reject HOLD', () => {
+  const result = evaluateExitAdvice({
+    action: 'HOLD',
+    reason: 'không đóng ngay, giữ SL gốc',
+    context: context()
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.action, 'HOLD');
+});
+
 test('P-06: forbidden phrases are detected in entry memos', () => {
   assert.ok(findForbiddenExitAdvice(['momentum cạn']).length > 0);
   assert.ok(findForbiddenExitAdvice(['nếu chưa vào có mở lại không']).length > 0);

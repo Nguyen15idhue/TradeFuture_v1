@@ -371,7 +371,12 @@ export class FactPackService {
       news: newsItems,
       newsStatus,
       cvd: cvd(aggTrades),
-      serverSkewMs
+      serverSkewMs,
+      // A-02: /futures/data/openInterestHist timestamps a 5m bucket, not the moment
+      // the snapshot was taken. The bucket boundary is routinely 1-5 minutes old,
+      // so using it as freshness would mark ~80% of fresh packs as stale_oi.
+      // The OI response was fetched in this batch, so its asOf is the fetch time.
+      asOf: { oi: now }
     });
 
     this.cache.set(key, { at: now, pack });

@@ -66,11 +66,13 @@ export function findForbiddenExitAdvice(texts: string[]): string[] {
 }
 
 export function evaluateExitAdvice(input: ExitAdvice): ExitAdviceResult {
+  // HOLD never needs to justify itself: keeping protection is always allowed.
+  // Check this before the phrase scan so "không đóng ngay"/"don't close now" cannot
+  // turn a HOLD into a REJECT — those phrases only matter when they recommend an exit.
+  if (input.action === 'HOLD') return { ok: true, action: 'HOLD', reasons: ['HOLD luôn hợp lệ'] };
+
   const forbidden = findForbiddenExitAdvice([input.reason]);
   if (forbidden.length > 0) return { ok: false, action: 'REJECT', reasons: forbidden };
-
-  // HOLD never needs to justify itself: keeping protection is always allowed.
-  if (input.action === 'HOLD') return { ok: true, action: 'HOLD', reasons: ['HOLD luôn hợp lệ'] };
 
   if (REENTRY_HEURISTIC.test(input.reason) && input.context.hasProtection && !input.context.structureBroken) {
     return {

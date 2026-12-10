@@ -151,6 +151,14 @@ test('A-01: unknown news is a risk, not an all-clear', () => {
 const klineRows = (n: number, step: number): Array<Array<string | number>> =>
   bars(n, step).map((bar) => [bar.t, String(bar.o), String(bar.h), String(bar.l), String(bar.c), '10', bar.closeTime, '100', 1, '5', '55', '0']);
 
+test('A-02: an explicit stale OI asOf is still rejected', () => {
+  const stale = input();
+  stale.asOf = { oi: NOW - 5 * 60_000 };
+  const pack = buildFactPack(stale);
+  assert.equal(pack.valid, false);
+  assert.ok(pack.missing.includes('stale_oi'));
+});
+
 test('FactPackService builds and caches for 15s', async () => {
   let klineCalls = 0;
   const client = {
@@ -182,4 +190,34 @@ test('FactPackService builds and caches for 15s', async () => {
   const second = await service.build('BTCUSDT');
   assert.equal(second.hash, first.hash);
   assert.equal(klineCalls, callsAfterFirst);
+});
+
+test('A-02: OI bucket timestamp does not make a freshly fetched pack stale', async () => {
+  // Binance timestamps OI with the 5m bucket boundary; it is legitimately up to 5m
+  // old even though the snapshot was just fetched. The pack must stay valid.
+  const client = {
+    getKlines: async () => klineRows(220, 3_600_000),
+    getBookTicker: async () => ({ symbol: 'BTCUSDT', bidPrice: '100', askPrice: '100.1', bidQty: '1', askQty: '1' }),
+    getDepth: async () => ({ lastUpdateId: 1, E: NOW, T: NOW, bids: [['100', '10']], asks: [['100.1', '10']] }),
+    getAggTrades: async () => [{ a: 1, p: '100', q: '1', T: NOW, m: false }],
+    getPremiumIndex: async () => ({ symbol: 'BTCUSDT', markPrice: '100', indexPrice: '100', lastFundingRate: '0.0001', nextFundingTime: NOW + 1000, time: NOW }),
+    getOpenInterestHist: async () => [{ symbol: 'BTCUSDT', sumOpenInterest: '1000', sumOpenInterestValue: '100000', timestamp: NOW - 4 * 60_000 - 35_000 }],
+    getLongShortRatio: async () => [{ symbol: 'BTCUSDT', longAccount: '0.6', shortAccount: '0.4', longShortRatio: '1.5', timestamp: NOW }],
+    getTopTraderRatio: async () => []
+  } as unknown as BinanceClient;
+  const snapshot: UniverseSnapshot = {
+    env: 'demo', at: NOW, universeHash: 'x', counts: { crypto: 1, tradfi: 0, total: 1 },
+    entries: [{
+      symbol: 'BTCUSDT', contractType: 'PERPETUAL', status: 'TRADING', baseAsset: 'BTC', quoteAsset: 'USDT',
+      onboardDate: NOW - 100 * 86_400_000, filters: { tickSize: 0.1, stepSize: 0.001, minQty: 0.001, maxQty: 1000, minPrice: 0, maxPrice: 1e9, minNotional: 5 },
+      filtersHash: 'h', maxLeverage: null, qv24h: 100_000_000, lastPrice: 100, changePct: 1
+    }]
+  };
+  const universe = { get: async () => snapshot } as unknown as UniverseService;
+  const correlation = { get: async () => ({ btcChg1h: 0.5, btcChg4h: 1, ethChg1h: 0.4, ethChg4h: 0.8, beta: 1.1, ts: NOW }) } as unknown as CorrelationService;
+  const service = new FactPackService({ client, dataEnv: 'prod', execEnv: 'demo', universe, correlation, now: () => NOW });
+  const pack = await service.build('BTCUSDT');
+  assert.equal(pack.valid, true);
+  assert.deepEqual(pack.missing, []);
+  assert.equal(pack.context.asOf.oi, NOW);
 });
