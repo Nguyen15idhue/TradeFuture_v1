@@ -26,9 +26,31 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   const response = await fetch(path, { ...init, headers });
   if (!response.ok) {
+    if (response.status === 401) {
+      try {
+        window.dispatchEvent(new Event('copilot:unauthorized'));
+      } catch {
+        // no window (tests)
+      }
+    }
     const body = await response.text().catch(() => '');
     throw new Error(`API ${response.status}: ${body || response.statusText}`);
   }
 
   return (await response.json()) as T;
+}
+
+// Cho phép mở nhanh bằng ?token=... (token bị xoá khỏi URL ngay sau khi lưu).
+try {
+  if (typeof window !== 'undefined') {
+    const url = new URL(window.location.href);
+    const fromUrl = url.searchParams.get('token');
+    if (fromUrl) {
+      setControlToken(fromUrl.trim());
+      url.searchParams.delete('token');
+      window.history.replaceState({}, '', url.toString());
+    }
+  }
+} catch {
+  // ignore malformed URL
 }

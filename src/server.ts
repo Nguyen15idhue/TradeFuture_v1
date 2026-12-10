@@ -4,7 +4,7 @@ import fastifyStatic from '@fastify/static';
 import { createReadStream, existsSync } from 'node:fs';
 import path from 'node:path';
 import { assertConfig, config, maskSecret } from './config.js';
-import { checkDb, closeDb } from './db.js';
+import { checkDb, closeDb, pool } from './db.js';
 import { runMigrations } from './migrate.js';
 import { audit } from './audit.js';
 import { logger, maskUrl } from './util/logger.js';
@@ -27,6 +27,7 @@ import { Monitor } from './execution/monitor.js';
 import { Journal } from './journal.js';
 import { computeMetrics, filterTrades, groupMetrics, tradesFromJournal } from './analytics/metrics.js';
 import { calibrate } from './analytics/calibration.js';
+import { closedBars, parseKline } from './collectors/klines.js';
 import { RateLimiter } from './util/rateLimit.js';
 import type { EnvName } from './config.js';
 
@@ -243,9 +244,72 @@ app.post('/api/chat', async (request, reply) => {
 });
 
 app.get('/api/scan', async (request) => {
-  const query = request.query as { limit?: string };
-  const limit = Math.max(1, Math.min(300, Number(query.limit ?? 120) || 120));
-  return commandService.execute(`/allsymbol --limit=${limit}`);
+  const query = request.query as { limit?: string; rows?: string; refresh?: string };
+  const limit = Math.max(1, Math.min(1000, Number(query.limit ?? 600) || 600));
+  const rows = Math.max(1, Math.min(300, Number(query.rows ?? 120) || 120));
+  const refresh = query.refresh === '1' ? ' --refresh' : '';
+  return commandService.execute(`/allsymbol --limit=${limit} --rows=${rows}${refresh}`);
+});
+
+app.get('/api/candles/:symbol', async (request, reply) => {
+  const { symbol } = request.params as { symbol: string };
+  const query = request.query as { interval?: string; limit?: string };
+  const allowed = new Set(['15m', '1h', '4h', '1d']);
+  const interval = allowed.has(query.interval ?? '') ? (query.interval as string) : '1h';
+  const limit = Math.max(10, Math.min(500, Number(query.limit ?? 160) || 160));
+  try {
+    const raw = await clients[config.dataEnv].getKlines(symbol.toUpperCase(), interval, { limit: limit + 1 });
+    const bars = closedBars(raw.map(parseKline), Date.now()).slice(-limit);
+    return { at: Date.now(), symbol: symbol.toUpperCase(), interval, bars };
+  } catch (error) {
+    reply.code(502);
+    return { error: 'candles_unavailable', message: error instanceof Error ? error.message : 'unknown' };
+  }
+});
+
+app.get('/api/alerts', async (request, reply) => {
+  const query = request.query as { limit?: string; unacked?: string };
+  const limit = Math.max(1, Math.min(200, Number(query.limit ?? 50) || 50));
+  const unacked = query.unacked === '1';
+  try {
+    const [rows] = await pool.query(
+      `SELECT id, ts, env, severity, kind, symbol, message, payload, ack_at AS ackAt
+       FROM alerts ${unacked ? 'WHERE ack_at IS NULL' : ''} ORDER BY ts DESC LIMIT ?`,
+      [limit]
+    );
+    return {
+      at: Date.now(),
+      alerts: (rows as Array<Record<string, unknown>>).map((row) => ({
+        id: Number(row.id),
+        ts: Number(row.ts),
+        env: String(row.env),
+        severity: String(row.severity),
+        kind: String(row.kind),
+        symbol: row.symbol ? String(row.symbol) : null,
+        message: String(row.message),
+        payload: typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload ?? {},
+        ackAt: row.ackAt ? Number(row.ackAt) : null
+      }))
+    };
+  } catch {
+    reply.code(503);
+    return { at: Date.now(), alerts: [], error: 'db_unavailable' };
+  }
+});
+
+app.post('/api/alerts/:id/ack', async (request, reply) => {
+  const id = Number((request.params as { id?: string }).id);
+  if (!Number.isFinite(id) || id <= 0) {
+    reply.code(400);
+    return { ok: false, code: 'BAD_REQUEST' };
+  }
+  try {
+    const [result] = await pool.execute('UPDATE alerts SET ack_at = ? WHERE id = ? AND ack_at IS NULL', [Date.now(), id]);
+    return { ok: true, id, changed: Number((result as { affectedRows?: number }).affectedRows ?? 0) };
+  } catch {
+    reply.code(503);
+    return { ok: false, code: 'db_unavailable' };
+  }
 });
 
 app.get('/api/status', async () => commandService.execute('/status'));

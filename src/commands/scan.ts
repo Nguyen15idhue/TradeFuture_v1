@@ -14,6 +14,9 @@ export interface ScanRow {
   trend1: number;
   flow3: number | null;
   stopPct: number | null;
+  atrPct: number | null;
+  price: number;
+  class: 'crypto' | 'tradfi';
   feeR: number | null;
   qv24h: number;
   changePct: number;
@@ -64,7 +67,8 @@ export class UniverseScanner {
 
   private async scanOne(entry: UniverseEntry, now: number, btcChg: number, ethChg: number): Promise<ScanRow | null> {
     try {
-      const rows = await this.client.getKlines(entry.symbol, '1h', { limit: 120 });
+      // 240 nến 1h → 60 nến 4h: đủ cho EMA50(4h); 120 nến chỉ cho 30 nến 4h nên EMA50 luôn null.
+      const rows = await this.client.getKlines(entry.symbol, '1h', { limit: 240 });
       const bars = closedBars(rows.map(parseKline), now);
       if (bars.length < 60) return null;
       const h4 = aggregate(bars, 4 * 3_600_000);
@@ -103,13 +107,16 @@ export class UniverseScanner {
       return {
         symbol: entry.symbol,
         side: side === 1 ? 'LONG' : side === -1 ? 'SHORT' : 'NONE',
-        // No trend alignment means no side at all — never report 6/7 for it.
-        pass: side === 0 ? 0 : 7 - fails.filter((fail) => fail !== 'stop').length,
+        // No trend alignment or no stop means no size: never report a high pass for it.
+        pass: side === 0 || stopPct === null ? 0 : 7 - fails.filter((fail) => fail !== 'stop').length,
         fails,
         trend4,
         trend1,
         flow3,
         stopPct,
+        atrPct: atr1 ? (atr1 / price) * 100 : null,
+        price,
+        class: entry.contractType === 'TRADIFI_PERPETUAL' ? 'tradfi' : 'crypto',
         feeR: stopPct ? (2 * RULES.fees[entry.contractType === 'TRADIFI_PERPETUAL' ? 'tradfi' : 'crypto']) / (stopPct / 100) : null,
         qv24h: entry.qv24h,
         changePct: entry.changePct

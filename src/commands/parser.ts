@@ -20,7 +20,7 @@ interface Spec {
 }
 
 const SPEC: Record<CommandName, Spec> = {
-  allsymbol: { min: 0, max: 1 },
+  allsymbol: { min: 0, max: 4 },
   onesymbol: { min: 1, max: 2 },
   plan: { min: 2, max: 3 },
   enter: { min: 1, max: 1 },

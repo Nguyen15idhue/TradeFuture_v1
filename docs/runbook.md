@@ -98,6 +98,8 @@ opencode models | grep opencode-go
 | Port 3306 bận | Đổi port trong `docker-compose.yml` hoặc tắt MySQL local. |
 | SSE bị buffer | Giữ `flush_interval -1` trong Caddy; header `X-Accel-Buffering: no`. |
 | `-4120` khi đặt STOP/TP | Dùng `/fapi/v1/algoOrder` + `triggerPrice`, không dùng `/fapi/v1/order` + `stopPrice`. |
+| `-1102` thiếu `triggerPrice` | Algo conditional bắt buộc có `triggerPrice`; kiểm tra payload trước khi gửi, không retry mù. |
+| Gap TradFi ngoài giờ | Chỉ LIMIT, không mở entry mới ngoài US session 14:30–21:00 UTC; giữ SL/TP đã đặt, đóng tay nếu cần. |
 | Không thấy TP/SL | Ưu tiên `/fapi/v1/openAlgoOrders`; UI TP/SL có thể chỉ hiện 1 TP. |
 | `Invalid symbol` (BZ…) | Symbol không có trên demo; lấy universe từ `demo-fapi`, không hardcode. |
 | `minNotional`/step lỗi | Đọc filter từng symbol; demo có thể khác production (ETH từng 20, SOL 5). |

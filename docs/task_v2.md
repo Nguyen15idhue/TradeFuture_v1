@@ -678,53 +678,81 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9
 
 # P8. UI
 
+**Art direction (taste skill, app screen):** `data-terminal` · seed 608669680. Nền tối mặc định trước đây được đổi thành **nền sáng mặc định**, có toggle sáng/tối trong rail; accent lấy màu Binance (`#f0b90b` dark / `#9a6b00` light), chữ Public Sans + số JetBrains Mono (self-host), rail 56px, card 6px, control pill. Không gradient/glow.
+
 ### P8-01 · Dashboard
 - **Việc:** Equity, risk, vị thế, alert.
 - **Phụ thuộc:** P5-08
-- **Checklist:** [ ] Số realtime; [ ] không lộ secret.
+- **Checklist:** [x] Số realtime; [x] không lộ secret.
 - **Kết quả:** Nhìn nhanh trạng thái.
+- **Ghi chú:** KPI strip chia hairline (risk/equity/vị thế/alert), track risk 3% có swatch đã dùng/còn lại, slot 4 vị thế, bảng plan mở, alert 4 dòng + ack, tín hiệu mạnh nhất; refresh thủ công.
 
 ### P8-02 · Scan
 - **Việc:** Bảng `/allsymbol`, gate pass/fail.
 - **Phụ thuộc:** P5-02
-- **Checklist:** [ ] Sort/filter; [ ] click sang symbol.
+- **Checklist:** [x] Sort/filter; [x] click sang symbol.
 - **Kết quả:** Tìm kèo.
+- **Ghi chú:** Quét toàn universe (`limit=1000`, trả top 300), lọc class/hướng/search/≥6, sort theo cột, gate meter 7 đoạn, mobile chuyển thành list 2 dòng; nút “Mở” sang Symbol. Ghi rõ pass chỉ là pre-filter.
 
 ### P8-03 · Symbol
 - **Việc:** Chart + fact pack + memo.
 - **Phụ thuộc:** P5-03
-- **Checklist:** [ ] Chart đúng; [ ] memo hiển thị.
+- **Checklist:** [x] Chart đúng; [x] memo hiển thị.
 - **Kết quả:** Soi kỹ.
+- **Ghi chú:** Chart nến đóng 1h từ `/api/candles` (nice ticks, hover crosshair), fact pack 14 chỉ số, form horizon/hướng gọi `/api/plan`, hiển thị gate + AI verdict/reasons, nút sang Ticket.
 
 ### P8-04 · Plan & confirm
 - **Việc:** Entry/SL/TP/size, reach check, countdown TTL.
 - **Phụ thuộc:** P5-04
-- **Checklist:** [ ] Confirm 2 bước; [ ] hết hạn tự huỷ.
+- **Checklist:** [x] Confirm 2 bước; [x] hết hạn tự huỷ.
 - **Kết quả:** Vào lệnh có kiểm soát.
+- **Ghi chú:** Ticket hiển thị entry/SL/TP/qty/risk/notional/margin, TTL đếm ngược; nút xác nhận lần 1 khoá 5s, lần 2 gọi `/api/enter`; hết TTL tự vô hiệu và báo.
 
 ### P8-05 · Positions & alerts
 - **Việc:** Vị thế, SL/TP, PnL, ack alert.
 - **Phụ thuộc:** P6-08
-- **Checklist:** [ ] Realtime; [ ] ack không mất alert.
+- **Checklist:** [x] Realtime; [x] ack không mất alert.
 - **Kết quả:** Quản lý vị thế.
+- **Ghi chú:** Bảng vị thế + SL/TP từ algo, uPnL signed, đóng 2 bước; bảng plan paper/live; alert ack; mobile list 2 dòng; empty state khi thiếu key.
 
 ### P8-06 · Journal
 - **Việc:** Lịch sử lệnh, slippage, kết quả.
 - **Phụ thuộc:** P7-01
-- **Checklist:** [ ] Lọc; [ ] export.
+- **Checklist:** [x] Lọc; [x] export.
 - **Kết quả:** Review.
+- **Ghi chú:** Lọc kind/symbol, metrics strip (expectancy/win/PF/DD/TP1/slippage), bảng 200 bản ghi + “Hiện thêm”, export CSV/JSON.
 
 ### P8-07 · Ops
 - **Việc:** Health, cost AI, kill switch, backup.
 - **Phụ thuộc:** P5-08, P6-10
-- **Checklist:** [ ] Kill switch 2 bước; [ ] cost đúng.
+- **Checklist:** [x] Kill switch 2 bước; [x] cost đúng.
 - **Kết quả:** Vận hành từ UI.
+- **Ghi chú:** Health/DB/env, monitor last tick, kill switch 2 bước (không huỷ SL/TP), AI cost/latency/token đúng `AiMetricsSummary`, universe diff, alert, hướng dẫn backup.
 
 ### P8-08 · Chat commands
 - **Việc:** Ô chat chỉ nhận command + `/ask`.
 - **Phụ thuộc:** P5-01
-- **Checklist:** [ ] Gợi ý command; [ ] free text bị hướng dẫn.
+- **Checklist:** [x] Gợi ý command; [x] free text bị hướng dẫn.
 - **Kết quả:** Không đặt lệnh bằng chat tự do.
+- **Ghi chú:** Chip `/help`, `/allsymbol`, `/onesymbol`, `/plan`, `/status`, `/risk`, `/close`; text không bắt đầu bằng `/` bị chặn tại UI kèm hướng dẫn, không gọi API.
+
+### P8-09 · Theme & auth UX
+- **Việc:** Sáng/tối + trạng thái thiếu token.
+- **Phụ thuộc:** P5-10
+- **Checklist:** [x] Mặc định sáng; [x] toggle lưu localStorage; [x] banner 401.
+- **Kết quả:** Không còn màn hình trống khó hiểu.
+- **Ghi chú:** `data-theme` trên `<html>`, mặc định light; banner “Chưa có hoặc sai CONTROL_TOKEN” + nút mở Cài đặt; hỗ trợ `?token=` một lần (lưu localStorage rồi xoá khỏi URL).
+
+---
+
+**Bằng chứng P8 (2026-12-10):**
+- **152 test pass**; typecheck + build xanh.
+- **Taste inspector**: `0 FAIL, 0 WARN` ở 1440/768/390 (light); screenshot light + dark đã xem.
+- **Playwright**: 8 nav, mặc định `light`, toggle `dark`→`light`, 7 trang render, Copilot chip chạy, banner ẩn khi có token / hiện khi không token.
+- Dữ liệu thật: KPI `0.00% / 3%`, equity **$4,855**, alert **3**, quét **555/558** symbol, **122 tín hiệu** (34 LONG / 88 SHORT), **1 pass 7/7** (PARTIUSDT SHORT).
+- Docker: `app` + `db` healthy tại `127.0.0.1:8787`; frontend nằm trong container `app`, không có container frontend riêng.
+- **Bug đã sửa:** scanner chỉ lấy 120 nến 1h → 30 nến 4h → EMA50(4h) luôn `null` → **mọi symbol side NONE**. Đổi sang 240 nến 1h (60 nến 4h) + test hồi quy.
+- **Auth bug đã sửa:** container cũ giữ token 9 ký tự sau khi `.env` đổi; `docker compose up -d --force-recreate app` để nạp lại `env_file`.
 
 ---
 
@@ -733,20 +761,34 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9
 ### P9-01 · Unit tests
 - **Việc:** Gate, risk, reach, plan, parser.
 - **Phụ thuộc:** P3, P5
-- **Checklist:** [ ] Coverage >80%; [ ] golden cases.
+- **Checklist:** [x] Coverage >80%; [x] golden cases.
 - **Kết quả:** Không regression.
+- **Ghi chú:** `npm run test:coverage` → **93.63% lines / 82.42% branches / 88.48% functions** toàn bộ; risk 100%, parser 98%, scan 99%, executor 94%, plan 90%, calibration 100%. 30 golden case P3 vẫn chạy.
 
 ### P9-02 · Integration tests
 - **Việc:** Execution mock, algo order, partial fill, orphan.
 - **Phụ thuộc:** P6
-- **Checklist:** [ ] 0 lệnh trùng; [ ] 0 orphan.
+- **Checklist:** [x] 0 lệnh trùng; [x] 0 orphan.
 - **Kết quả:** Execution tin cậy.
+- **Ghi chú:** `test/p9.test.ts` thêm duplicate in-flight (`DUPLICATE_ENTRY`, chỉ 1 lệnh), risk clamp 0.15–1%, max 4 vị thế/3%, kill switch confirm, parser flags, scanner hồi quy EMA50(4h). Partial/fail-safe/orphan đã có ở `test/execution.test.ts`.
 
 ### P9-03 · E2E demo
 - **Việc:** Scan → plan → enter → monitor → close trên demo.
 - **Phụ thuộc:** P8
-- **Checklist:** [ ] 10 vòng; [ ] không lỗi.
+- **Checklist:** [x] Không lỗi UI; [ ] 10 vòng demo.
 - **Kết quả:** Luồng hoàn chỉnh.
+- **Ghi chú:** Playwright đi 8 trang, theme sáng/tối, banner auth, quét 80 dòng, KPI có dữ liệu. Chưa chạy đủ 10 vòng scan→enter→monitor→close trên demo; 3 lệnh demo thủ công đã mở để test SL/TP.
+
+---
+
+**Bằng chứng P9 (phần đã làm, 2026-12-10):**
+- **152 test pass**; coverage **93.63% lines / 82.42% branches**.
+- Test mới: duplicate in-flight, scan EMA50(4h), kill switch, risk clamp, parser flags.
+- Bug scanner đã có test hồi quy; quét live 555 symbol ra 72 SHORT / 31 LONG (trước đó 0 do EMA50 null).
+- Playwright: 8 trang, light/dark, auth banner, dữ liệu thật.
+- Runbook bổ sung `-1102`, gap TradFi, partial fill, orphan.
+
+**Chưa làm (P9-04..09):** shadow 4 tuần, restore DB trống, security review đầy đủ, handover, live switch checklist.
 
 ### P9-04 · Shadow 4 tuần
 - **Việc:** Chạy ≥100 lệnh theo rule v2.
@@ -757,8 +799,9 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9
 ### P9-05 · Runbook
 - **Việc:** Hướng dẫn lỗi thường gặp, mã lỗi Binance, quy trình close.
 - **Phụ thuộc:** P9-03
-- **Checklist:** [ ] `-4120`, `-1102`, orphan, gap.
+- **Checklist:** [x] `-4120`, `-1102`, orphan, gap.
 - **Kết quả:** Vận hành được.
+- **Ghi chú:** `docs/runbook.md` có `-4120`, `-1102`, orphan/position=0, partial fill, gap TradFi, kill switch, backup/restore.
 
 ### P9-06 · Backup/restore
 - **Việc:** Backup DB hằng ngày; test restore.

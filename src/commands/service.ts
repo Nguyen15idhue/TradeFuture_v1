@@ -103,13 +103,16 @@ export class CommandService {
 
   private async allSymbol(args: string[]): Promise<CommandResult> {
     const limitArg = args.find((arg) => arg.startsWith('--limit='));
+    const rowsArg = args.find((arg) => arg.startsWith('--rows='));
+    const force = args.includes('--refresh');
+    const rowLimit = Math.max(1, Math.min(300, Number(rowsArg?.split('=')[1] ?? 50) || 50));
     const snapshot = await this.deps.universe.get(config.execEnv);
     const key = `${config.execEnv}:${limitArg ?? 'all'}`;
     const now = Date.now();
-    if (this.scanCache && this.scanCache.key === key && now - this.scanCache.at < 60_000) {
+    if (!force && this.scanCache && this.scanCache.key === key && now - this.scanCache.at < 60_000) {
       const cached = this.scanCache;
       const top = cached.rows.slice(0, 10).map((row) => `${row.symbol} ${row.side} ${row.pass}/7 fail=${row.fails.join(',') || '-'}`);
-      return { ok: true, reply: `Quét ${cached.rows.length}/${cached.total} symbol (cache 60s).\n${top.join('\n')}`, data: { scanned: cached.rows.length, total: cached.total, rows: cached.rows.slice(0, 50) } };
+      return { ok: true, reply: `Quét ${cached.rows.length}/${cached.total} symbol (cache 60s).\n${top.join('\n')}`, data: { scanned: cached.rows.length, total: cached.total, rows: cached.rows.slice(0, rowLimit) } };
     }
     const limit = limitArg ? Number(limitArg.split('=')[1]) : snapshot.entries.length;
     const rows = await this.deps.scanner.scan(snapshot.entries, { limit: Number.isFinite(limit) ? limit : snapshot.entries.length, concurrency: 16 });
@@ -118,7 +121,7 @@ export class CommandService {
     return {
       ok: true,
       reply: `Quét ${rows.length}/${snapshot.entries.length} symbol (fast scan).\n${top.join('\n')}`,
-      data: { universe: snapshot.counts, scanned: rows.length, limit, rows: rows.slice(0, 50) }
+      data: { universe: snapshot.counts, scanned: rows.length, limit, rows: rows.slice(0, rowLimit) }
     };
   }
 
@@ -288,7 +291,7 @@ export class CommandService {
     return {
       ok: true,
       reply: `Risk đã dùng ${used.toFixed(2)}% / 3% | còn ${remaining.toFixed(2)}% | lệnh ${entered.length}`,
-      data: { usedRiskPct: used, remainingRiskPct: remaining, positions: entered.length }
+      data: { usedRiskPct: used, remainingRiskPct: remaining, positions: entered.length, equity: this.deps.equity ?? 4855, plans: entered.map((plan) => ({ id: plan.id, symbol: plan.plan.symbol, side: plan.plan.side, riskPct: plan.plan.riskPct, status: plan.status })) }
     };
   }
 

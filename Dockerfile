@@ -15,6 +15,7 @@ COPY web/package.json ./web/
 RUN npm ci --no-audit --no-fund
 COPY src ./src
 COPY shared ./shared
+COPY scripts ./scripts
 RUN npm run build:server
 
 FROM node:22-alpine AS runtime

@@ -1,278 +1,177 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, getControlToken } from './lib/api';
+  import { getControlToken } from './lib/api';
+  import type { PageId } from './lib/types';
+  import type { NavTarget, Navigate } from './lib/nav';
+  import type { PlanResponse } from './lib/types';
+  import Icon from './components/Icon.svelte';
+  import Overview from './pages/Overview.svelte';
+  import Scan from './pages/Scan.svelte';
+  import SymbolPage from './pages/Symbol.svelte';
+  import Ticket from './pages/Ticket.svelte';
+  import Positions from './pages/Positions.svelte';
+  import Journal from './pages/Journal.svelte';
+  import Ops from './pages/Ops.svelte';
+  import Settings from './pages/Settings.svelte';
+  import Copilot from './pages/Copilot.svelte';
 
-  type PageId =
-    | 'overview'
-    | 'symbol'
-    | 'ticket'
-    | 'positions'
-    | 'journal'
-    | 'settings'
-    | 'copilot'
-    | 'ops';
+  type NavItem = { id: PageId; label: string; short: string; icon: string };
 
-  type Page = { id: PageId; label: string; icon: string };
-
-  const pages: Page[] = [
-    { id: 'overview', label: 'Tổng quan', icon: '◈' },
-    { id: 'symbol', label: 'Chi tiết symbol', icon: '▤' },
-    { id: 'ticket', label: 'Ticket', icon: '▦' },
-    { id: 'positions', label: 'Vị thế', icon: '◉' },
-    { id: 'journal', label: 'Nhật ký', icon: '✎' },
-    { id: 'settings', label: 'Cài đặt', icon: '⚙' },
-    { id: 'copilot', label: 'Copilot', icon: '✦' },
-    { id: 'ops', label: 'Vận hành', icon: '⌁' }
+  const mainNav: NavItem[] = [
+    { id: 'overview', label: 'Tổng quan', short: 'Tổng', icon: 'overview' },
+    { id: 'scan', label: 'Quét', short: 'Quét', icon: 'scan' },
+    { id: 'positions', label: 'Vị thế', short: 'Vị thế', icon: 'positions' },
+    { id: 'journal', label: 'Nhật ký', short: 'Nhật ký', icon: 'journal' }
   ];
 
-  type UniverseCounts = { crypto: number; tradfi: number; total: number };
-  type UniverseResponse = {
-    data: { counts: UniverseCounts };
-    exec: { counts: UniverseCounts };
-    diff: { missingInExec: string[]; missingInData: string[]; filterChanged: string[]; contractTypeChanged: string[] };
+  const utilityNav: NavItem[] = [
+    { id: 'copilot', label: 'Copilot', short: 'Copilot', icon: 'copilot' },
+    { id: 'ops', label: 'Vận hành', short: 'Ops', icon: 'ops' },
+    { id: 'settings', label: 'Cài đặt', short: 'Cài đặt', icon: 'settings' }
+  ];
+
+  const titles: Record<PageId, string> = {
+    overview: 'Tổng quan',
+    scan: 'Quét thị trường',
+    symbol: 'Chi tiết symbol',
+    ticket: 'Ticket xác nhận',
+    positions: 'Vị thế',
+    journal: 'Nhật ký & hiệu suất',
+    ops: 'Vận hành',
+    settings: 'Cài đặt',
+    copilot: 'Copilot'
   };
-  type Metrics = { n: number; winRate: number; avgR: number; pf: number; maxDD: number; tp1HitRate: number; slRate: number; avgSlippagePct: number };
-  type AnalyticsResponse = { trades: number; metrics: Metrics };
-  type JournalRow = { id: number; ts: number; kind: string; refId?: string; payload: Record<string, unknown> };
 
-  let active = $state<PageId>('overview');
-  let health = $state<'loading' | 'ok' | 'down'>('loading');
-  let healthText = $state('Đang kiểm tra...');
-  let universe = $state<UniverseResponse | null>(null);
-  let metrics = $state<Metrics | null>(null);
-  let journalRows = $state<JournalRow[]>([]);
-  let journalError = $state('');
-  let journalLoading = $state(false);
-
-  const stats = $derived([
-    { label: 'Universe exec', value: universe ? String(universe.exec.counts.total) : '—' },
-    { label: 'Universe data', value: universe ? String(universe.data.counts.total) : '—' },
-    { label: 'Risk mỗi lệnh', value: 'động 0.15–1%' },
-    { label: 'Trạng thái', value: health === 'ok' ? 'Sẵn sàng' : health === 'down' ? 'Lỗi' : 'Đang kiểm tra' }
-  ]);
-  let draft = $state('');
-  let messages = $state<Array<{ role: 'user' | 'assistant'; text: string }>>([
-    {
-      role: 'assistant',
-      text: 'Xin chào. Hỏi tôi kèo tốt nhất, phân tích một symbol, hoặc giải thích thị trường.'
-    }
-  ]);
-
-  const activePage = $derived(pages.find((page) => page.id === active) ?? pages[0]!);
+  let page = $state<PageId>('overview');
+  let symbol = $state('BTCUSDT');
+  let horizon = $state(8);
+  let side = $state<1 | -1>(1);
+  let plan = $state<PlanResponse | null>(null);
+  let version = $state(0);
+  let theme = $state<'light' | 'dark'>('light');
+  let authMissing = $state(!getControlToken());
 
   onMount(() => {
-    void (async () => {
-      const [healthResult, universeResult] = await Promise.allSettled([
-        api<{ ok: boolean }>('/api/health'),
-        api<UniverseResponse>('/api/universe?env=both&limit=1')
-      ]);
-      if (healthResult.status === 'fulfilled') {
-        health = healthResult.value.ok ? 'ok' : 'down';
-        healthText = healthResult.value.ok ? 'API + DB ổn định' : 'DB chưa sẵn sàng';
-      } else {
-        health = 'down';
-        healthText = 'Không kết nối API';
-      }
-      if (universeResult.status === 'fulfilled') universe = universeResult.value;
-    })();
+    const stored = localStorage.getItem('copilot.theme');
+    if (stored === 'dark') theme = 'dark';
+    const onUnauthorized = (): void => {
+      authMissing = true;
+    };
+    window.addEventListener('copilot:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('copilot:unauthorized', onUnauthorized);
   });
 
-  async function loadJournal(): Promise<void> {
-    journalLoading = true;
-    journalError = '';
-    try {
-      const [analytics, entries] = await Promise.all([
-        api<AnalyticsResponse>('/api/analytics'),
-        api<{ entries: JournalRow[] }>('/api/journal?limit=20')
-      ]);
-      metrics = analytics.metrics;
-      journalRows = entries.entries;
-    } catch {
-      journalError = 'Cần CONTROL_TOKEN trong localStorage để xem nhật ký.';
-    } finally {
-      journalLoading = false;
-    }
+  $effect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('copilot.theme', theme);
+  });
+
+  const activeNav = $derived<PageId>(
+    page === 'symbol' || page === 'ticket' ? 'scan' : page
+  );
+
+  function navigate(next: string, target?: NavTarget): void {
+    if (target?.symbol) symbol = target.symbol.toUpperCase();
+    if (target?.horizon) horizon = target.horizon;
+    if (target?.side) side = target.side;
+    if (next === 'ticket') plan = (target?.plan as PlanResponse | undefined) ?? plan;
+    page = next as PageId;
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }
 
-  function openPage(id: PageId): void {
-    active = id;
-    if (id === 'journal') void loadJournal();
-  }
-
-  function exportUrl(format: 'csv' | 'json'): string {
-    const token = getControlToken();
-    return `/api/export?format=${format}${token ? `&token=${encodeURIComponent(token)}` : ''}`;
-  }
-
-  function rowSymbol(row: JournalRow): string {
-    const payload = row.payload ?? {};
-    const direct = payload.symbol;
-    if (typeof direct === 'string') return direct;
-    const plan = payload.plan as { symbol?: unknown } | undefined;
-    return typeof plan?.symbol === 'string' ? plan.symbol : '—';
-  }
-
-  async function send(): Promise<void> {
-    const text = draft.trim();
-    if (!text) return;
-    messages = [...messages, { role: 'user', text }];
-    draft = '';
-    try {
-      const response = await api<{ ok: boolean; reply: string; code?: string }>('/api/chat', {
-        method: 'POST',
-        body: JSON.stringify({ message: text })
-      });
-      messages = [...messages, { role: 'assistant', text: response.reply }];
-    } catch (error) {
-      messages = [...messages, { role: 'assistant', text: `Lỗi API: ${String(error)}` }];
-    }
+  function bumpVersion(): void {
+    version += 1;
+    authMissing = !getControlToken();
   }
 </script>
 
 <svelte:head>
-  <title>{activePage.label} · Market Copilot</title>
+  <title>{titles[page]} · Market Copilot</title>
 </svelte:head>
 
-<div class="layout">
-  <aside class="sidebar">
-    <div class="brand">
-      <span class="mark">MC</span>
-      <div>
-        <strong>Market Copilot</strong>
-        <small>demo · v0.1</small>
-      </div>
+<div class="shell">
+  <aside class="rail" aria-label="Điều hướng chính">
+    <div class="rail__brand" role="img" aria-label="Market Copilot">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+        <path d="M3 20h18" />
+        <path d="M5 16V9" />
+        <path d="M9 16V5" />
+        <path d="M13 16v-4" />
+        <path d="M17 16V7" />
+        <circle cx="5" cy="7" r="1.2" fill="currentColor" stroke="none" />
+        <circle cx="9" cy="4" r="1.2" fill="currentColor" stroke="none" />
+        <circle cx="17" cy="5" r="1.2" fill="currentColor" stroke="none" />
+      </svg>
     </div>
 
-    <nav class="nav">
-      {#each pages as page (page.id)}
-        <button class:active={active === page.id} onclick={() => openPage(page.id)}>
-          <span class="icon">{page.icon}</span>
-          <span>{page.label}</span>
+    <nav class="rail__group">
+      {#each mainNav as item (item.id)}
+        <button
+          class="rail__item"
+          class:is-active={activeNav === item.id}
+          data-label={item.label}
+          aria-label={item.label}
+          aria-current={activeNav === item.id ? 'page' : undefined}
+          onclick={() => navigate(item.id)}
+        >
+          <Icon name={item.icon} />
+          <span class="rail__label">{item.short}</span>
         </button>
       {/each}
     </nav>
 
-    <div class="health {health}">
-      <span class="dot"></span>
-      {healthText}
-    </div>
+    <nav class="rail__group bottom">
+      {#each utilityNav as item (item.id)}
+        <button
+          class="rail__item"
+          class:is-active={activeNav === item.id}
+          data-label={item.label}
+          aria-label={item.label}
+          aria-current={activeNav === item.id ? 'page' : undefined}
+          onclick={() => navigate(item.id)}
+        >
+          <Icon name={item.icon} />
+          <span class="rail__label">{item.short}</span>
+        </button>
+      {/each}
+      <button
+        class="rail__item"
+        data-label={theme === 'dark' ? 'Chuyển sang nền sáng' : 'Chuyển sang nền tối'}
+        aria-label={theme === 'dark' ? 'Chuyển sang nền sáng' : 'Chuyển sang nền tối'}
+        onclick={() => (theme = theme === 'dark' ? 'light' : 'dark')}
+      >
+        <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+        <span class="rail__label">{theme === 'dark' ? 'Sáng' : 'Tối'}</span>
+      </button>
+    </nav>
   </aside>
 
-  <main class="main">
-    <header class="topbar">
-      <div>
-        <h1>{activePage.label}</h1>
-        <p>Dữ liệu demo · UTC · không phải lời khuyên đầu tư</p>
+  <main class="canvas">
+    {#if authMissing}
+      <div class="notice auth-banner" role="status">
+        <span>Chưa có hoặc sai <code>CONTROL_TOKEN</code> — API trả 401 nên chưa xem được dữ liệu.</span>
+        <button class="btn btn--sm" onclick={() => navigate('settings')}>Mở Cài đặt</button>
       </div>
-      <span class="tag">Svelte 5 + Vite</span>
-    </header>
+    {/if}
 
-    {#if active === 'overview'}
-      <section class="grid">
-        {#each stats as item}
-          <article class="card">
-            <span>{item.label}</span>
-            <strong>{item.value}</strong>
-          </article>
-        {/each}
-      </section>
-
-      <section class="panel">
-        <h2>Bắt đầu</h2>
-        <p>
-          API health: <code>/api/health</code>. Universe lấy từ exchangeInfo của môi trường thực thi
-          (demo/live tách biệt); kế hoạch hiện hành ở <code>docs/plan_v2.md</code> và
-          <code>docs/task_v2.md</code>.
-        </p>
-      </section>
-
-      {#if universe}
-        <section class="panel">
-          <h2>Universe</h2>
-          <p>
-            Exec: <strong>{universe.exec.counts.total}</strong> symbol
-            ({universe.exec.counts.crypto} crypto / {universe.exec.counts.tradfi} tradfi)
-          </p>
-          <p>
-            Data: <strong>{universe.data.counts.total}</strong> symbol
-            ({universe.data.counts.crypto} crypto / {universe.data.counts.tradfi} tradfi)
-          </p>
-          <p>
-            Diff: thiếu ở exec {universe.diff.missingInExec.length} · thiếu ở data
-            {universe.diff.missingInData.length} · filter đổi {universe.diff.filterChanged.length}
-          </p>
-        </section>
-      {/if}
-    {:else if active === 'journal'}
-      <section class="panel">
-        <h2>Nhật ký & hiệu suất</h2>
-        {#if journalLoading}
-          <p>Đang tải...</p>
-        {:else if journalError}
-          <p class="error">{journalError}</p>
-        {:else}
-          {#if metrics}
-            <div class="grid">
-              <article class="card"><span>Số lệnh</span><strong>{metrics.n}</strong></article>
-              <article class="card"><span>Win rate</span><strong>{(metrics.winRate * 100).toFixed(1)}%</strong></article>
-              <article class="card"><span>Expectancy</span><strong>{metrics.avgR.toFixed(2)}R</strong></article>
-              <article class="card"><span>Profit factor</span><strong>{Number.isFinite(metrics.pf) ? metrics.pf.toFixed(2) : '∞'}</strong></article>
-              <article class="card"><span>Max DD</span><strong>{metrics.maxDD.toFixed(2)}R</strong></article>
-              <article class="card"><span>TP1 hit</span><strong>{(metrics.tp1HitRate * 100).toFixed(1)}%</strong></article>
-              <article class="card"><span>SL rate</span><strong>{(metrics.slRate * 100).toFixed(1)}%</strong></article>
-              <article class="card"><span>Slippage TB</span><strong>{metrics.avgSlippagePct.toFixed(3)}%</strong></article>
-            </div>
-          {/if}
-          <p class="export">
-            Xuất dữ liệu:
-            <a href={exportUrl('csv')}>CSV</a>
-            <a href={exportUrl('json')}>JSON</a>
-          </p>
-          {#if journalRows.length === 0}
-            <p>Chưa có bản ghi nào.</p>
-          {:else}
-            <table>
-              <thead>
-                <tr><th>Thời gian</th><th>Loại</th><th>Ref</th><th>Symbol</th></tr>
-              </thead>
-              <tbody>
-                {#each journalRows as row}
-                  <tr>
-                    <td>{new Date(row.ts).toLocaleString('vi-VN')}</td>
-                    <td>{row.kind}</td>
-                    <td>{row.refId ?? '—'}</td>
-                    <td>{rowSymbol(row)}</td>
-                  </tr>
-                {/each}
-              </tbody>
-            </table>
-          {/if}
-        {/if}
-      </section>
-    {:else if active === 'copilot'}
-      <section class="chat">
-        <div class="messages">
-          {#each messages as message}
-            <div class="message {message.role}">{message.text}</div>
-          {/each}
-        </div>
-
-        <form
-          class="composer"
-          onsubmit={(event) => {
-            event.preventDefault();
-            void send();
-          }}
-        >
-          <input bind:value={draft} placeholder="/help hoặc /onesymbol BTCUSDT 8" aria-label="Tin nhắn" />
-          <button type="submit">Gửi</button>
-        </form>
-      </section>
-    {:else}
-      <section class="panel">
-        <h2>{activePage.label}</h2>
-        <p>Trang này sẽ được triển khai ở phase tương ứng. Xem <code>docs/task_v2.md</code>.</p>
-      </section>
+    {#if page === 'overview'}
+      <Overview {navigate} {version} />
+    {:else if page === 'scan'}
+      <Scan {navigate} {version} />
+    {:else if page === 'symbol'}
+      <SymbolPage {navigate} {version} {symbol} {horizon} {side} />
+    {:else if page === 'ticket'}
+      <Ticket {navigate} {version} {symbol} {horizon} {side} {plan} />
+    {:else if page === 'positions'}
+      <Positions {navigate} {version} />
+    {:else if page === 'journal'}
+      <Journal {navigate} {version} />
+    {:else if page === 'ops'}
+      <Ops {navigate} {version} />
+    {:else if page === 'settings'}
+      <Settings {version} onSaved={bumpVersion} />
+    {:else if page === 'copilot'}
+      <Copilot {navigate} />
     {/if}
   </main>
 </div>

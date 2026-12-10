@@ -52,3 +52,4 @@ Thumbs.db
 # Local OpenCode cache (keep project config/agents tracked)
 .opencode/cache/
 .opencode/tmp/
+.taste-skill/
