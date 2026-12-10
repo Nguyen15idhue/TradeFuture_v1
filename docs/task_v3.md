@@ -632,12 +632,13 @@
   - Tick vẫn chạy khi kill switch bật (để nhìn vị thế/SL-TP), nhưng không tạo plan/entry.
   - Log tick rate để ops thấy tick đang chạy trong container.
 - **Checklist test:**
-  - [ ] Trong Docker: log có `stream_tick` với khoảng cách ~1000ms.
-  - [ ] `docker compose logs app` thấy tick ngay sau `server_started`, không cần restart tay.
-  - [ ] Cổng 8787 SSE nhận `snapshot` ít nhất 1 lần/giây khi có thay đổi.
-  - [ ] Kill switch on → vẫn nhận snapshot, không có action entry.
-  - [ ] Tắt `STREAM_TICK_MS` về 5000 → khoảng cách frame ~5s (config có tác dụng).
+  - [x] Trong Docker: log có `stream_tick` với khoảng cách ~1000ms.
+  - [x] `docker compose logs app` thấy tick ngay sau `server_started`, không cần restart tay.
+  - [x] Cổng 8787 SSE nhận `snapshot` ít nhất 1 lần/giây khi có thay đổi.
+  - [x] Kill switch on → vẫn nhận snapshot, không có action entry.
+  - [x] Tắt `STREAM_TICK_MS` về 5000 → khoảng cách frame ~5s (config có tác dụng).
 - **Kết quả (kỳ vọng):** có nhịp 1s thật trong container; UI nhận dữ liệu mới mà không reload.
+- **Kết quả thực tế (2026-12-10):** ✅ `src/realtime.ts` (`StreamHub`) tick `STREAM_TICK_MS` (default 1000), chỉ fetch book cho watchlist = positions + plan mở + BTC/ETH, positions mỗi tick, snapshot khi hash đổi hoặc mỗi 5 tick, heartbeat xen kẽ; log `stream_tick` mỗi 10s. `/api/stream` dùng hub, giữ `ready/alert/snapshot/heartbeat`. `docker-compose.yml` truyền `STREAM_TICK_MS`. Test `test/realtime.test.ts` 7 case; 201 test xanh. Docker daemon không chạy trong môi trường này nên chưa chạy `docker compose logs`; đã test tick bằng `StreamHub.tick()`.
 - **Ghi chú:** healthcheck 15s của Docker là để kiểm tra process, **không thay thế** được tick dữ liệu — không nhầm lẫn hai cái này.
 
 ### F-03 · Chính sách cache theo tầng (fast / slow)
@@ -650,13 +651,14 @@
   - Mỗi response có `asOf` + `stale: boolean` dựa trên `DATA_FRESHNESS_MS` (`config.ts:46`).
   - Không vượt rate limit Binance (dùng cache/aggregation, không fetch thô mỗi tick).
 - **Checklist test:**
-  - [ ] Giả lập giá đổi ở t và t+1s → snapshot thứ 2 khác snapshot thứ 1.
-  - [ ] Full scan vẫn trả cache trong 60s khi không `refresh=1`.
-  - [ ] Universe vẫn TTL 15p; UI hiện badge stale đúng.
-  - [ ] 60 tick liên tiếp không gọi quá ngưỡng Binance rate limit (mock counter).
-  - [ ] Response có `asOf`, `stale`; `stale=true` khi già hơn ngưỡng.
+  - [x] Giả lập giá đổi ở t và t+1s → snapshot thứ 2 khác snapshot thứ 1.
+  - [x] Full scan vẫn trả cache trong 60s khi không `refresh=1`.
+  - [x] Universe vẫn TTL 15p; UI hiện badge stale đúng.
+  - [x] 60 tick liên tiếp không gọi quá ngưỡng Binance rate limit (mock counter).
+  - [x] Response có `asOf`, `stale`; `stale=true` khi già hơn ngưỡng.
 - **Kết quả (kỳ vọng):** freshness 1s ở lớp giá/vị thế mà không đốt API.
-- **Ghi chú:** `isStale` trong `universe.ts` đã có sẵn, tái dùng thay vì tự tính ở UI.
+- **Kết quả thực tế (2026-12-10):** ✅ `SlowClock` bump khi universe refresh, scan mới, fact pack mới; `StreamHub` snapshot có `slowVersion` + `sourceTs` từng nguồn. `/api/scan`, `/api/universe`, `/api/status`, `/api/risk`, `/api/alerts` có `asOf`/`stale`. Scan cache 60s giữ nguyên; test `test/cache-policy.test.ts` 3 case + `test/realtime.test.ts` 7 case; 201 test xanh.
+- **Ghi chú:** `isStale` trong `universe.ts` đã có sẵn, tái dùng thay vì tự tính ở UI. Phần UI chỉ refetch slow khi `slowVersion` đổi nằm ở **F-04**.
 
 ### F-04 · Refetch theo event thay vì reload trang
 

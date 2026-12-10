@@ -13,6 +13,7 @@ import type { NewsItem, NewsSource, NewsStatus } from './collectors/news.js';
 import type { EnvName } from './config.js';
 import type { UniverseService } from './universe.js';
 import { checkQuality } from './quality.js';
+import type { SlowClock } from './slowClock.js';
 import { logger } from './util/logger.js';
 
 export const FACT_PACK_SCHEMA = 1;
@@ -292,6 +293,8 @@ export interface FactPackServiceOptions {
   now?: () => number;
   /** A-02: override the measured clock skew (ms); useful in tests. */
   serverSkewMs?: number;
+  /** F-03: bump when a fresh slow fact pack is built. */
+  slowClock?: SlowClock;
 }
 
 export class FactPackService {
@@ -380,6 +383,7 @@ export class FactPackService {
     });
 
     this.cache.set(key, { at: now, pack });
+    this.options.slowClock?.bump();
     logger.info('fact_pack_built', {
       symbol, dataEnv: pack.dataEnv, execEnv: pack.execEnv,
       factPackId: pack.hash, schemaVersion: pack.schemaVersion, valid: pack.valid, missing: pack.missing

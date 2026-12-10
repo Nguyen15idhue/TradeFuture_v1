@@ -55,6 +55,7 @@ export const config = {
   execMode: oneOf('EXEC_MODE', ['paper', 'live'] as const, 'paper'),
   monitorEnabled: boolean('MONITOR_ENABLED', false),
   monitorIntervalMs: integer('MONITOR_INTERVAL_MS', 15_000),
+  streamTickMs: integer('STREAM_TICK_MS', 1_000),
 
   db: {
     host: text('DB_HOST', '127.0.0.1'),

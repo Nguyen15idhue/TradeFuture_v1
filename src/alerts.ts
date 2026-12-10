@@ -23,6 +23,7 @@ const randomId = (): string => `alt_${Date.now()}_${Math.random().toString(36).s
 export class AlertBus {
   private readonly listeners = new Set<(alert: Alert) => void>();
   private readonly recent = new Map<string, number>();
+  private readonly history: Alert[] = [];
 
   constructor(
     private readonly now: () => number = Date.now,
@@ -35,6 +36,11 @@ export class AlertBus {
     return () => this.listeners.delete(listener);
   }
 
+  /** F-02: small in-memory ring for the SSE snapshot; no DB query on every tick. */
+  recentAlerts(limit = 20): Alert[] {
+    return this.history.slice(-Math.max(1, limit));
+  }
+
   async raise(input: AlertInput): Promise<Alert> {
     const key = `${input.kind}:${input.symbol ?? ''}`;
     const last = this.recent.get(key);
@@ -43,6 +49,8 @@ export class AlertBus {
     }
     this.recent.set(key, this.now());
     const alert: Alert = { ...input, id: randomId(), ts: this.now() };
+    this.history.push(alert);
+    if (this.history.length > 100) this.history.splice(0, this.history.length - 100);
     logger.warn('alert', { ...alert });
     for (const listener of this.listeners) listener(alert);
     try {

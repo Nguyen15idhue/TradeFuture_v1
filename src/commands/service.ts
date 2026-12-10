@@ -11,6 +11,7 @@ import { answerFromPack, resolveSymbol } from './ask.js';
 import type { ExecutionService } from '../execution/executor.js';
 import type { KillSwitch } from '../execution/killSwitch.js';
 import type { Journal } from '../journal.js';
+import type { SlowClock } from '../slowClock.js';
 
 export interface CommandResult {
   ok: boolean;
@@ -41,6 +42,10 @@ export interface CommandDeps {
   journal?: Journal;
   /** Price from EXEC_ENV at order time (demo mark/last can diverge from data env). */
   execPrice?: (symbol: string, side: 1 | -1) => Promise<number | null>;
+  /** F-03: slow-data version for the SSE snapshot / UI cache policy. */
+  slowClock?: SlowClock;
+  /** Testable clock for cache/TTL decisions. */
+  now?: () => number;
 }
 
 const sideFrom = (value: string | undefined): 1 | -1 | 0 => {
@@ -108,20 +113,31 @@ export class CommandService {
     const rowLimit = Math.max(1, Math.min(300, Number(rowsArg?.split('=')[1] ?? 50) || 50));
     const snapshot = await this.deps.universe.get(config.execEnv);
     const key = `${config.execEnv}:${limitArg ?? 'all'}`;
-    const now = Date.now();
+    const now = this.deps.now?.() ?? Date.now();
     if (!force && this.scanCache && this.scanCache.key === key && now - this.scanCache.at < 60_000) {
       const cached = this.scanCache;
       const top = cached.rows.slice(0, 10).map((row) => `${row.symbol} ${row.side} ${row.pass}/7 fail=${row.fails.join(',') || '-'}`);
-      return { ok: true, reply: `Quét ${cached.rows.length}/${cached.total} symbol (cache 60s).\n${top.join('\n')}`, data: { scanned: cached.rows.length, total: cached.total, rows: cached.rows.slice(0, rowLimit) } };
+      return {
+        ok: true,
+        reply: `Quét ${cached.rows.length}/${cached.total} symbol (cache 60s).\n${top.join('\n')}`,
+        data: {
+          asOf: cached.at,
+          stale: now - cached.at > config.dataFreshnessMs,
+          scanned: cached.rows.length,
+          total: cached.total,
+          rows: cached.rows.slice(0, rowLimit)
+        }
+      };
     }
     const limit = limitArg ? Number(limitArg.split('=')[1]) : snapshot.entries.length;
     const rows = await this.deps.scanner.scan(snapshot.entries, { limit: Number.isFinite(limit) ? limit : snapshot.entries.length, concurrency: 16 });
     this.scanCache = { at: now, key, rows, total: snapshot.entries.length };
+    this.deps.slowClock?.bump();
     const top = rows.slice(0, 10).map((row) => `${row.symbol} ${row.side} ${row.pass}/7 fail=${row.fails.join(',') || '-'}`);
     return {
       ok: true,
       reply: `Quét ${rows.length}/${snapshot.entries.length} symbol (fast scan).\n${top.join('\n')}`,
-      data: { universe: snapshot.counts, scanned: rows.length, limit, rows: rows.slice(0, rowLimit) }
+      data: { asOf: now, stale: false, universe: snapshot.counts, scanned: rows.length, limit, rows: rows.slice(0, rowLimit) }
     };
   }
 
@@ -273,7 +289,7 @@ export class CommandService {
     return {
       ok: true,
       reply: `Positions ${positions.length} | Algos ${algos.length} | Plans ${this.deps.plans.list().filter((plan) => plan.status === 'NEW').length} NEW`,
-      data: { positions, algos, plans: this.deps.plans.list() }
+      data: { asOf: this.deps.now?.() ?? Date.now(), stale: false, positions, algos, plans: this.deps.plans.list() }
     };
   }
 
@@ -291,7 +307,7 @@ export class CommandService {
     return {
       ok: true,
       reply: `Risk đã dùng ${used.toFixed(2)}% / 3% | còn ${remaining.toFixed(2)}% | lệnh ${entered.length}`,
-      data: { usedRiskPct: used, remainingRiskPct: remaining, positions: entered.length, equity: this.deps.equity ?? 4855, plans: entered.map((plan) => ({ id: plan.id, symbol: plan.plan.symbol, side: plan.plan.side, riskPct: plan.plan.riskPct, status: plan.status })) }
+      data: { asOf: this.deps.now?.() ?? Date.now(), stale: false, usedRiskPct: used, remainingRiskPct: remaining, positions: entered.length, equity: this.deps.equity ?? 4855, plans: entered.map((plan) => ({ id: plan.id, symbol: plan.plan.symbol, side: plan.plan.side, riskPct: plan.plan.riskPct, status: plan.status })) }
     };
   }
 

@@ -30,6 +30,8 @@ import { calibrate } from './analytics/calibration.js';
 import { closedBars, parseKline } from './collectors/klines.js';
 import { NewsService } from './collectors/news.js';
 import { RateLimiter } from './util/rateLimit.js';
+import { SlowClock } from './slowClock.js';
+import { StreamHub } from './realtime.js';
 import type { EnvName } from './config.js';
 
 assertConfig();
@@ -39,13 +41,16 @@ const clients = {
   [config.execEnv]: clientFor(config.execEnv)
 } as Record<EnvName, ReturnType<typeof clientFor>>;
 
+const slowClock = new SlowClock();
+
 const universeService = new UniverseService({
   clients,
   dataEnv: config.dataEnv,
   execEnv: config.execEnv,
   ttlMs: config.universeRefreshMs,
   minQuoteVolume: config.minQuoteVolume,
-  minAgeDays: config.universeMinAgeDays
+  minAgeDays: config.universeMinAgeDays,
+  slowClock
 });
 
 const newsService = new NewsService({ url: config.news.rssUrl, source: config.news.source });
@@ -59,7 +64,8 @@ const factPackService = new FactPackService({
   execEnv: config.execEnv,
   universe: universeService,
   correlation: new CorrelationService(clients[config.dataEnv]),
-  news: newsService
+  news: newsService,
+  slowClock
 });
 
 const plans = new PlanStore(true);
@@ -105,6 +111,7 @@ const commandService = new CommandService({
   executor,
   killSwitch,
   journal,
+  slowClock,
   execPrice: async (symbol, side) => {
     const raw = await clients[config.execEnv].getBookTicker(symbol);
     const row = Array.isArray(raw) ? raw[0] : raw;
@@ -119,11 +126,21 @@ const commandService = new CommandService({
     criticProvider: providerFromEnv('critic')
   })
 });
+const streamHub = new StreamHub({
+  dataClient: clients[config.dataEnv],
+  privateClient,
+  plans,
+  alerts,
+  killSwitch,
+  slowClock,
+  tickMs: config.streamTickMs
+});
 const chatLimiter = new RateLimiter(30, 60_000);
 
 const summarize = (snapshot: UniverseSnapshot) => ({
   env: snapshot.env,
   at: snapshot.at,
+  asOf: snapshot.at,
   // Universe snapshots refresh on their own TTL, not the 60s price freshness rule.
   stale: isStale(snapshot, config.universeRefreshMs),
   counts: snapshot.counts,
@@ -308,6 +325,8 @@ app.get('/api/alerts', async (request, reply) => {
     );
     return {
       at: Date.now(),
+      asOf: Date.now(),
+      stale: false,
       alerts: (rows as Array<Record<string, unknown>>).map((row) => ({
         id: Number(row.id),
         ts: Number(row.ts),
@@ -458,11 +477,15 @@ app.get('/api/stream', async (request, reply) => {
   const send = (event: string, data: unknown): void => {
     raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   };
-  send('ready', { ts: Date.now(), dataEnv: config.dataEnv, execEnv: config.execEnv, killSwitch: killSwitch.status() });
-  const unsubscribe = alerts.subscribe((alert) => send('alert', alert));
-  const timer = setInterval(() => send('heartbeat', { ts: Date.now() }), 15_000);
+  send('ready', {
+    ts: Date.now(),
+    dataEnv: config.dataEnv,
+    execEnv: config.execEnv,
+    killSwitch: killSwitch.status(),
+    tickMs: config.streamTickMs
+  });
+  const unsubscribe = streamHub.subscribe((event) => send(event.type, event.data));
   request.raw.on('close', () => {
-    clearInterval(timer);
     unsubscribe();
     raw.end();
   });
@@ -523,6 +546,9 @@ async function main(): Promise<void> {
     logger.info('monitor_started', { intervalMs: config.monitorIntervalMs });
   }
 
+  streamHub.start();
+  logger.info('stream_started', { tickMs: config.streamTickMs });
+
   if (config.isProd && !config.controlToken) {
     app.log.warn('CONTROL_TOKEN is empty; API is unprotected');
   }
@@ -530,6 +556,7 @@ async function main(): Promise<void> {
 
 const shutdown = async (signal: string): Promise<void> => {
   monitor?.stop();
+  streamHub.stop();
   clearInterval(newsTimer);
   app.log.info({ signal }, 'shutting down');
   await app.close();

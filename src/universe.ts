@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { BinanceClient, ExchangeInfo, SymbolInfo, Ticker24h } from './binance.js';
 import type { EnvName } from './config.js';
+import type { SlowClock } from './slowClock.js';
 
 export type ContractType = 'PERPETUAL' | 'TRADIFI_PERPETUAL';
 
@@ -176,6 +177,7 @@ export interface UniverseServiceOptions {
   minQuoteVolume?: number;
   minAgeDays?: number;
   now?: () => number;
+  slowClock?: SlowClock;
 }
 
 export class UniverseService {
@@ -212,6 +214,7 @@ export class UniverseService {
       universeHash: universeHash(entries)
     };
     this.cache.set(env, { at: snapshot.at, snapshot });
+    this.options.slowClock?.bump();
     return snapshot;
   }
 
