@@ -18,7 +18,7 @@ export interface Draft {
   preview: DraftPreview;
   createdAt: number;
   expiresAt: number;
-  status: 'pending' | 'confirmed' | 'cancelled';
+  status: 'pending' | 'executing' | 'confirmed' | 'cancelled';
   reply?: string;
   result?: unknown;
 }
@@ -60,17 +60,22 @@ export class DraftStore {
     const draft = this.drafts.get(id);
     if (!draft) return { ok: false, code: 'DRAFT_NOT_FOUND' };
     if (draft.status === 'confirmed') return { ok: true, already: true, draft };
+    // A second confirm must never place a second order — including while the
+    // first one is still in flight.
+    if (draft.status === 'executing') return { ok: false, code: 'DRAFT_IN_PROGRESS', draft };
     if (draft.status === 'cancelled') return { ok: false, code: 'DRAFT_CANCELLED', draft };
     if (this.now() > draft.expiresAt) return { ok: false, code: 'DRAFT_EXPIRED', draft };
-    draft.status = 'confirmed';
+    draft.status = 'executing';
     return { ok: true, draft };
   }
 
-  finish(id: string, reply: string, result: unknown): Draft | null {
+  /** Commit on success; release on failure so a failed order can be retried. */
+  finish(id: string, reply: string, result: unknown, ok = true): Draft | null {
     const draft = this.drafts.get(id);
     if (!draft) return null;
     draft.reply = reply;
     draft.result = result;
+    draft.status = ok ? 'confirmed' : 'pending';
     return draft;
   }
 

@@ -119,6 +119,39 @@ test('F-02: no subscribers means no market fetch', async () => {
   assert.equal(result.subscribers, 0);
 });
 
+test('F-02: a WS price feed removes per-tick REST bookTicker calls', async () => {
+  let restCalls = 0;
+  const prices = {
+    get: (symbol: string) => ({ symbol, bid: 99, ask: 101, last: 100, ts: NOW }),
+    watch: () => undefined
+  };
+  const hub = new StreamHub({
+    dataClient: {
+      getBookTicker: async () => {
+        restCalls += 1;
+        throw new Error('must not be called');
+      }
+    } as unknown as BinanceClient,
+    plans: new PlanStore(false, () => NOW),
+    alerts: new AlertBus(() => NOW, 0, fakeDb),
+    killSwitch: new KillSwitch(),
+    slowClock: new SlowClock(),
+    prices,
+    restFallbackMs: 3_000,
+    now: () => NOW
+  });
+  const events: StreamEvent[] = [];
+  hub.subscribe((event) => events.push(event));
+  for (let index = 0; index < 10; index += 1) await hub.tick();
+  assert.equal(restCalls, 0);
+  const snapshot = events.at(-1);
+  assert.equal(snapshot?.type, 'snapshot');
+  if (snapshot?.type === 'snapshot') {
+    assert.equal(snapshot.data.watchlist.length, 2);
+    assert.equal(snapshot.data.watchlist[0]?.last, 100);
+  }
+});
+
 test('F-02: alert bus keeps a small recent ring', async () => {
   const alerts = new AlertBus(() => NOW, 0, fakeDb);
   await alerts.raise({ severity: 'info', kind: 'A', message: 'a' });

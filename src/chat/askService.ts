@@ -90,6 +90,28 @@ export class AskService {
     const force = args.includes('--refresh');
     const rowLimit = Math.max(1, Math.min(300, Number(rowsArg?.split('=')[1] ?? 50) || 50));
     const hours = Math.max(1, Math.min(48, Number(hoursArg?.split('=')[1] ?? 8) || 8));
+    if (this.deps.scan) {
+      const limit = limitArg ? Number(limitArg.split('=')[1]) : 0;
+      const outcome = await this.deps.scan.run({ hours, limit: Number.isFinite(limit) ? limit : 0, refresh: force });
+      const top = outcome.rows.slice(0, 10).map((row) => `${row.symbol} ${row.side} ${row.pass}/7 fail=${row.fails.join(',') || '-'}`);
+      return {
+        ok: outcome.ok,
+        code: outcome.ok ? undefined : 'SCAN_FAILED',
+        reply: outcome.ok
+          ? `Quét ${outcome.rows.length}/${outcome.total} symbol (${hours}h, shared scan).\n${top.join('\n')}`
+          : `Quét lỗi: ${outcome.error ?? 'unknown'}`,
+        data: {
+          asOf: outcome.at,
+          stale: false,
+          hours,
+          gates: outcome.rows[0]?.gates ?? [],
+          scanned: outcome.rows.length,
+          total: outcome.total,
+          rows: outcome.rows.slice(0, rowLimit),
+          error: outcome.error
+        }
+      };
+    }
     const snapshot = await this.deps.universe.get(config.execEnv);
     const key = `${config.execEnv}:${limitArg ?? 'all'}:${hours}`;
     const now = Date.now();
@@ -175,8 +197,17 @@ export class AskService {
     const hours = Math.max(1, Math.min(48, arg(args, 'hours', 12)));
     const top = Math.max(1, Math.min(10, arg(args, 'top', 5)));
     const classArg = args.find((value) => value.startsWith('--class='))?.split('=')[1] ?? 'both';
-    const snapshot = await this.deps.universe.get(config.execEnv);
-    const rows = await this.deps.scanner.scan(snapshot.entries, { limit: 300, concurrency: 16, hours });
+    let rows: Awaited<ReturnType<AskDeps['scanner']['scan']>>;
+    if (this.deps.scan) {
+      const outcome = await this.deps.scan.run({ hours, limit: 300 });
+      if (!outcome.ok) {
+        return { ok: false, code: 'SCAN_FAILED', reply: `Quét lỗi: ${outcome.error ?? 'unknown'}`, data: { items: [] } };
+      }
+      rows = outcome.rows;
+    } else {
+      const snapshot = await this.deps.universe.get(config.execEnv);
+      rows = await this.deps.scanner.scan(snapshot.entries, { limit: 300, concurrency: 16, hours });
+    }
     const filtered = rows.filter((row) =>
       row.side !== 'NONE'
       && row.pass >= 5

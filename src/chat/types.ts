@@ -1,6 +1,7 @@
 import type { FactPackService } from '../factpack.js';
 import type { UniverseService } from '../universe.js';
 import type { UniverseScanner } from '../commands/scan.js';
+import type { ScanService } from '../commands/scanService.js';
 import type { PlanStore } from '../commands/planStore.js';
 import type { AiReviewFn } from '../commands/service.js';
 import type { Journal } from '../journal.js';
@@ -15,6 +16,8 @@ export interface ReadDeps {
   factPack: FactPackService;
   plans: PlanStore;
   scanner: UniverseScanner;
+  /** Shared single-flight scanner; when present chat reuses the UI's sweep. */
+  scan?: ScanService;
   aiReview?: AiReviewFn;
   positions?: () => Promise<{ positions: PositionRow[]; algos: AlgoRow[] }>;
   journal?: Pick<Journal, 'list'>;

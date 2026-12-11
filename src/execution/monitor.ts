@@ -391,8 +391,9 @@ export class Monitor {
     if (oldAlgo) {
       try { await this.deps.client.cancelAlgo(symbol, oldAlgo.algoId); } catch { /* ignore */ }
     }
+    let placed: AlgoRow | null = null;
     try {
-      const placed = await this.deps.client.placeAlgoOrder({
+      placed = await this.deps.client.placeAlgoOrder({
         symbol,
         side: closeSide,
         type: 'STOP_MARKET',
@@ -401,7 +402,7 @@ export class Monitor {
         clientAlgoId: `${stored.id}-sl-v2`.slice(0, 32)
       });
       const open = await this.deps.client.getOpenAlgos(symbol);
-      const verified = open.some((algo) => algo.clientAlgoId && (algo.clientAlgoId === placed.clientAlgoId || algo.clientAlgoId === `${stored.id}-sl-v2`.slice(0, 32)));
+      const verified = open.some((algo) => algo.clientAlgoId && (algo.clientAlgoId === placed?.clientAlgoId || algo.clientAlgoId === `${stored.id}-sl-v2`.slice(0, 32)));
       if (!verified) throw new Error('SL verify failed');
       stored.managedSl = newSl;
       void this.deps.journal?.append('sl_moved', {
@@ -417,6 +418,11 @@ export class Monitor {
       });
       return true;
     } catch (error) {
+      // A placed-but-unverified new stop must not survive next to the restored
+      // one — two SL algos on the same position can close it twice.
+      if (placed?.algoId) {
+        try { await this.deps.client.cancelAlgo(symbol, placed.algoId); } catch { /* alert below */ }
+      }
       // Never leave the position unprotected: restore the old stop.
       try {
         await this.deps.client.placeAlgoOrder({

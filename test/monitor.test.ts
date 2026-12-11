@@ -111,6 +111,51 @@ const setup = (options: {
   return { monitor, plans, created, alerts, journal, now };
 };
 
+test('D-02: failed SL verification cancels the new algo before restoring the old one', async () => {
+  const plans = new PlanStore(false, () => NOW);
+  const created = plans.create(plan(), 60 * 60_000, true);
+  plans.markLive(created.id, created.plan.entry);
+  const alerts: AlertInput[] = [];
+  const algos = algosFor(created.id).map((algo) => algo.clientAlgoId?.endsWith('-sl') ? { ...algo, triggerPrice: '99' } : algo);
+  const cancelled: number[] = [];
+  const placed: Array<{ triggerPrice: number; clientAlgoId?: string }> = [];
+  let verifyCalls = 0;
+  const newAlgoId = 99;
+  const client = {
+    getPositions: async () => [position()],
+    getOpenAlgos: async () => {
+      verifyCalls += 1;
+      // First read: the original three algos. Verification read: empty, so
+      // moveSl must treat the new stop as unverified.
+      return verifyCalls === 1 ? algos : [];
+    },
+    placeAlgoOrder: async (request: { triggerPrice: number; clientAlgoId?: string }) => {
+      placed.push(request);
+      return { ...algos[0]!, algoId: newAlgoId, clientAlgoId: request.clientAlgoId };
+    },
+    cancelAlgo: async (_symbol: string, algoId: number) => { cancelled.push(algoId); return {}; },
+    closePosition: async () => ({})
+  } as unknown as PrivateClient;
+  const monitor = new Monitor({
+    client,
+    plans,
+    alerts: { raise: async (input: AlertInput) => { alerts.push(input); return { ...input, id: 'a', ts: NOW }; } } as unknown as AlertBus,
+    killSwitch: { status: () => ({ enabled: false, reason: '' }) } as unknown as KillSwitch,
+    journal: new Journal(null, () => NOW),
+    now: () => NOW,
+    price: async () => ({ last: 102, closed15m: { closeTime: NOW, close: 102 } })
+  });
+
+  await monitor.tick();
+
+  assert.equal(placed.length, 2, 'new stop + restored old stop');
+  assert.ok(cancelled.includes(newAlgoId), 'unverified new stop must be cancelled');
+  assert.ok(cancelled.includes(1), 'original SL algo must be cancelled before the move');
+  assert.equal(placed[1]?.triggerPrice, 99, 'old SL restored');
+  assert.ok(alerts.some((alert) => alert.kind === 'SL_MOVE_FAILED'));
+  assert.equal(created.managedSl, undefined, 'managed SL must not advance on failure');
+});
+
 test('A-03: R is computed from last, not mark', () => {
   const p = plan();
   assert.equal(rFromPrice(p, 100.5), 0.5);

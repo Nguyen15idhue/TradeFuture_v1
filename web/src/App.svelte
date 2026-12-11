@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { getControlToken } from './lib/api';
-  import { startStream, stopStream, restartStream, subscribeStatus, subscribeStream, getStreamStatus, type StreamStatus, type StreamSnapshot } from './lib/stream';
+  import { startStream, stopStream, restartStream, subscribeStatus, subscribeStream, getStreamStatus, type StreamStatus, type StreamSnapshot, type ScanView } from './lib/stream';
   import { invalidate } from './lib/refresh';
+  import { parseRoute, pushRoute } from './lib/router';
   import type { PageId } from './lib/types';
   import type { NavTarget, Navigate } from './lib/nav';
   import type { PlanResponse } from './lib/types';
@@ -54,10 +55,34 @@
   let theme = $state<'light' | 'dark'>('light');
   let authMissing = $state(!getControlToken());
   let streamStatus = $state<StreamStatus>(getStreamStatus());
+  let scanView = $state<ScanView | null>(null);
+
+  const scanPct = $derived(
+    scanView && scanView.total > 0 ? Math.min(100, Math.round((scanView.scanned / scanView.total) * 100)) : 0
+  );
+  const scanEta = $derived(scanView?.etaMs ? Math.max(0, Math.ceil(scanView.etaMs / 1000)) : null);
+
+  const restoreRoute = (): void => {
+    const route = parseRoute(window.location.href);
+    page = route.page;
+    if (route.symbol) symbol = route.symbol;
+    if (route.horizon) horizon = route.horizon;
+    if (route.side) side = route.side;
+    if (route.refId !== undefined) journalRef = route.refId;
+    if (page === 'ticket') {
+      const saved = sessionStorage.getItem('copilot.ticketPlan');
+      if (saved) {
+        try { plan = JSON.parse(saved) as PlanResponse; } catch { plan = null; }
+      }
+    }
+  };
 
   onMount(() => {
     const stored = localStorage.getItem('copilot.theme');
     if (stored === 'dark') theme = 'dark';
+    restoreRoute();
+    const onPopState = (): void => restoreRoute();
+    window.addEventListener('popstate', onPopState);
     const onUnauthorized = (): void => {
       authMissing = true;
     };
@@ -76,8 +101,20 @@
     };
     const unsubscribeStream = subscribeStream((message) => {
       if (message.type === 'alert') invalidate(['overview', 'positions', 'ops', 'journal']);
+      if (message.type === 'ready') {
+        const ready = message.data as { scan?: ScanView };
+        if (ready.scan) scanView = ready.scan;
+      }
+      if (message.type === 'scan') {
+        const next = message.data as ScanView;
+        scanView = next;
+        // A finished sweep changes every scan-dependent view; the server cache
+        // is already warm, so these refetches are instant.
+        if (next.phase === 'done') invalidate(['scan', 'overview']);
+      }
       if (message.type === 'snapshot') {
         const snapshot = message.data as StreamSnapshot;
+        if (snapshot.scan) scanView = snapshot.scan;
         noteSlow(snapshot.slowVersion);
         const positions = JSON.stringify(snapshot.positions);
         if (positions !== lastPositions) {
@@ -90,6 +127,7 @@
       }
     });
     return () => {
+      window.removeEventListener('popstate', onPopState);
       window.removeEventListener('copilot:unauthorized', onUnauthorized);
       unsubscribeStatus();
       unsubscribeStream();
@@ -111,8 +149,12 @@
     if (target?.horizon) horizon = target.horizon;
     if (target?.side) side = target.side;
     if (target?.refId !== undefined) journalRef = target.refId;
-    if (next === 'ticket') plan = (target?.plan as PlanResponse | undefined) ?? plan;
+    if (next === 'ticket' && target?.plan) {
+      plan = target.plan as PlanResponse;
+      try { sessionStorage.setItem('copilot.ticketPlan', JSON.stringify(plan)); } catch { /* storage unavailable */ }
+    }
     page = next as PageId;
+    pushRoute({ page, symbol, horizon, side, refId: journalRef });
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }
 
@@ -189,6 +231,26 @@
       <div class="notice auth-banner" role="status">
         <span>Chưa có hoặc sai <code>CONTROL_TOKEN</code> — API trả 401 nên chưa xem được dữ liệu.</span>
         <button class="btn btn--sm" onclick={() => navigate('settings')}>Mở Cài đặt</button>
+      </div>
+    {/if}
+    {#if scanView?.phase === 'running'}
+      <div class="scan-live" role="status" aria-live="polite">
+        <span class="scan-live__dot" aria-hidden="true"></span>
+        <span class="scan-live__text">
+          Đang quét <strong>{scanView.scanned}</strong>/{scanView.total || '…'} symbol
+          {#if scanView.failed > 0}<span class="faint"> · {scanView.failed} lỗi</span>{/if}
+        </span>
+        <span class="scan-live__meta mono">
+          {scanPct}%{#if scanView.ratePerSec > 0} · {scanView.ratePerSec}/s{/if}{#if scanEta !== null} · còn ~{scanEta}s{/if}
+        </span>
+        <span class="scan-live__bar"><i style={`width:${scanPct}%`}></i></span>
+      </div>
+    {:else if scanView?.phase === 'error'}
+      <div class="error-line" role="status">
+        Quét lỗi: {scanView.error}
+        {#if scanView.blockedUntil}
+          <span> · thử lại sau {new Date(scanView.blockedUntil).toLocaleTimeString('vi-VN')}</span>
+        {/if}
       </div>
     {/if}
     {#if streamStatus === 'offline'}

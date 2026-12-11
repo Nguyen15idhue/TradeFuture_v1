@@ -40,8 +40,8 @@ GET /api/health
 | POST | `/api/chat` `{mode: "ask"\|"execute", message}` | JSON; `ask` read-only, `execute` draft + confirm |
 | POST | `/api/chat/confirm` `{draftId}` | xác nhận draft EXECUTE (idempotent) |
 | POST | `/api/chat/cancel` `{draftId}` | huỷ draft EXECUTE |
-| POST | `/api/scan` `{ai?: boolean}` | quét universe, trả 1 kèo |
-| GET | `/api/scan/:id` | audit scan |
+| GET | `/api/scan?hours=&limit=&rows=&refresh=1` | trả cache ngay; quét nền single-flight (không block) |
+| GET | `/api/scan/status` | tiến độ quét realtime (scanned/total/rate/eta) |
 | POST | `/api/order-ticket` `{briefId, qtyMode, qty?}` | tính qty/risk |
 | POST | `/api/orders` `{ticketId, confirmToken}` | đặt lệnh + SL/TP |
 | GET | `/api/orders` | lịch sử |
@@ -57,7 +57,7 @@ GET /api/health
 | GET | `/api/ops/audit?type=&limit=` | audit |
 | POST | `/api/ops/kill-switch` `{enabled, confirm}` | bật/tắt |
 | GET | `/api/ops/backups` | trạng thái backup |
-| SSE | `/api/stream` | watchlist/positions/alerts |
+| SSE | `/api/stream` | snapshot watchlist/positions/alerts + event `scan` (tiến độ quét) |
 
 ## Chat (JSON, 2 mode)
 

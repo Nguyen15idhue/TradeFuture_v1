@@ -16,12 +16,45 @@ export interface StreamSnapshot {
   watchlist: StreamPrice[];
   positions: Array<Record<string, unknown>>;
   alerts: Array<Record<string, unknown> & { id?: string; ts?: number }>;
+  scan?: ScanView | null;
   slowVersion: number;
   killSwitch: { enabled: boolean; reason: string };
 }
 
+export type ScanPhase = 'idle' | 'running' | 'done' | 'error';
+
+export interface ScanBatchRow {
+  symbol: string;
+  side: 'LONG' | 'SHORT' | 'NONE';
+  pass: number;
+}
+
+/** Live scanner state pushed by the server (event `scan` and inside snapshots). */
+export interface ScanView {
+  phase: ScanPhase;
+  key: string | null;
+  env: string;
+  hours: number;
+  total: number;
+  universeTotal: number;
+  scanned: number;
+  resolved: number;
+  failed: number;
+  pass6: number;
+  pass7: number;
+  startedAt: number | null;
+  finishedAt: number | null;
+  error: string | null;
+  intervalMs: number;
+  nextAt: number | null;
+  blockedUntil: number | null;
+  ratePerSec: number;
+  etaMs: number | null;
+  lastBatch: ScanBatchRow[];
+}
+
 export interface StreamMessage {
-  type: 'ready' | 'heartbeat' | 'snapshot' | 'alert';
+  type: 'ready' | 'heartbeat' | 'snapshot' | 'alert' | 'scan';
   data: unknown;
 }
 
@@ -159,6 +192,7 @@ export function startStream(): void {
   next.addEventListener('heartbeat', handle('heartbeat'));
   next.addEventListener('snapshot', handle('snapshot'));
   next.addEventListener('alert', handle('alert'));
+  next.addEventListener('scan', handle('scan'));
 
   next.addEventListener('error', () => {
     if (source !== next) return;

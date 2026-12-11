@@ -1,5 +1,6 @@
 import { baseUrl, type EnvName } from './config.js';
 import { CircuitBreaker, fetchJson } from './util/http.js';
+import type { BinanceLimiter, LimiterPriority } from './util/binanceLimiter.js';
 
 export interface SymbolFilter {
   filterType: string;
@@ -102,6 +103,41 @@ export interface AggTrade {
 export interface BinanceClientOptions {
   baseUrl?: string;
   fetchImpl?: typeof fetch;
+  /** Shared weight-aware limiter for every public REST call. */
+  limiter?: BinanceLimiter;
+}
+
+/** Binance USD-M request weights; conservative where the docs vary by market. */
+export function endpointWeight(path: string, query: Record<string, string | number | undefined> = {}): number {
+  const hasSymbol = query.symbol !== undefined && query.symbol !== '';
+  switch (path) {
+    case '/fapi/v1/exchangeInfo':
+    case '/fapi/v1/time':
+      return 1;
+    case '/fapi/v1/ticker/24hr':
+      return hasSymbol ? 1 : 40;
+    case '/fapi/v1/ticker/bookTicker':
+      return hasSymbol ? 2 : 5;
+    case '/fapi/v1/klines': {
+      const limit = Number(query.limit ?? 500);
+      return limit <= 100 ? 1 : limit <= 500 ? 2 : limit <= 1000 ? 5 : 10;
+    }
+    case '/fapi/v1/depth': {
+      const limit = Number(query.limit ?? 50);
+      return limit <= 50 ? 2 : limit <= 100 ? 5 : limit <= 500 ? 10 : 20;
+    }
+    case '/fapi/v1/premiumIndex':
+      return hasSymbol ? 1 : 10;
+    case '/fapi/v1/fundingRate':
+    case '/futures/data/openInterestHist':
+    case '/futures/data/globalLongShortAccountRatio':
+    case '/futures/data/topLongShortAccountRatio':
+      return 1;
+    case '/fapi/v1/aggTrades':
+      return 20;
+    default:
+      return 5;
+  }
 }
 
 const qs = (query: Record<string, string | number | undefined>): string => {
@@ -116,8 +152,18 @@ const qs = (query: Record<string, string | number | undefined>): string => {
 export function createBinanceClient(options: BinanceClientOptions = {}) {
   const root = (options.baseUrl ?? baseUrl('prod')).replace(/\/+$/, '');
   const breaker = new CircuitBreaker();
-  const get = <T>(path: string, query: Record<string, string | number | undefined> = {}): Promise<T> =>
-    fetchJson<T>(`${root}${path}${qs(query)}`, { fetchImpl: options.fetchImpl, breaker });
+  const get = async <T>(
+    path: string,
+    query: Record<string, string | number | undefined> = {},
+    priority: LimiterPriority = 'normal'
+  ): Promise<T> => {
+    if (options.limiter) await options.limiter.acquire(endpointWeight(path, query), priority);
+    return fetchJson<T>(`${root}${path}${qs(query)}`, {
+      fetchImpl: options.fetchImpl,
+      breaker,
+      limiter: options.limiter
+    });
+  };
 
   return {
     baseUrl: root,
@@ -125,8 +171,14 @@ export function createBinanceClient(options: BinanceClientOptions = {}) {
     getTicker24h: () => get<Ticker24h[]>('/fapi/v1/ticker/24hr'),
     getBookTicker: (symbol?: string) => get<BookTicker | BookTicker[]>('/fapi/v1/ticker/bookTicker', { symbol }),
     getPremiumIndex: (symbol?: string) => get<PremiumIndex | PremiumIndex[]>('/fapi/v1/premiumIndex', { symbol }),
-    getKlines: (symbol: string, interval: string, params: { startTime?: number; endTime?: number; limit?: number } = {}) =>
-      get<Array<Array<string | number>>>('/fapi/v1/klines', { symbol, interval, ...params }),
+    getKlines: (
+      symbol: string,
+      interval: string,
+      params: { startTime?: number; endTime?: number; limit?: number; priority?: LimiterPriority } = {}
+    ) => {
+      const { priority = 'normal', startTime, endTime, limit } = params;
+      return get<Array<Array<string | number>>>('/fapi/v1/klines', { symbol, interval, startTime, endTime, limit }, priority);
+    },
     getDepth: (symbol: string, limit = 50) => get<Depth>('/fapi/v1/depth', { symbol, limit }),
     getFundingRate: (symbol: string, limit = 10) => get<FundingRow[]>('/fapi/v1/fundingRate', { symbol, limit }),
     getOpenInterestHist: (symbol: string, period = '5m', limit = 30) =>

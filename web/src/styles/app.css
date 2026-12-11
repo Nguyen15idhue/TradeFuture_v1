@@ -859,6 +859,59 @@ textarea:focus-visible,
   font-size: var(--fs-small);
 }
 
+/* Live market scan (SSE): visible on every page while a sweep runs. */
+.scan-live {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  font-size: var(--fs-small);
+}
+
+.scan-live__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: scan-pulse 1.6s ease-out infinite;
+}
+
+.scan-live__meta {
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.scan-live__bar {
+  grid-column: 1 / -1;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--control);
+  overflow: hidden;
+}
+
+.scan-live__bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.4s ease;
+}
+
+@keyframes scan-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+  70% { box-shadow: 0 0 0 7px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-live__dot { animation: none; }
+  .scan-live__bar i { transition: none; }
+}
+
 .auth-banner {
   display: flex;
   align-items: center;

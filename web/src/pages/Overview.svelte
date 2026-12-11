@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
+  import { cachedApi } from '../lib/cache';
   import { invalidate, onRefresh } from '../lib/refresh';
+  import { subscribeStream, type ScanView } from '../lib/stream';
   import { money, pct, signedPct } from '../lib/format';
   import Freshness from '../components/Freshness.svelte';
   import type { Navigate } from '../lib/nav';
@@ -36,6 +38,7 @@
   let loading = $state(true);
   let scanning = $state(true);
   let error = $state('');
+  let scanProgress = $state<ScanView | null>(null);
 
   const usedPct = $derived(risk?.usedRiskPct ?? 0);
   const remainingPct = $derived(risk?.remainingRiskPct ?? 3);
@@ -43,6 +46,11 @@
   const openPlans = $derived(risk?.plans ?? []);
   const pendingAlerts = $derived(alerts.filter((alert) => !alert.ackAt).length);
   const strongRows = $derived((scan?.rows ?? []).filter((row) => row.pass >= 6).slice(0, 6));
+  const scanRunning = $derived(scanProgress?.phase === 'running');
+  const scanPct = $derived(
+    scanProgress && scanProgress.total > 0 ? Math.min(100, Math.round((scanProgress.scanned / scanProgress.total) * 100)) : 0
+  );
+  const scanEta = $derived(scanProgress?.etaMs ? Math.max(0, Math.ceil(scanProgress.etaMs / 1000)) : null);
 
   $effect(() => {
     version;
@@ -52,19 +60,25 @@
   onMount(() => {
     const offOverview = onRefresh('overview', () => void load());
     const offScan = onRefresh('scan', () => void loadScan());
-    return () => { offOverview(); offScan(); };
+    const offStream = subscribeStream((message) => {
+      if (message.type !== 'scan') return;
+      const next = message.data as ScanView;
+      scanProgress = next;
+      if (next.phase === 'done') void loadScan();
+    });
+    return () => { offOverview(); offScan(); offStream(); };
   });
 
   async function load(): Promise<void> {
     loading = true;
     error = '';
     const [healthResult, universeResult, riskResult, alertsResult, statusResult, analyticsResult] = await Promise.allSettled([
-      api<HealthResponse>('/api/health'),
-      api<UniverseResponse>('/api/universe?env=both&limit=1'),
-      api<RiskResponse>('/api/risk'),
-      api<AlertsResponse>('/api/alerts?limit=8'),
-      api<StatusResponse>('/api/status'),
-      api<AnalyticsResponse>('/api/analytics')
+      cachedApi<HealthResponse>('overview:health', 15_000, '/api/health'),
+      cachedApi<UniverseResponse>('overview:universe', 60_000, '/api/universe?env=both&limit=1'),
+      cachedApi<RiskResponse>('risk', 10_000, '/api/risk'),
+      cachedApi<AlertsResponse>('alerts:8', 10_000, '/api/alerts?limit=8'),
+      cachedApi<StatusResponse>('status', 5_000, '/api/status'),
+      cachedApi<AnalyticsResponse>('analytics', 60_000, '/api/analytics')
     ]);
     if (healthResult.status === 'fulfilled') health = healthResult.value;
     if (universeResult.status === 'fulfilled') universe = universeResult.value;
@@ -82,6 +96,7 @@
     try {
       const result = await api<ScanResponse>('/api/scan?limit=1000&rows=300');
       scan = result.data ?? null;
+      if (result.data?.progress) scanProgress = result.data.progress;
     } catch {
       scan = null;
     } finally {
@@ -230,23 +245,35 @@
   <div class="panel__head">
     <h2 class="panel__title">Tín hiệu mạnh nhất</h2>
     <span class="panel__meta">
-      {#if scanning}
-        đang quét universe…
+      {#if scanRunning && scanProgress}
+        đang quét {scanProgress.scanned}/{scanProgress.total || '…'} · {scanPct}%{#if scanEta !== null} · ~{scanEta}s{/if}
       {:else if scan}
         {scan.scanned} symbol · {strongRows.length} đạt ≥6/7
+      {:else if scanning}
+        đang tải kết quả quét…
       {:else}
         không có dữ liệu quét
       {/if}
     </span>
   </div>
 
-  {#if scanning}
-    {#each Array.from({ length: 4 }) as _}
-      <span class="skeleton skeleton--row" style="display:block"></span>
-    {/each}
+  {#if scanRunning && scanProgress}
+    <div class="track" style="margin-bottom:12px" role="progressbar" aria-valuenow={scanPct} aria-valuemin="0" aria-valuemax="100">
+      <div class="track__fill" style="width:{scanPct}%"></div>
+    </div>
+  {/if}
+
+  {#if !scan && !scanRunning}
+    <div class="empty">
+      {#if scanning}Đang tải kết quả quét…{:else}Chưa có dữ liệu quét. Mở “Quét thị trường” để chạy lượt đầu.{/if}
+    </div>
   {:else if strongRows.length === 0}
     <div class="empty">
-      Không có symbol nào đạt ≥6/7 gate lúc này. Đây là kết quả bình thường — ưu tiên đứng ngoài.
+      {#if scanRunning && scanProgress}
+        Đang quét {scanProgress.scanned}/{scanProgress.total || '…'} symbol — chưa có symbol nào đạt ≥6/7 trong phần đã quét.
+      {:else}
+        Không có symbol nào đạt ≥6/7 gate lúc này. Đây là kết quả bình thường — ưu tiên đứng ngoài.
+      {/if}
     </div>
   {:else}
     <div class="table-wrap">

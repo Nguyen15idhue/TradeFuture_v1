@@ -418,6 +418,11 @@ function evaluateBouncePlan(request: PlanRequest): PlanResult {
   const stopPct = (stopDist / entry) * 100;
   const funding = pack.derivatives.funding;
   const fundingRate = funding?.fundingRate ?? 0;
+  // H-06 applies to every playbook, including bounce 8–12h: a crowded funding
+  // leg must not be allowed just because the bounce gate set passed.
+  const fundingPeriods = hours >= 8 ? Math.ceil(hours / 8) : 0;
+  const directionalRate = side === 1 ? fundingRate : -fundingRate;
+  const fundingCostR = fundingPeriods * Math.max(0, directionalRate) / Math.max(1e-9, stopPct / 100);
   const rsi = pack.structure.rsi15;
   const rsiPass = rsi !== null && (side === 1 ? rsi <= 30 : rsi >= 70);
   const lowsPass = pack.structure.higherLows >= 3;
@@ -455,6 +460,15 @@ function evaluateBouncePlan(request: PlanRequest): PlanResult {
     openPositions: request.openPositions
   });
   let riskPct = Math.min(risk.riskPct, bounce.riskCapPct) * scenario.sizeMultiplier;
+  // H-06: >0,05R is a hard block; 0,02–0,05R reduces size proportionally.
+  if (fundingCostR > 0.05) {
+    scenario.blocked = true;
+    scenario.reasons.push(`fundingCostR ${fundingCostR.toFixed(3)}R > 0,05R`);
+  } else if (fundingCostR > 0.02) {
+    const fundingSizeMultiplier = clamp(1 - 0.5 * (fundingCostR - 0.02) / 0.03, 0.5, 1);
+    riskPct *= fundingSizeMultiplier;
+    scenario.reasons.push(`fundingCostR ${fundingCostR.toFixed(3)}R → size ×${fundingSizeMultiplier.toFixed(2)}`);
+  }
   if (riskPct < RULES.risk.minPct) {
     scenario.blocked = true;
     scenario.reasons.push(`risk bounce ${riskPct.toFixed(2)}% dưới sàn`);
@@ -490,9 +504,6 @@ function evaluateBouncePlan(request: PlanRequest): PlanResult {
     return { valid: false, plan: null, gates, corePass, scenario, risk, reasons, probe: false, env, tier, softFails: [], hardFails, horizonSuggestion };
   }
 
-  const fundingPeriods = hours >= 8 ? Math.ceil(hours / 8) : 0;
-  const directionalRate = side === 1 ? fundingRate : -fundingRate;
-  const fundingCostR = fundingPeriods * Math.max(0, directionalRate) / Math.max(1e-9, stopPct / 100);
   const plan: TradePlan = {
     symbol: pack.symbol,
     assetClass: pack.class,

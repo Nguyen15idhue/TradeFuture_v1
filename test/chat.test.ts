@@ -7,7 +7,7 @@ import { answerKnowledge } from '../src/chat/knowledge.js';
 import type { AskService } from '../src/chat/askService.js';
 import type { ExecuteService } from '../src/chat/executeService.js';
 
-const setup = () => {
+const setup = (opts: { close?: (symbol: string) => Promise<{ ok: boolean; reply: string; data: unknown; code?: string }> } = {}) => {
   let now = 1_000_000;
   const calls: string[] = [];
   const ask = {
@@ -25,7 +25,7 @@ const setup = () => {
   const execute = {
     plan: async () => { calls.push('plan'); return { ok: true, reply: 'plan', data: {} }; },
     enter: async () => { calls.push('enter'); return { ok: true, reply: 'entered', data: {} }; },
-    close: async (symbol: string) => { calls.push(`close:${symbol}`); return { ok: true, reply: `closed ${symbol}`, data: {} }; },
+    close: opts.close ?? (async (symbol: string) => { calls.push(`close:${symbol}`); return { ok: true, reply: `closed ${symbol}`, data: {} }; }),
     previewEnter: (planId: string) => ({ ok: true, preview: { symbol: 'BTCUSDT', planId, side: 'LONG' as const, qty: 1, riskPct: 1, sl: 99, tp1: 101, tp2: 102, tier: 'FULL' } }),
     previewClose: (symbol: string) => ({ symbol }),
     status: async () => { calls.push('status'); return { ok: true, reply: 'positions 0', data: {} }; },
@@ -122,6 +122,62 @@ test('G-07: EXECUTE system query is read-only and creates no draft', async () =>
   assert.equal(result.draftId, undefined);
   assert.ok(calls.includes('status'));
   assert.ok(calls.includes('risk'));
+});
+
+test('G-07: a failed execution releases the draft so it can be retried', async () => {
+  let attempt = 0;
+  const { chat, drafts, calls } = setup({
+    close: async (symbol) => {
+      calls.push(`close:${symbol}`);
+      attempt += 1;
+      if (attempt === 1) return { ok: false, code: 'CLOSE_FAILED', reply: 'close failed', data: {} };
+      return { ok: true, reply: `closed ${symbol}`, data: {} };
+    }
+  });
+  const draft = await chat.handle('execute', 'đóng lệnh BNBUSDT');
+  const first = await chat.confirm(draft.draftId!);
+  assert.equal(first.ok, false);
+  assert.equal(first.code, 'CLOSE_FAILED');
+  assert.equal(drafts.get(draft.draftId!)?.status, 'pending');
+
+  const retry = await chat.confirm(draft.draftId!);
+  assert.equal(retry.ok, true);
+  assert.equal(calls.filter((call) => call === 'close:BNBUSDT').length, 2);
+  assert.equal(drafts.get(draft.draftId!)?.status, 'confirmed');
+});
+
+test('G-07: a thrown executor error releases the draft and never double-closes', async () => {
+  const { chat, drafts, calls } = setup({
+    close: async (symbol) => {
+      calls.push(`close:${symbol}`);
+      throw new Error('network down');
+    }
+  });
+  const draft = await chat.handle('execute', 'đóng lệnh BNBUSDT');
+  const first = await chat.confirm(draft.draftId!);
+  assert.equal(first.ok, false);
+  assert.equal(first.code, 'EXECUTION_ERROR');
+  assert.equal(drafts.get(draft.draftId!)?.status, 'pending');
+});
+
+test('G-07: concurrent confirms cannot place two orders', async () => {
+  let release: (() => void) | null = null;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const { chat, calls } = setup({
+    close: async (symbol) => {
+      calls.push(`close:${symbol}`);
+      await gate;
+      return { ok: true, reply: `closed ${symbol}`, data: {} };
+    }
+  });
+  const draft = await chat.handle('execute', 'đóng lệnh BNBUSDT');
+  const first = chat.confirm(draft.draftId!);
+  const second = await chat.confirm(draft.draftId!);
+  assert.equal(second.ok, false);
+  assert.equal(second.code, 'DRAFT_IN_PROGRESS');
+  release?.();
+  assert.equal((await first).ok, true);
+  assert.equal(calls.filter((call) => call === 'close:BNBUSDT').length, 1);
 });
 
 test('G-07: EXECUTE plan is direct (no order) and /enter becomes a draft', async () => {

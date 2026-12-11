@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, getControlToken } from '../lib/api';
+  import { cachedApi } from '../lib/cache';
   import { onRefresh } from '../lib/refresh';
   import { dateTime, pct } from '../lib/format';
   import type { Navigate } from '../lib/nav';
@@ -48,8 +49,8 @@
     if (kind) params.set('kind', kind);
     if (symbol.trim()) params.set('symbol', symbol.trim().toUpperCase());
     const [entriesResult, analyticsResult] = await Promise.allSettled([
-      api<{ entries: JournalRow[] }>(`/api/journal?${params.toString()}`),
-      api<AnalyticsResponse>('/api/analytics')
+      cachedApi<{ entries: JournalRow[] }>(`journal:${params.toString()}`, 20_000, `/api/journal?${params.toString()}`),
+      cachedApi<AnalyticsResponse>('analytics', 60_000, '/api/analytics')
     ]);
     if (entriesResult.status === 'fulfilled') {
       rows = refId

@@ -18,8 +18,18 @@ const integer = (key: string, fallback: number): number => {
   return Number.isFinite(value) && value > 0 ? Math.trunc(value) : fallback;
 };
 
+/** Like integer but 0 is meaningful (disable / no limit). */
+const whole = (key: string, fallback: number): number => {
+  const raw = text(key, '');
+  if (!raw) return fallback;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 ? Math.trunc(value) : fallback;
+};
+
 const decimal = (key: string, fallback: number): number => {
-  const value = Number(text(key, ''));
+  const raw = text(key, '');
+  if (!raw) return fallback;
+  const value = Number(raw);
   return Number.isFinite(value) && value >= 0 ? value : fallback;
 };
 
@@ -57,6 +67,19 @@ export const config = {
   monitorEnabled: boolean('MONITOR_ENABLED', false),
   monitorIntervalMs: integer('MONITOR_INTERVAL_MS', 15_000),
   streamTickMs: integer('STREAM_TICK_MS', 1_000),
+  streamWsEnabled: boolean('STREAM_WS_ENABLED', true),
+  positionsPollMs: whole('POSITIONS_POLL_MS', 3_000),
+
+  // Market scan: background sweep + live progress. 0 interval/limit = off/all.
+  scan: {
+    enabled: boolean('SCAN_ENABLED', true),
+    intervalMs: whole('SCAN_INTERVAL_MS', 900_000),
+    cacheMs: integer('SCAN_CACHE_MS', 60_000),
+    hours: integer('SCAN_HOURS', 8),
+    limit: whole('SCAN_LIMIT', 0),
+    concurrency: integer('SCAN_CONCURRENCY', 8),
+    requestGapMs: whole('SCAN_REQUEST_GAP_MS', 0)
+  },
 
   db: {
     host: text('DB_HOST', '127.0.0.1'),
@@ -68,8 +91,12 @@ export const config = {
   binance: {
     prodBaseUrl: text('BINANCE_PROD_BASE_URL', 'https://fapi.binance.com').replace(/\/+$/, ''),
     demoBaseUrl: text('BINANCE_DEMO_BASE_URL', 'https://demo-fapi.binance.com').replace(/\/+$/, ''),
+    wsUrl: text('BINANCE_WS_URL', 'wss://fstream.binance.com').replace(/\/+$/, ''),
     apiKey: text('BINANCE_API_KEY'),
-    apiSecret: text('BINANCE_API_SECRET')
+    apiSecret: text('BINANCE_API_SECRET'),
+    /** Weight budget per minute per host; Binance allows 2400, keep 50% headroom. */
+    weightPerMinute: whole('BINANCE_WEIGHT_PER_MINUTE', 1_200),
+    maxRequestsPerSecond: integer('BINANCE_MAX_RPS', 10)
   },
   ai: {
     opencodeBin: text('OPENCODE_BIN', 'opencode'),

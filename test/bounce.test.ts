@@ -82,3 +82,31 @@ test('P-03: bounce 24h is rejected (only 4–12h)', () => {
   assert.equal(result.valid, false);
   assert.equal(result.plan, null);
 });
+
+test('H-06: bounce 12h also enforces the funding cost gate', () => {
+  // funding 0.029% is below the bounce crowded threshold (0.03%), but two
+  // funding periods over a ~0.94% stop cost >0.05R and must still block.
+  const pack = bouncePack((p) => {
+    p.structure.atr1h = 0.4;
+    p.structure.atr1hPct = 0.4;
+    p.structure.swing6 = { low: 99.5, high: 101 };
+    p.derivatives.funding!.fundingRate = 0.00029;
+  });
+  const result = bounce(pack, 12);
+  assert.equal(result.valid, false, result.reasons.join('; '));
+  assert.ok(result.reasons.some((reason) => reason.includes('fundingCostR')), result.reasons.join('; '));
+  assert.equal(result.plan, null);
+});
+
+test('H-06: bounce 12h with moderate funding reduces size instead of blocking', () => {
+  const pack = bouncePack((p) => {
+    p.structure.atr1h = 0.4;
+    p.structure.atr1hPct = 0.4;
+    p.structure.swing6 = { low: 99.5, high: 101 };
+    p.derivatives.funding!.fundingRate = 0.00012;
+  });
+  const result = bounce(pack, 12);
+  assert.equal(result.valid, true, result.reasons.join('; '));
+  assert.ok((result.plan?.fundingCostR ?? 0) > 0.02 && (result.plan?.fundingCostR ?? 0) <= 0.05);
+  assert.ok(result.reasons.some((reason) => reason.includes('size ×')));
+});

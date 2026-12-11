@@ -127,7 +127,21 @@ opencode models | grep opencode-go
 | SearXNG không trả JSON | `searxng/settings.yml` phải có `search.formats: [html, json]`; restart container sau khi sửa. |
 | TypeScript lỗi sau update | `npm run typecheck`; kiểm tra version Node >= 22.12. |
 
-## 9. Bảo mật
+## 9. Binance rate limit (418) và cache nến
+
+- Mọi request REST (public + signed) đi qua `BinanceLimiter`: bucket **1200 weight/phút** mỗi host
+  (`BINANCE_WEIGHT_PER_MINUTE`), trần **10 request/giây** (`BINANCE_MAX_RPS`), ưu tiên
+  `high` (đặt/huỷ lệnh) > `normal` (factpack/plan) > `low` (scan).
+- Gặp **418**: không retry, scan dừng ngay, ban được lưu vào bảng `rate_limits` và chặn mọi
+  request đến hết hạn — kể cả sau khi restart. Kiểm tra `GET /api/ops/monitor` → `rate.prod|demo`.
+- Nến 1h được lưu trong bảng `candles`; scan đọc DB, chỉ tải đuôi khi có nến mới đóng
+  (`limit=2` → weight 1). Lần đầu vẫn backfill ~240 nến/symbol, sau đó gần như 0 request.
+- Giá live lấy qua WebSocket (`STREAM_WS_ENABLED=true`), positions poll mỗi 3s
+  (`POSITIONS_POLL_MS`); REST chỉ là fallback có giãn cách.
+- Nếu bị ban: **không xoá** dòng `rate_limits`; chờ hết hạn hoặc đổi IP. Xoá dòng đó sẽ khiến
+  app thử lại ngay và có thể kéo dài ban.
+
+## 10. Bảo mật
 
 - Không commit `.env`, key, token.
 - Key Binance demo: Futures trading, không withdrawal, IP whitelist.

@@ -19,6 +19,11 @@ import { runOnEvent } from './ai/onEvent.js';
 import { modelFor, providerFromEnv } from './ai/provider.js';
 import { PlanStore } from './commands/planStore.js';
 import { UniverseScanner } from './commands/scan.js';
+import { ScanService } from './commands/scanService.js';
+import { CandleService } from './store/candleService.js';
+import { BinanceLimiter } from './util/binanceLimiter.js';
+import { loadRateBan, saveRateBan } from './store/rateLimits.js';
+import { PriceFeed } from './stream/priceFeed.js';
 import { CommandService } from './commands/service.js';
 import { privateClientFromEnv } from './exchange/private.js';
 import { AlertBus } from './alerts.js';
@@ -44,9 +49,26 @@ import type { EnvName } from './config.js';
 
 assertConfig();
 
+/**
+ * One limiter per host: a prod IP ban must never block demo orders.
+ * The bucket keeps this process at ≤50% of Binance's 2400 weight/min.
+ */
+const limiters: Record<EnvName, BinanceLimiter> = {
+  prod: new BinanceLimiter({
+    weightPerMinute: config.binance.weightPerMinute,
+    maxRequestsPerSecond: config.binance.maxRequestsPerSecond,
+    onBan: (until) => { void saveRateBan('prod', until); }
+  }),
+  demo: new BinanceLimiter({
+    weightPerMinute: config.binance.weightPerMinute,
+    maxRequestsPerSecond: config.binance.maxRequestsPerSecond,
+    onBan: (until) => { void saveRateBan('demo', until); }
+  })
+};
+
 const clients = {
-  [config.dataEnv]: clientFor(config.dataEnv),
-  [config.execEnv]: clientFor(config.execEnv)
+  [config.dataEnv]: clientFor(config.dataEnv, { limiter: limiters[config.dataEnv] }),
+  [config.execEnv]: clientFor(config.execEnv, { limiter: limiters[config.execEnv] })
 } as Record<EnvName, ReturnType<typeof clientFor>>;
 
 const slowClock = new SlowClock();
@@ -80,8 +102,27 @@ const factPackService = new FactPackService({
 });
 
 const plans = new PlanStore(true);
-const scanner = new UniverseScanner(clients[config.dataEnv]);
-const privateClient = privateClientFromEnv();
+const candleService = new CandleService({ client: clients[config.dataEnv], env: config.dataEnv });
+const scanner = new UniverseScanner(clients[config.dataEnv], Date.now, candleService);
+const scanService = new ScanService({
+  universe: universeService,
+  scanner,
+  execEnv: config.execEnv,
+  intervalMs: config.scan.enabled ? config.scan.intervalMs : 0,
+  cacheTtlMs: config.scan.cacheMs,
+  limit: config.scan.limit,
+  defaultHours: config.scan.hours,
+  concurrency: config.scan.concurrency,
+  requestGapMs: config.scan.requestGapMs,
+  onResult: (rows, hours, at) => {
+    breadthStore.record(rows, hours, at);
+    slowClock.bump();
+  }
+});
+const privateClient = privateClientFromEnv(limiters[config.execEnv]);
+const priceFeed = config.streamWsEnabled && config.dataEnv === 'prod'
+  ? new PriceFeed({ baseUrl: config.binance.wsUrl })
+  : null;
 const alerts = new AlertBus();
 const killSwitch = new KillSwitch();
 const detector = new DetectorService({ client: clients[config.dataEnv], factPack: factPackService });
@@ -144,7 +185,8 @@ const aiReview = async (pack: Parameters<typeof runAiReview>[0]['pack'], planRes
   pack,
   planResult,
   analystProvider: providerFromEnv('analyst'),
-  criticProvider: providerFromEnv('critic')
+  criticProvider: providerFromEnv('critic'),
+  timeoutMs: config.ai.timeoutMs
 });
 const commandService = new CommandService({
   universe: universeService,
@@ -172,6 +214,7 @@ const askService = new AskService({
   factPack: factPackService,
   plans,
   scanner,
+  scan: scanService,
   aiReview,
   positions: readPositions,
   journal,
@@ -183,6 +226,7 @@ const executeService = new ExecuteService(askService, {
   factPack: factPackService,
   plans,
   scanner,
+  scan: scanService,
   aiReview,
   positions: readPositions,
   journal,
@@ -203,8 +247,15 @@ const streamHub = new StreamHub({
   alerts,
   killSwitch,
   slowClock,
+  scan: () => scanService.view(),
+  prices: priceFeed
+    ? { get: (symbol) => priceFeed.get(symbol), watch: (symbols) => priceFeed.watch(symbols) }
+    : undefined,
+  restFallbackMs: priceFeed ? 3_000 : 0,
+  positionsPollMs: config.positionsPollMs,
   tickMs: config.streamTickMs
 });
+scanService.subscribe((event) => streamHub.publish({ type: 'scan', data: event.view }));
 const chatLimiter = new RateLimiter(30, 60_000);
 
 const summarize = (snapshot: UniverseSnapshot) => ({
@@ -389,9 +440,12 @@ app.get('/api/scan', async (request) => {
   const limit = Math.max(1, Math.min(1000, Number(query.limit ?? 600) || 600));
   const rows = Math.max(1, Math.min(300, Number(query.rows ?? 120) || 120));
   const hours = Math.max(1, Math.min(48, Number(query.hours ?? 8) || 8));
-  const refresh = query.refresh === '1' ? ' --refresh' : '';
-  return commandService.execute(`/allsymbol --limit=${limit} --rows=${rows} --hours=${hours}${refresh}`);
+  // Non-blocking: returns the last result immediately and refreshes in the
+  // background, while progress streams over /api/stream as `scan` events.
+  return scanService.query({ hours, limit, refresh: query.refresh === '1', rowLimit: rows });
 });
+
+app.get('/api/scan/status', async () => ({ at: Date.now(), ...scanService.view() }));
 
 app.get('/api/candles/:symbol', async (request, reply) => {
   const { symbol } = request.params as { symbol: string };
@@ -506,7 +560,14 @@ app.get('/api/ops/monitor', async () => ({
   killSwitch: killSwitch.status(),
   monitor: monitor?.status() ?? null,
   states: monitor?.snapshot() ?? [],
-  plans: plans.list().filter((plan) => plan.status === 'ENTERED_LIVE' || plan.status === 'ENTERED_PAPER').length
+  plans: plans.list().filter((plan) => plan.status === 'ENTERED_LIVE' || plan.status === 'ENTERED_PAPER').length,
+  rate: {
+    prod: limiters.prod.status(),
+    demo: limiters.demo.status()
+  },
+  stream: {
+    ws: priceFeed?.status() ?? null
+  }
 }));
 
 app.post('/api/ops/kill-switch', async (request, reply) => {
@@ -579,6 +640,7 @@ app.get('/api/stream', async (request, reply) => {
     dataEnv: config.dataEnv,
     execEnv: config.execEnv,
     killSwitch: killSwitch.status(),
+    scan: scanService.view(),
     tickMs: config.streamTickMs
   });
   const unsubscribe = streamHub.subscribe((event) => send(event.type, event.data));
@@ -620,6 +682,19 @@ if (existsSync(indexFile)) {
 
 async function main(): Promise<void> {
   await runMigrations();
+
+  // A persisted 418 ban must block requests before any scanner/news/universe work.
+  const [prodBan, demoBan] = await Promise.all([loadRateBan('prod'), loadRateBan('demo')]);
+  const now = Date.now();
+  if (prodBan > now) limiters.prod.setBan(prodBan);
+  if (demoBan > now) limiters.demo.setBan(demoBan);
+  if (prodBan > now || demoBan > now) {
+    logger.warn('binance_ban_restored', {
+      prod: prodBan > now ? new Date(prodBan).toISOString() : null,
+      demo: demoBan > now ? new Date(demoBan).toISOString() : null
+    });
+  }
+
   await app.listen({ host: config.host, port: config.port });
 
   logger.info('server_started', {
@@ -646,6 +721,11 @@ async function main(): Promise<void> {
   streamHub.start();
   logger.info('stream_started', { tickMs: config.streamTickMs });
 
+  priceFeed?.start(['BTCUSDT', 'ETHUSDT']);
+  if (priceFeed) logger.info('price_feed_started', { status: priceFeed.status() });
+
+  if (config.scan.enabled && config.scan.intervalMs > 0) scanService.start();
+
   if (config.isProd && !config.controlToken) {
     app.log.warn('CONTROL_TOKEN is empty; API is unprotected');
   }
@@ -654,6 +734,8 @@ async function main(): Promise<void> {
 const shutdown = async (signal: string): Promise<void> => {
   monitor?.stop();
   streamHub.stop();
+  scanService.stop();
+  priceFeed?.stop();
   clearInterval(newsTimer);
   app.log.info({ signal }, 'shutting down');
   await app.close();

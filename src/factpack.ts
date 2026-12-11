@@ -383,14 +383,18 @@ export class FactPackService {
         : Promise.resolve(null)
     ]);
 
+    // Sources are fetched in parallel; their exchange timestamps are generated
+    // before the responses arrive. Using the pre-fetch `now` here makes fresh
+    // depth/funding look like "future" data and invents a fake clock skew.
+    const builtAt = this.now();
     const meta = snapshot.entries.find((entry) => entry.symbol === symbol) ?? null;
     const book = pick(bookRaw as BookTicker | BookTicker[]);
     if (!book) throw new Error(`không có book ticker cho ${symbol}`);
-    const toBars = (rows: Array<Array<string | number>>) => closedBars(rows.map(parseKline), now);
+    const toBars = (rows: Array<Array<string | number>>) => closedBars(rows.map(parseKline), builtAt);
     const serverSkewMs = this.options.serverSkewMs
-      ?? (serverTime ? now - Number(serverTime.serverTime) : undefined);
+      ?? (serverTime ? builtAt - Number(serverTime.serverTime) : undefined);
     const newsStatus: NewsStatus = this.options.news?.status?.() ?? 'unknown';
-    const newsRisk = this.options.news ? this.options.news.isRisk(now) : true;
+    const newsRisk = this.options.news ? this.options.news.isRisk(builtAt) : true;
     const newsItems = this.options.news?.snapshot?.() ?? [];
     const recentJournal = this.options.journal
       ? (await this.options.journal.list({ symbol, limit: 5 }).catch(() => []))
@@ -402,13 +406,13 @@ export class FactPackService {
       class: meta?.contractType === 'TRADIFI_PERPETUAL' ? 'tradfi' : 'crypto',
       dataEnv: this.options.dataEnv,
       execEnv: this.options.execEnv,
-      now,
+      now: builtAt,
       bars: { m15: toBars(k15), h1: toBars(k1), h4: toBars(k4), d1: toBars(k1d) },
       book: { bid: Number(book.bidPrice), ask: Number(book.askPrice) },
       derivatives,
       depth: depth as Depth,
       correlation,
-      session: this.calendar.at(now),
+      session: this.calendar.at(builtAt),
       contract: meta
         ? {
             tickSize: meta.filters.tickSize,
@@ -430,10 +434,10 @@ export class FactPackService {
       // the snapshot was taken. The bucket boundary is routinely 1-5 minutes old,
       // so using it as freshness would mark ~80% of fresh packs as stale_oi.
       // The OI response was fetched in this batch, so its asOf is the fetch time.
-      asOf: { oi: now }
+      asOf: { oi: builtAt }
     });
 
-    this.cache.set(key, { at: now, pack });
+    this.cache.set(key, { at: builtAt, pack });
     this.options.slowClock?.bump();
     logger.info('fact_pack_built', {
       symbol, dataEnv: pack.dataEnv, execEnv: pack.execEnv,

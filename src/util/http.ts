@@ -1,3 +1,5 @@
+import type { BinanceLimiter } from './binanceLimiter.js';
+
 export interface FetchJsonOptions {
   timeoutMs?: number;
   retries?: number;
@@ -9,6 +11,8 @@ export interface FetchJsonOptions {
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
   breaker?: CircuitBreaker;
+  /** Weight-aware limiter: records 418 bans and pauses on 429. */
+  limiter?: BinanceLimiter;
 }
 
 export class BinanceApiError extends Error {
@@ -34,6 +38,12 @@ const FRIENDLY: Record<number, string> = {
 
 const defaultSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Binance 418 bodies contain "banned until <epoch ms>". */
+const bannedUntil = (message: string): number => {
+  const match = message.match(/banned until\s+(\d{10,})/i);
+  return match ? Number(match[1]) : 0;
+};
+
 function parseBody(text: string): unknown {
   try { return JSON.parse(text); } catch { return text; }
 }
@@ -49,7 +59,8 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
     body,
     fetchImpl = fetch,
     sleep = defaultSleep,
-    breaker
+    breaker,
+    limiter
   } = options;
 
   if (breaker && !breaker.canPass()) {
@@ -66,10 +77,27 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
         signal: AbortSignal.timeout(timeoutMs)
       });
 
-      if (response.status === 429 || response.status === 418) {
+      if (response.status === 418) {
+        // IP ban (418): retrying only extends the ban and hangs the caller for
+        // minutes. Fail fast with Binance's own message (it contains the
+        // "banned until" timestamp) so the UI can show it.
+        const text = await response.text().catch(() => '');
+        const parsed = parseBody(text) as { code?: number; msg?: string } | null;
+        const message = parsed && typeof parsed === 'object' && parsed.msg
+          ? parsed.msg
+          : 'IP bị Binance tạm chặn (418)';
+        limiter?.recordBan(bannedUntil(message));
+        throw new BinanceApiError(message, Number(parsed?.code ?? -1003), 418, false);
+      }
+
+      if (response.status === 429) {
         const retryAfter = Number(response.headers.get('retry-after'));
-        const wait = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : baseDelayMs * 2 ** attempt;
-        lastError = new BinanceApiError(`rate limit ${response.status}`, -1003, response.status, true);
+        // Cap the wait: an unbounded Retry-After can stall a scan for minutes.
+        const wait = Number.isFinite(retryAfter) && retryAfter > 0
+          ? Math.min(retryAfter * 1000, 30_000)
+          : baseDelayMs * 2 ** attempt;
+        limiter?.pause(wait);
+        lastError = new BinanceApiError(`rate limit 429`, -1003, 429, true);
         if (attempt < retries) { await sleep(wait); continue; }
         throw lastError;
       }

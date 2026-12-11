@@ -1,3 +1,5 @@
+import type { ScanView } from './stream';
+
 export type PageId =
   | 'overview'
   | 'scan'
@@ -8,6 +10,7 @@ export type PageId =
   | 'ops'
   | 'settings'
   | 'copilot';
+
 
 export interface HealthResponse {
   ok: boolean;
@@ -61,7 +64,7 @@ export interface ScanResponse {
   ok: boolean;
   reply: string;
   data?: {
-    asOf?: number;
+    asOf?: number | null;
     stale?: boolean;
     hours?: number;
     gateCount?: number;
@@ -71,6 +74,9 @@ export interface ScanResponse {
     limit?: number;
     total?: number;
     rows: ScanRow[];
+    running?: boolean;
+    progress?: ScanView;
+    error?: string | null;
   };
 }
 
@@ -319,6 +325,26 @@ export interface AnalyticsResponse {
   byPlaybook: Array<{ key: string; metrics: Metrics }>;
 }
 
+export interface RateLimitStatus {
+  weightPerMinute: number;
+  maxRequestsPerSecond: number;
+  tokens: number;
+  queued: number;
+  banUntil: number | null;
+  pauseUntil: number | null;
+  requestsLastSecond: number;
+}
+
+export interface StreamFeedStatus {
+  enabled: boolean;
+  connected: boolean;
+  symbols: number;
+  quotes: number;
+  lastMessageAt: number;
+  reconnects: number;
+  lastError: string;
+}
+
 export interface MonitorResponse {
   at: number;
   killSwitch: { enabled: boolean; reason: string };
@@ -333,6 +359,8 @@ export interface MonitorResponse {
     lastReason: string;
   }>;
   plans: number;
+  rate?: { prod: RateLimitStatus; demo: RateLimitStatus };
+  stream?: { ws: StreamFeedStatus | null };
 }
 
 export interface AiMetricsResponse {

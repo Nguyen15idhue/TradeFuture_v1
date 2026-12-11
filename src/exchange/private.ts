@@ -1,6 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { baseUrl, config } from '../config.js';
 import { fetchJson } from '../util/http.js';
+import type { BinanceLimiter } from '../util/binanceLimiter.js';
 
 export interface BalanceRow {
   asset: string;
@@ -100,17 +101,36 @@ export interface PrivateClientOptions {
   apiSecret: string;
   fetchImpl?: typeof fetch;
   now?: () => number;
+  limiter?: BinanceLimiter;
 }
+
+const privateWeight = (method: string, path: string, params: Record<string, QueryValue>): number => {
+  switch (path) {
+    case '/fapi/v2/positionRisk':
+    case '/fapi/v2/balance':
+      return 5;
+    case '/fapi/v1/openOrders':
+      return params.symbol ? 1 : 40;
+    case '/fapi/v1/openAlgoOrders':
+      return 1;
+    default:
+      return 1;
+  }
+};
 
 export function createPrivateClient(options: PrivateClientOptions): PrivateClient {
   const root = options.baseUrl.replace(/\/+$/, '');
   const now = options.now ?? Date.now;
   const call = async <T>(method: 'GET' | 'POST' | 'DELETE', path: string, params: Record<string, QueryValue> = {}): Promise<T> => {
+    if (options.limiter) {
+      await options.limiter.acquire(privateWeight(method, path, params), method === 'GET' ? 'normal' : 'high');
+    }
     const query = signQuery(options.apiSecret, params, now());
     return fetchJson<T>(`${root}${path}?${query}`, {
       method,
       headers: { 'X-MBX-APIKEY': options.apiKey },
       fetchImpl: options.fetchImpl,
+      limiter: options.limiter,
       // Never retry order/cancel writes: a retried POST can duplicate an order.
       retries: method === 'GET' ? 3 : 0
     });
@@ -198,9 +218,9 @@ export function createPrivateClient(options: PrivateClientOptions): PrivateClien
   };
 }
 
-export function privateClientFromEnv(): PrivateClient | null {
+export function privateClientFromEnv(limiter?: BinanceLimiter): PrivateClient | null {
   const apiKey = config.binance.apiKey;
   const apiSecret = config.binance.apiSecret;
   if (!apiKey || !apiSecret) return null;
-  return createPrivateClient({ baseUrl: baseUrl(config.execEnv), apiKey, apiSecret });
+  return createPrivateClient({ baseUrl: baseUrl(config.execEnv), apiKey, apiSecret, limiter });
 }

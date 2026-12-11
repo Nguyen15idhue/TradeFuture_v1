@@ -1,6 +1,7 @@
 import type { BinanceClient } from './binance.js';
 import type { PrivateClient, PositionRow } from './exchange/private.js';
 import type { PlanStore } from './commands/planStore.js';
+import type { ScanView } from './commands/scanService.js';
 import type { Alert, AlertBus } from './alerts.js';
 import type { KillSwitch } from './execution/killSwitch.js';
 import type { SlowClock } from './slowClock.js';
@@ -20,6 +21,7 @@ export interface StreamSnapshot {
   watchlist: StreamPrice[];
   positions: PositionRow[];
   alerts: Alert[];
+  scan: ScanView | null;
   slowVersion: number;
   killSwitch: { enabled: boolean; reason: string };
 }
@@ -27,7 +29,8 @@ export interface StreamSnapshot {
 export type StreamEvent =
   | { type: 'snapshot'; data: StreamSnapshot }
   | { type: 'heartbeat'; data: { ts: number; sourceTs: StreamSnapshot['sourceTs']; slowVersion: number; killSwitch: StreamSnapshot['killSwitch'] } }
-  | { type: 'alert'; data: Alert };
+  | { type: 'alert'; data: Alert }
+  | { type: 'scan'; data: ScanView };
 
 export interface StreamHubDeps {
   dataClient: BinanceClient;
@@ -36,6 +39,17 @@ export interface StreamHubDeps {
   alerts: AlertBus;
   killSwitch: KillSwitch;
   slowClock: SlowClock;
+  /** Current scan state, included in every snapshot for late joiners. */
+  scan?: () => ScanView | null;
+  /** WebSocket price cache; when absent or stale, tick falls back to REST. */
+  prices?: {
+    get(symbol: string): StreamPrice | null;
+    watch?(symbols: string[]): void;
+  };
+  /** Throttle REST bookTicker fallback while the WS feed is down (0 = every tick). */
+  restFallbackMs?: number;
+  /** Poll positions at most this often (0 = every tick). */
+  positionsPollMs?: number;
   tickMs?: number;
   now?: () => number;
   /** Extra symbols the UI wants realtime (e.g. the symbol currently open). */
@@ -59,17 +73,25 @@ export class StreamHub {
   private readonly now: () => number;
   private readonly tickMs: number;
   private readonly snapshotEvery: number;
+  private readonly restFallbackMs: number;
+  private readonly positionsPollMs: number;
   private timer: NodeJS.Timeout | null = null;
   private unsubscribeAlerts: (() => void) | null = null;
   private lastHash = '';
   private lastTickAt = 0;
   private tickCount = 0;
   private lastLogAt = 0;
+  private lastPositions: PositionRow[] = [];
+  private lastPositionsAt = 0;
+  private readonly fallbackAt = new Map<string, number>();
+  private readonly lastBooks = new Map<string, StreamPrice>();
 
   constructor(private readonly deps: StreamHubDeps) {
     this.now = deps.now ?? Date.now;
     this.tickMs = Math.max(250, deps.tickMs ?? 1000);
     this.snapshotEvery = Math.max(1, deps.snapshotEvery ?? 5);
+    this.restFallbackMs = Math.max(0, deps.restFallbackMs ?? 0);
+    this.positionsPollMs = Math.max(0, deps.positionsPollMs ?? 0);
   }
 
   start(): void {
@@ -95,6 +117,11 @@ export class StreamHub {
     return () => this.subscribers.delete(listener);
   }
 
+  /** Push an out-of-band event (e.g. live scan progress) to every subscriber. */
+  publish(event: StreamEvent): void {
+    this.emit(event);
+  }
+
   status(): { running: boolean; lastTickAt: number; subscribers: number; tickMs: number } {
     return { running: Boolean(this.timer), lastTickAt: this.lastTickAt, subscribers: this.subscribers.size, tickMs: this.tickMs };
   }
@@ -112,9 +139,17 @@ export class StreamHub {
       return { sent: 'none', subscribers: 0, symbols: 0 };
     }
 
-    const positions = this.deps.privateClient
-      ? await this.deps.privateClient.getPositions().catch(() => [])
-      : [];
+    const pollPositions = Boolean(this.deps.privateClient)
+      && (this.positionsPollMs <= 0 || started - this.lastPositionsAt >= this.positionsPollMs);
+    const positions = pollPositions
+      ? (this.deps.privateClient
+        ? await this.deps.privateClient.getPositions().catch(() => this.lastPositions)
+        : [])
+      : this.lastPositions;
+    if (pollPositions) {
+      this.lastPositions = positions;
+      this.lastPositionsAt = started;
+    }
     const symbols = new Set<string>(['BTCUSDT', 'ETHUSDT']);
     for (const plan of this.deps.plans.list()) {
       if (plan.status === 'ENTERED_LIVE' || plan.status === 'ENTERED_PAPER') symbols.add(plan.plan.symbol);
@@ -122,29 +157,44 @@ export class StreamHub {
     for (const position of positions) symbols.add(position.symbol);
     for (const symbol of this.deps.extraSymbols?.() ?? []) symbols.add(symbol.toUpperCase());
 
+    this.deps.prices?.watch?.([...symbols]);
     const books = await Promise.all([...symbols].map(async (symbol) => {
+      const quote = this.deps.prices?.get(symbol);
+      if (quote && started - quote.ts <= 15_000) {
+        return { symbol, bid: quote.bid, ask: quote.ask, last: quote.last, ts: quote.ts } satisfies StreamPrice;
+      }
+      // WS missing/stale: keep the last REST quote, refresh at most every N ms.
+      const lastFallback = this.fallbackAt.get(symbol) ?? 0;
+      if (this.restFallbackMs > 0 && started - lastFallback < this.restFallbackMs) {
+        return this.lastBooks.get(symbol) ?? null;
+      }
+      this.fallbackAt.set(symbol, started);
       try {
         const raw = await this.deps.dataClient.getBookTicker(symbol);
         const row = Array.isArray(raw) ? raw[0] : raw;
-        if (!row) return null;
+        if (!row) return this.lastBooks.get(symbol) ?? null;
         const bid = num(row.bidPrice);
         const ask = num(row.askPrice);
-        if (!(bid > 0) || !(ask > 0)) return null;
-        return { symbol, bid, ask, last: (bid + ask) / 2, ts: started } satisfies StreamPrice;
+        if (!(bid > 0) || !(ask > 0)) return this.lastBooks.get(symbol) ?? null;
+        const price = { symbol, bid, ask, last: (bid + ask) / 2, ts: started } satisfies StreamPrice;
+        this.lastBooks.set(symbol, price);
+        return price;
       } catch {
-        return null;
+        return this.lastBooks.get(symbol) ?? null;
       }
     }));
     const watchlist = books.filter((row): row is StreamPrice => row !== null);
     const alerts = this.deps.alerts.recentAlerts(20);
     const killSwitch = this.deps.killSwitch.status();
-    const sourceTs = { price: started, positions: started, alerts: alerts[0]?.ts ?? started };
+    const scan = this.deps.scan?.() ?? null;
+    const sourceTs = { price: started, positions: this.lastPositionsAt || started, alerts: alerts[0]?.ts ?? started };
     const snapshot: StreamSnapshot = {
       ts: started,
       sourceTs,
       watchlist,
       positions,
       alerts,
+      scan,
       slowVersion: this.deps.slowClock.value(),
       killSwitch
     };
@@ -152,6 +202,7 @@ export class StreamHub {
     const hash = JSON.stringify({
       watchlist: watchlist.map((row) => [row.symbol, row.bid, row.ask]),
       positions: positions.map((row) => [row.symbol, row.positionAmt, row.markPrice, row.unRealizedProfit]),
+      scan: scan ? [scan.phase, scan.scanned, scan.finishedAt] : null,
       slowVersion: snapshot.slowVersion,
       killSwitch
     });

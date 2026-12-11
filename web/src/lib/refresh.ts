@@ -2,7 +2,19 @@
  * F-04: one tiny invalidation bus shared by pages.
  * SSE events call invalidate(); each page subscribes only to the keys it owns.
  */
+import { cacheClear } from './cache';
+
 export type RefreshKey = 'overview' | 'scan' | 'positions' | 'journal' | 'ops' | 'ticket' | 'symbol';
+
+const CACHE_KEYS: Record<RefreshKey, string[]> = {
+  overview: ['overview:*', 'scan:*', 'status', 'risk', 'alerts:*', 'analytics'],
+  scan: ['scan:*'],
+  positions: ['status', 'risk', 'alerts:*'],
+  journal: ['journal:*', 'analytics'],
+  ops: ['ops:*', 'alerts:*'],
+  ticket: ['plan:*'],
+  symbol: ['fact:*', 'plan:*']
+};
 
 const listeners = new Map<RefreshKey, Set<() => void>>();
 
@@ -31,6 +43,7 @@ export function onRefresh(keys: RefreshKey | RefreshKey[], handler: () => void):
 export function invalidate(keys: RefreshKey | RefreshKey[]): void {
   const list = Array.isArray(keys) ? keys : [keys];
   for (const key of list) {
+    for (const cacheKey of CACHE_KEYS[key]) cacheClear(cacheKey);
     const set = listeners.get(key);
     if (!set) continue;
     for (const handler of [...set]) {

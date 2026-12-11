@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
+  import { cachedApi } from '../lib/cache';
   import { invalidate, onRefresh } from '../lib/refresh';
   import { clock, duration, money, pct } from '../lib/format';
   import type { Navigate } from '../lib/nav';
@@ -48,16 +49,19 @@
   const killOn = $derived(monitor?.killSwitch.enabled ?? false);
   const monitorRunning = $derived(monitor?.monitor?.running ?? false);
   const armedLeft = $derived(Math.max(0, Math.ceil((armedUntil - now) / 1000)));
+  const rateProd = $derived(monitor?.rate?.prod ?? null);
+  const rateDemo = $derived(monitor?.rate?.demo ?? null);
+  const ws = $derived(monitor?.stream?.ws ?? null);
 
   async function load(): Promise<void> {
     loading = true;
     error = '';
     const [healthResult, monitorResult, aiResult, diffResult, alertsResult] = await Promise.allSettled([
-      api<HealthResponse>('/api/health'),
-      api<MonitorResponse>('/api/ops/monitor'),
-      api<AiMetricsResponse>('/api/ops/ai-metrics'),
-      api<{ diff: Diff }>('/api/ops/env-diff'),
-      api<AlertsResponse>('/api/alerts?limit=20')
+      cachedApi<HealthResponse>('ops:health', 15_000, '/api/health'),
+      cachedApi<MonitorResponse>('ops:monitor', 5_000, '/api/ops/monitor'),
+      cachedApi<AiMetricsResponse>('ops:ai', 15_000, '/api/ops/ai-metrics'),
+      cachedApi<{ diff: Diff }>('ops:diff', 60_000, '/api/ops/env-diff'),
+      cachedApi<AlertsResponse>('alerts:20', 10_000, '/api/alerts?limit=20')
     ]);
     if (healthResult.status === 'fulfilled') health = healthResult.value;
     if (monitorResult.status === 'fulfilled') monitor = monitorResult.value;
@@ -192,6 +196,35 @@
           <div><dt>Tokens in</dt><dd>{ai.summary.tokensIn}</dd></div>
           <div><dt>Tokens out</dt><dd>{ai.summary.tokensOut}</dd></div>
         </dl>
+      {/if}
+    </section>
+
+    <section class="panel">
+      <div class="panel__head">
+        <h2 class="panel__title">Binance request budget</h2>
+        <span class="panel__meta">{ws ? `WS ${ws.connected ? 'live' : 'off'}` : 'WS tắt'}</span>
+      </div>
+      {#if !rateProd}
+        <div class="empty">Chưa có số liệu limiter.</div>
+      {:else}
+        <dl class="facts">
+          <div><dt>Prod weight/phút</dt><dd>{rateProd.weightPerMinute}</dd></div>
+          <div><dt>Prod token còn</dt><dd>{rateProd.tokens.toFixed(0)}</dd></div>
+          <div><dt>Prod req/s</dt><dd>{rateProd.requestsLastSecond}/{rateProd.maxRequestsPerSecond}</dd></div>
+          <div><dt>Prod queue</dt><dd>{rateProd.queued}</dd></div>
+          <div><dt>Demo token còn</dt><dd>{rateDemo ? rateDemo.tokens.toFixed(0) : '—'}</dd></div>
+          <div><dt>WS quote</dt><dd>{ws ? `${ws.quotes}/${ws.symbols}` : '—'}</dd></div>
+        </dl>
+        {#if rateProd.banUntil || rateDemo?.banUntil}
+          <div class="error-line" style="margin-top:10px">
+            Binance đang chặn IP
+            {#if rateProd.banUntil} · prod đến {clock(rateProd.banUntil)}{/if}
+            {#if rateDemo?.banUntil} · demo đến {clock(rateDemo.banUntil)}{/if}
+          </div>
+        {/if}
+        {#if ws && !ws.connected && ws.lastError}
+          <p class="help" style="margin-top:8px">WS: {ws.lastError} — giá sẽ fallback REST có giãn cách.</p>
+        {/if}
       {/if}
     </section>
 

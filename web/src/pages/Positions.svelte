@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
+  import { cachedApi } from '../lib/cache';
   import { invalidate, onRefresh } from '../lib/refresh';
   import { money, pct, price, signed } from '../lib/format';
   import Freshness from '../components/Freshness.svelte';
@@ -46,9 +47,9 @@
     loading = true;
     error = '';
     const [statusResult, alertsResult, monitorResult] = await Promise.allSettled([
-      api<StatusResponse>('/api/status'),
-      api<AlertsResponse>('/api/alerts?limit=10'),
-      api<MonitorResponse>('/api/ops/monitor')
+      cachedApi<StatusResponse>('status', 5_000, '/api/status'),
+      cachedApi<AlertsResponse>('alerts:10', 10_000, '/api/alerts?limit=10'),
+      cachedApi<MonitorResponse>('ops:monitor', 5_000, '/api/ops/monitor')
     ]);
     if (statusResult.status === 'fulfilled') {
       status = statusResult.value;

@@ -149,7 +149,12 @@ export class ExecuteService {
   async close(symbol: string): Promise<CommandResult> {
     if (!this.deps.privateClient) return { ok: false, code: 'EXCHANGE_UNAVAILABLE', reply: 'Thiếu API key để đóng vị thế.' };
     const result = await this.deps.privateClient.closeSymbol(symbol);
-    return { ok: true, reply: `Đóng ${symbol}: closed=${result.closed} algos=${result.cancelledAlgos}`, data: result };
+    return {
+      ok: result.closed,
+      code: result.closed ? undefined : 'NO_POSITION',
+      reply: `Đóng ${symbol}: closed=${result.closed} algos=${result.cancelledAlgos}`,
+      data: result
+    };
   }
 
   status(): Promise<CommandResult> {

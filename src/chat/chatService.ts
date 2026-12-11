@@ -135,10 +135,18 @@ export class ChatService {
       return { mode: 'execute', action: claim.draft.action, draftId, ok: true, reply: claim.draft.reply ?? 'Draft đã được xác nhận trước đó.', data: claim.draft.result };
     }
     const draft = claim.draft;
-    const result = draft.action === 'close'
-      ? await this.execute.close(draft.preview.symbol ?? '')
-      : await this.execute.enter(draft.preview.planId ?? '');
-    this.drafts.finish(draft.id, result.reply, result.data);
+    let result: CommandResult;
+    try {
+      result = draft.action === 'close'
+        ? await this.execute.close(draft.preview.symbol ?? '')
+        : await this.execute.enter(draft.preview.planId ?? '');
+    } catch (error) {
+      // Never leave a draft stuck in `executing`: release it so the user can retry.
+      const reply = `Thực thi thất bại: ${error instanceof Error ? error.message : 'unknown'}`;
+      this.drafts.finish(draft.id, reply, null, false);
+      return { mode: 'execute', action: draft.action, draftId, ok: false, code: 'EXECUTION_ERROR', reply };
+    }
+    this.drafts.finish(draft.id, result.reply, result.data, result.ok);
     return { mode: 'execute', action: draft.action, draftId, ok: result.ok, code: result.code, reply: result.reply, data: result.data };
   }
 

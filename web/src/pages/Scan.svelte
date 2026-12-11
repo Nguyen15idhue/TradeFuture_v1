@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
   import { onRefresh } from '../lib/refresh';
+  import { subscribeStream, type ScanView } from '../lib/stream';
   import { compact, money, pct, signedPct } from '../lib/format';
   import Freshness from '../components/Freshness.svelte';
   import type { Navigate } from '../lib/nav';
@@ -31,6 +32,11 @@
   let sortDir = $state<1 | -1>(-1);
   let visible = $state(80);
   let hours = $state(8);
+  let progress = $state<ScanView | null>(null);
+
+  const running = $derived(progress?.phase === 'running');
+  const scanPct = $derived(progress && progress.total > 0 ? Math.min(100, Math.round((progress.scanned / progress.total) * 100)) : 0);
+  const etaSec = $derived(progress?.etaMs ? Math.max(0, Math.ceil(progress.etaMs / 1000)) : null);
 
   $effect(() => {
     version;
@@ -38,7 +44,16 @@
     void load(false);
   });
 
-  onMount(() => onRefresh('scan', () => void load(false)));
+  onMount(() => {
+    const offRefresh = onRefresh('scan', () => void load(false));
+    const offStream = subscribeStream((message) => {
+      if (message.type !== 'scan') return;
+      const next = message.data as ScanView;
+      progress = next;
+      if (next.phase === 'done' && next.hours === hours) void load(false);
+    });
+    return () => { offRefresh(); offStream(); };
+  });
 
   const filtered = $derived.by(() => {
     const text = query.trim().toUpperCase();
@@ -65,11 +80,15 @@
     loading = true;
     error = '';
     try {
+      // The endpoint answers immediately from cache (or empty while the first
+      // sweep runs) and pushes progress over SSE; it never blocks the page.
       const result = await api<ScanResponse>(`/api/scan?limit=1000&rows=300&hours=${hours}${refresh ? '&refresh=1' : ''}`);
       rows = result.data?.rows ?? [];
       scanned = result.data?.scanned ?? 0;
-      universeTotal = result.data?.total ?? result.data?.universe?.total ?? scanned;
-      at = result.data?.asOf ?? Date.now();
+      universeTotal = result.data?.universe?.total ?? result.data?.total ?? scanned;
+      at = result.data?.asOf ?? 0;
+      if (result.data?.progress) progress = result.data.progress;
+      if (result.data?.error) error = result.data.error;
       visible = 80;
     } catch (err) {
       error = `Không quét được universe: ${String(err)}`;
@@ -98,12 +117,16 @@
       {hours}h
       <span class="sep">·</span>
       {strongCount} đạt ≥6/7
+      {#if running}
+        <span class="sep">·</span>
+        <span class="mono">{progress?.scanned ?? 0}/{progress?.total || '…'}</span> đang quét
+      {/if}
       {#if at}<span class="sep">·</span> <Freshness asOf={at} label="quét" />{/if}
     </p>
   </div>
   <div class="page-head__actions">
-    <button class="btn btn--primary" onclick={() => void load(true)} disabled={loading}>
-      <Icon name="refresh" size={15} /> Quét lại
+    <button class="btn btn--primary" onclick={() => void load(true)} disabled={loading || running}>
+      <Icon name="refresh" size={15} /> {running ? 'Đang quét…' : 'Quét lại'}
     </button>
   </div>
 </div>
@@ -136,7 +159,7 @@
 
 <p class="count-line">
   Hiển thị <strong>{shown.length}</strong> / {filtered.length} symbol{filtered.length !== rows.length ? ` (lọc từ ${rows.length})` : ''}
-  {#if loading}<span class="faint"> · lần quét đầu có thể mất ~10 giây</span>{/if}
+  {#if loading && rows.length === 0 && !running}<span class="faint"> · đang tải kết quả quét</span>{/if}
 </p>
 <p class="help" style="margin:-6px 0 12px">
   Điểm gate là pre-filter nhanh. Plan thật vẫn có thể NO_TRADE vì reach, spread hoặc depth — bấm “Mở” để đánh giá.
@@ -146,15 +169,40 @@
   <div class="error-line" style="margin-bottom:14px">{error}</div>
 {/if}
 
+{#if running && progress}
+  <section class="panel" style="padding:12px;margin-bottom:14px">
+    <div class="panel__head" style="margin-bottom:8px">
+      <h2 class="panel__title">Đang quét {progress.hours}h · {progress.scanned}/{progress.total || '…'}</h2>
+      <span class="panel__meta mono">
+        {scanPct}%{#if progress.ratePerSec > 0} · {progress.ratePerSec}/s{/if}{#if etaSec !== null} · còn ~{etaSec}s{/if}{#if progress.failed > 0} · {progress.failed} lỗi{/if}
+      </span>
+    </div>
+    <div class="track" role="progressbar" aria-valuenow={scanPct} aria-valuemin="0" aria-valuemax="100">
+      <div class="track__fill" style={`width:${scanPct}%`}></div>
+    </div>
+    <p class="help mono" style="margin:8px 0 0;min-height:18px">
+      {progress.lastBatch.length
+        ? progress.lastBatch.map((row) => `${row.symbol} ${row.pass}/7`).join(' · ')
+        : 'đang lấy nến…'}
+    </p>
+  </section>
+{/if}
+
 <section class="panel" style="padding:6px 12px 12px">
   {#if loading && rows.length === 0}
     {#each Array.from({ length: 8 }) as _}
       <span class="skeleton skeleton--row" style="display:block"></span>
     {/each}
   {:else if filtered.length === 0}
-    <div class="empty" style="margin-top:10px">
-      Không có symbol khớp bộ lọc. Bỏ lọc “Chỉ ≥6/7” hoặc đổi hướng.
-    </div>
+    {#if running}
+      <div class="empty" style="margin-top:10px">
+        Đang quét {progress?.scanned ?? 0}/{progress?.total || '…'} symbol — kết quả sẽ hiện khi lượt quét xong.
+      </div>
+    {:else}
+      <div class="empty" style="margin-top:10px">
+        Không có symbol khớp bộ lọc. Bỏ lọc “Chỉ ≥6/7” hoặc đổi hướng.
+      </div>
+    {/if}
   {:else}
     <div class="desktop-only">
       <div class="table-wrap">

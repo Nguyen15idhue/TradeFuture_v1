@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
+  import { cachedApi } from '../lib/cache';
   import { onRefresh } from '../lib/refresh';
   import { compact, money, pct, price, signedPct } from '../lib/format';
   import Freshness from '../components/Freshness.svelte';
@@ -51,8 +52,8 @@
     plan = null;
     planError = '';
     const [packResult, candleResult] = await Promise.allSettled([
-      api<FactPackView>(`/api/fact/${symbol}`),
-      api<CandlesResponse>(`/api/candles/${symbol}?interval=1h&limit=160`)
+      cachedApi<FactPackView>(`fact:${symbol}`, 15_000, `/api/fact/${symbol}`),
+      cachedApi<CandlesResponse>(`candles:${symbol}`, 60_000, `/api/candles/${symbol}?interval=1h&limit=160`)
     ]);
     if (packResult.status === 'fulfilled') pack = packResult.value;
     else error = `Không lấy được fact pack ${symbol}.`;
