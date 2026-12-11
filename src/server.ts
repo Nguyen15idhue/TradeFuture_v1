@@ -204,13 +204,15 @@ const execPrice = async (symbol: string, side: 1 | -1): Promise<number | null> =
   const value = side === 1 ? Number(row.askPrice) : Number(row.bidPrice);
   return Number.isFinite(value) && value > 0 ? value : null;
 };
-const aiReview = async (pack: Parameters<typeof runAiReview>[0]['pack'], planResult: Parameters<typeof runAiReview>[0]['planResult']) => runAiReview({
-  pack,
-  planResult,
-  analystProvider: providerFromEnv('analyst'),
-  criticProvider: providerFromEnv('critic'),
-  timeoutMs: config.ai.timeoutMs
-});
+const aiReview = config.ai.reviewEnabled
+  ? async (pack: Parameters<typeof runAiReview>[0]['pack'], planResult: Parameters<typeof runAiReview>[0]['planResult']) => runAiReview({
+      pack,
+      planResult,
+      analystProvider: providerFromEnv('analyst'),
+      criticProvider: providerFromEnv('critic'),
+      timeoutMs: config.ai.timeoutMs
+    })
+  : undefined;
 const commandService = new CommandService({
   universe: universeService,
   factPack: factPackService,

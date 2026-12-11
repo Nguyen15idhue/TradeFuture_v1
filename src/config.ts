@@ -117,7 +117,9 @@ export const config = {
     dailyBudgetUsd: decimal('AI_DAILY_BUDGET_USD', 5),
     /** Chat agent loop: model chooses tools, code executes them. */
     agentModel: text('AI_MODEL_AGENT', 'opencode-go/deepseek-v4.1-flash'),
-    agentMaxSteps: integer('AGENT_MAX_STEPS', 10)
+    agentMaxSteps: integer('AGENT_MAX_STEPS', 10),
+    /** When false, plans use gates/risk only (no analyst/critic). */
+    reviewEnabled: boolean('AI_REVIEW_ENABLED', true)
   },
   news: {
     rssUrl: text('NEWS_RSS_URL'),
