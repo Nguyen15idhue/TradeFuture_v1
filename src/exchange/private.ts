@@ -1,6 +1,6 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { baseUrl, config } from '../config.js';
-import { fetchJson } from '../util/http.js';
+import { BinanceApiError, fetchJson } from '../util/http.js';
 import type { BinanceLimiter } from '../util/binanceLimiter.js';
 
 export interface BalanceRow {
@@ -158,18 +158,32 @@ export function createPrivateClient(options: PrivateClientOptions): PrivateClien
   const root = options.baseUrl.replace(/\/+$/, '');
   const now = options.now ?? Date.now;
   const call = async <T>(method: 'GET' | 'POST' | 'DELETE', path: string, params: Record<string, QueryValue> = {}): Promise<T> => {
-    if (options.limiter) {
-      await options.limiter.acquire(privateWeight(method, path, params), method === 'GET' ? 'normal' : 'high');
+    // Signed URLs embed a timestamp. Retrying the same URL after a timeout can
+    // fall outside recvWindow (-1021), so GET gets one retry with a fresh
+    // signature. Writes are never retried: a duplicate order is worse.
+    const attempts = method === 'GET' ? 2 : 1;
+    let lastError: unknown;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      if (options.limiter) {
+        await options.limiter.acquire(privateWeight(method, path, params), method === 'GET' ? 'normal' : 'high');
+      }
+      const query = signQuery(options.apiSecret, params, now());
+      try {
+        return await fetchJson<T>(`${root}${path}?${query}`, {
+          method,
+          headers: { 'X-MBX-APIKEY': options.apiKey },
+          fetchImpl: options.fetchImpl,
+          limiter: options.limiter,
+          retries: 0
+        });
+      } catch (error) {
+        lastError = error;
+        if (method !== 'GET' || attempt >= attempts - 1) throw error;
+        // Never retry an IP ban; it only extends the ban.
+        if (error instanceof BinanceApiError && error.httpStatus === 418) throw error;
+      }
     }
-    const query = signQuery(options.apiSecret, params, now());
-    return fetchJson<T>(`${root}${path}?${query}`, {
-      method,
-      headers: { 'X-MBX-APIKEY': options.apiKey },
-      fetchImpl: options.fetchImpl,
-      limiter: options.limiter,
-      // Never retry order/cancel writes: a retried POST can duplicate an order.
-      retries: method === 'GET' ? 3 : 0
-    });
+    throw lastError instanceof Error ? lastError : new Error('Binance request failed');
   };
 
   const getOpenAlgos = (symbol?: string) => call<AlgoRow[]>('GET', '/fapi/v1/openAlgoOrders', { symbol });

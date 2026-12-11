@@ -188,6 +188,30 @@ test('order writes are never retried by the private client', async () => {
   assert.equal(calls, 1);
 });
 
+test('signed GET retries with a fresh timestamp after -1021', async () => {
+  const urls: string[] = [];
+  let now = 1_000;
+  const fetchImpl = (async (url: string) => {
+    urls.push(String(url));
+    if (urls.length === 1) {
+      return new Response('{"code":-1021,"msg":"Timestamp for this request is outside of the recvWindow."}', { status: 400 });
+    }
+    return new Response('[]', { status: 200 });
+  }) as unknown as typeof fetch;
+  const client = createPrivateClient({
+    baseUrl: 'https://example.test',
+    apiKey: 'k',
+    apiSecret: 's',
+    fetchImpl,
+    now: () => { now += 1_000; return now; }
+  });
+
+  const positions = await client.getPositions();
+  assert.deepEqual(positions, []);
+  assert.equal(urls.length, 2);
+  assert.notEqual(urls[0], urls[1], 'retry must be re-signed with a new timestamp');
+});
+
 test('closeSymbol closes the position before cancelling algos', async () => {
   const calls: string[] = [];
   const fetchImpl = (async (url: string) => {
