@@ -14,6 +14,7 @@ export interface JournalEntry {
 export interface JournalFilter {
   kind?: string;
   symbol?: string;
+  refId?: string;
   from?: number;
   to?: number;
   limit?: number;
@@ -66,6 +67,7 @@ export class Journal {
       return this.memory
         .filter((entry) => (!filter.kind || entry.kind === filter.kind)
           && (!filter.symbol || entry.payload.symbol === filter.symbol)
+          && (!filter.refId || entry.refId === filter.refId)
           && (filter.from === undefined || entry.ts >= filter.from)
           && (filter.to === undefined || entry.ts <= filter.to))
         .slice(-limit);
@@ -74,6 +76,7 @@ export class Journal {
     const where: string[] = ['1=1'];
     const params: Array<string | number> = [];
     if (filter.kind) { where.push('kind = ?'); params.push(filter.kind); }
+    if (filter.refId) { where.push('ref_id = ?'); params.push(filter.refId); }
     if (filter.from !== undefined) { where.push('ts >= ?'); params.push(filter.from); }
     if (filter.to !== undefined) { where.push('ts <= ?'); params.push(filter.to); }
     if (filter.symbol) {
@@ -96,6 +99,7 @@ export class Journal {
     // Include entries that could not be persisted (DB down) so they are not lost.
     const remembered = this.memory.filter((entry) => (!filter.kind || entry.kind === filter.kind)
       && (!filter.symbol || entry.payload.symbol === filter.symbol)
+      && (!filter.refId || entry.refId === filter.refId)
       && (filter.from === undefined || entry.ts >= filter.from)
       && (filter.to === undefined || entry.ts <= filter.to));
     return [...persisted, ...remembered].slice(-limit);

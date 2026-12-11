@@ -15,10 +15,11 @@ describe('SPA routing', () => {
     expect(routePath(route)).toBe('/symbol/BTCUSDT?h=12&s=-1');
   });
 
-  it('keeps the journal plan filter in the URL', () => {
-    const route = parseRoute('http://localhost/journal?refId=pln_abc123');
-    expect(route.refId).toBe('pln_abc123');
-    expect(routePath(route)).toBe('/journal?refId=pln_abc123');
-    expect(routePath({ page: 'journal', refId: '' })).toBe('/journal');
+  it('routes the new report and log pages, and drops the old journal page', () => {
+    expect(parseRoute('http://localhost/reports').page).toBe('reports');
+    expect(parseRoute('http://localhost/logs').page).toBe('logs');
+    expect(routePath({ page: 'reports' })).toBe('/reports');
+    expect(routePath({ page: 'logs' })).toBe('/logs');
+    expect(parseRoute('http://localhost/journal').page).toBe('overview');
   });
 });

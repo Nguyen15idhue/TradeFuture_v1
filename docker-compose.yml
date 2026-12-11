@@ -34,11 +34,12 @@ services:
       DB_PORT: "3306"
       STREAM_TICK_MS: ${STREAM_TICK_MS:-1000}
       # External context + AI are explicit config, not invented defaults.
-      NEWS_RSS_URL: ${NEWS_RSS_URL:-https://decrypt.co/feed}
+      NEWS_RSS_URL: ${NEWS_RSS_URL:-https://beincrypto.com/feed/}
       NEWS_RSS_SOURCE: ${NEWS_RSS_SOURCE:-rss}
       AI_BASE_URL: ${AI_BASE_URL:-http://host.docker.internal:8791/v1}
       AI_API_KEY: ${AI_API_KEY:-local-shim}
-      AI_MODEL_ANALYST: ${AI_MODEL_ANALYST:-opencode-go/hy4-flash}
+      # Hai vai phải là hai model khác nhau, cả hai đều là model rẻ.
+      AI_MODEL_ANALYST: ${AI_MODEL_ANALYST:-opencode-go/deepseek-v4.1-flash}
       AI_MODEL_CRITIC: ${AI_MODEL_CRITIC:-opencode-go/hy4-flash}
       AI_TIMEOUT_MS: "120000"
       AI_TOTAL_DEADLINE_MS: "180000"
@@ -46,6 +47,17 @@ services:
       EXEC_ENV: demo
       DATA_ENV: prod
       EXEC_MODE: ${EXEC_MODE:-live}
+      # Protection loop must run for an open demo position (D-01 shadow: alerts,
+      # no automatic close while actionsEnabled=false).
+      MONITOR_ENABLED: "true"
+      # Detector reads closed bars; 60s is enough and saves exchange weight.
+      MONITOR_DETECT_EVERY_MS: "60000"
+      # Scan 477 symbols in a burst is what triggers the IP ban; pace it.
+      SCAN_CONCURRENCY: "4"
+      SCAN_REQUEST_GAP_MS: "150"
+      # D-01 actions: classify + act (EXIT/HALF) on confirmed closed-bar events.
+      # Demo only. On prod leave false until E-02 forward test passes.
+      MONITOR_ACTIONS_ENABLED: "true"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:

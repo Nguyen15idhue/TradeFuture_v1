@@ -30,6 +30,34 @@ export interface AlgoRow {
   clientAlgoId?: string;
 }
 
+/** A fill from `/fapi/v1/userTrades`; realizedPnl/commission are USDT for USDT-M. */
+export interface UserTradeRow {
+  id: number;
+  orderId: number;
+  symbol: string;
+  side: string;
+  price: string;
+  qty: string;
+  quoteQty: string;
+  realizedPnl: string;
+  commission: string;
+  commissionAsset: string;
+  time: number;
+  maker: boolean;
+}
+
+/** An income row from `/fapi/v1/income` (funding, commission, realized PnL). */
+export interface IncomeRow {
+  symbol: string;
+  incomeType: string;
+  income: string;
+  asset: string;
+  time: number;
+  info: string;
+  tranId: number;
+  tradeId: string;
+}
+
 export interface OrderRequest {
   symbol: string;
   side: 'BUY' | 'SELL';
@@ -79,6 +107,8 @@ export interface PrivateClient {
   closePosition(symbol: string, amount: number): Promise<unknown>;
   closePartial(symbol: string, amount: number): Promise<unknown>;
   closeSymbol(symbol: string): Promise<{ closed: boolean; cancelledAlgos: number; remainingAlgos: number }>;
+  getUserTrades(symbol: string, options?: { startTime?: number; limit?: number }): Promise<UserTradeRow[]>;
+  getIncome(symbol: string, options?: { startTime?: number; incomeType?: string; limit?: number }): Promise<IncomeRow[]>;
 }
 
 export type QueryValue = string | number | boolean | undefined;
@@ -113,6 +143,10 @@ const privateWeight = (method: string, path: string, params: Record<string, Quer
       return params.symbol ? 1 : 40;
     case '/fapi/v1/openAlgoOrders':
       return 1;
+    case '/fapi/v1/userTrades':
+      return 5;
+    case '/fapi/v1/income':
+      return 30;
     default:
       return 1;
   }
@@ -144,6 +178,19 @@ export function createPrivateClient(options: PrivateClientOptions): PrivateClien
     getOpenAlgos,
     getOpenOrders: (symbol?: string) => call<unknown[]>('GET', '/fapi/v1/openOrders', { symbol }),
     getOrder: (symbol: string, orderId: number) => call<OrderRow>('GET', '/fapi/v1/order', { symbol, orderId }),
+    getUserTrades: (symbol: string, options: { startTime?: number; limit?: number } = {}) =>
+      call<UserTradeRow[]>('GET', '/fapi/v1/userTrades', {
+        symbol,
+        startTime: options.startTime,
+        limit: options.limit ?? 200
+      }),
+    getIncome: (symbol: string, options: { startTime?: number; incomeType?: string; limit?: number } = {}) =>
+      call<IncomeRow[]>('GET', '/fapi/v1/income', {
+        symbol,
+        startTime: options.startTime,
+        incomeType: options.incomeType,
+        limit: options.limit ?? 1000
+      }),
     setLeverage: (symbol: string, leverage: number) => call('POST', '/fapi/v1/leverage', { symbol, leverage }),
     setMarginType: (symbol: string, marginType: 'ISOLATED' | 'CROSSED') =>
       call('POST', '/fapi/v1/marginType', { symbol, marginType }),

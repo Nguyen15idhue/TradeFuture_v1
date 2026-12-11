@@ -43,14 +43,37 @@ export async function runAiReview(input: AiReviewInput): Promise<AiReviewResult>
 
   try {
     const analystPrompt = buildAnalystPrompt(input.pack, input.planResult);
-    const analyst = await runAnalyst(analystPrompt.system, analystPrompt.user, {
+    let analyst = await runAnalyst(analystPrompt.system, analystPrompt.user, {
       provider: input.analystProvider,
       model: input.analystModel ?? modelFor('analyst'),
       timeoutMs,
       metrics
     });
+    let numeric = checkNumeric(analyst, input.pack, input.planResult.plan);
 
-    const numeric = checkNumeric(analyst, input.pack, input.planResult.plan);
+    // One repair pass: the schema is fixed, so numeric/citation failures are
+    // almost always the memo quoting numbers the pack does not contain. Retry
+    // with an explicit "no digits in prose" instruction instead of weakening
+    // the check that prevents invented market data.
+    if (!numeric.ok) {
+      const repair = `${analystPrompt.system}\n\nLỖI LẦN TRƯỚC: ${[...numeric.numericIssues, ...numeric.citationIssues].slice(0, 4).join('; ')}.\nViết lại memo: trong thesis/whyNow/whyNotWait/risks/invalidation KHÔNG có bất kỳ chữ số nào; citations chỉ dùng price.*, structure.*, flow.*, context.*, plan.* có thật.`;
+      try {
+        const retried = await runAnalyst(repair, analystPrompt.user, {
+          provider: input.analystProvider,
+          model: input.analystModel ?? modelFor('analyst'),
+          timeoutMs,
+          metrics
+        });
+        const retriedNumeric = checkNumeric(retried, input.pack, input.planResult.plan);
+        if (retriedNumeric.ok || retriedNumeric.numericIssues.length < numeric.numericIssues.length) {
+          analyst = retried;
+          numeric = retriedNumeric;
+        }
+      } catch {
+        // Keep the first memo; the check below fails safe.
+      }
+    }
+
     if (!numeric.ok) {
       const decision = decide({ planResult: input.planResult, analyst, critic: { verdict: 'VETO', counter: ['numeric fail', 'citation fail', 'không đủ tin cậy'], gateConflicts: [], numericIssues: numeric.numericIssues, notes: 'numeric check' }, numeric });
       const result: AiReviewResult = { decision, analyst, numeric, metrics: metrics.summary() };

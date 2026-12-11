@@ -27,6 +27,10 @@ RUN npm ci --omit=dev --no-audit --no-fund
 COPY --from=server-build /app/dist ./dist
 COPY --from=web-build /app/public ./public
 COPY db ./db
+# knowledge_search reads docs + rule source at runtime; without these the
+# container answers "không có trong hệ thống" for every question.
+COPY docs ./docs
+COPY src/rules ./src/rules
 USER node
 EXPOSE 8787
 CMD ["node", "dist/src/server.js"]

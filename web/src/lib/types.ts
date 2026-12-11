@@ -6,7 +6,8 @@ export type PageId =
   | 'symbol'
   | 'ticket'
   | 'positions'
-  | 'journal'
+  | 'reports'
+  | 'logs'
   | 'ops'
   | 'settings'
   | 'copilot';
@@ -134,6 +135,8 @@ export interface StoredPlanView {
     timeStop: number;
     expiresAt: number;
     ruleset: string[];
+    tier?: string;
+    horizonHours?: number;
   };
 }
 
@@ -142,6 +145,175 @@ export interface StatusResponse {
   code?: string;
   reply: string;
   data?: { asOf?: number; stale?: boolean; positions: PositionRow[]; algos: AlgoRow[]; plans: StoredPlanView[] };
+}
+
+export interface OpenOrderRow {
+  orderId: number;
+  symbol: string;
+  side: string;
+  type: string;
+  price: number;
+  origQty: number;
+  executedQty: number;
+  status: string;
+  time: number;
+  reduceOnly: boolean;
+  closePosition: boolean;
+}
+
+export interface PendingPlanRow {
+  id: string;
+  symbol: string;
+  side: 1 | -1;
+  entry: number;
+  qty: number;
+  riskPct: number;
+  tier?: string;
+  horizonHours?: number;
+  status: string;
+  expiresAt: number;
+}
+
+export interface PendingResponse {
+  at: number;
+  ok: boolean;
+  code?: string;
+  orders: OpenOrderRow[];
+  plans: PendingPlanRow[];
+  inactive: PendingPlanRow[];
+}
+
+export interface TradeFillView {
+  id: number;
+  orderId: number;
+  side: string;
+  price: number;
+  qty: number;
+  realizedPnl: number;
+  commission: number;
+  time: number;
+}
+
+export interface TradeRow {
+  id: number;
+  refId?: string;
+  symbol: string;
+  side: string;
+  tier: string;
+  reason: string;
+  source: string;
+  openedAt: number | null;
+  closedAt: number;
+  holdMs: number | null;
+  entry: number;
+  exit: number | null;
+  qty: number;
+  sl: number;
+  tp1: number;
+  tp2: number;
+  riskPct: number;
+  r: number;
+  pnlUsdt: number | null;
+  feesUsdt: number | null;
+  fundingUsdt: number | null;
+  netPnlUsdt: number | null;
+  tp1Hit: boolean;
+  fillCount: number;
+  entryFillCount: number;
+  entryFills: TradeFillView[];
+  fills: TradeFillView[];
+}
+
+export interface TradesResponse {
+  at: number;
+  period: ReportPeriod;
+  from: number;
+  to: number;
+  count: number;
+  trades: TradeRow[];
+}
+
+export type ReportPeriod = 'day' | 'week' | 'month' | '3m' | '6m' | '1y';
+
+export interface ReportMetrics {
+  n: number;
+  wins: number;
+  losses: number;
+  breakeven: number;
+  winRate: number;
+  lossRate: number;
+  grossProfit: number;
+  grossLoss: number;
+  netPnl: number;
+  fees: number;
+  funding: number;
+  profitFactor: number | null;
+  roiPct: number;
+  avgR: number;
+  expectancyR: number;
+  sharpe: number;
+  mddUsdt: number;
+  mddPct: number;
+  avgHoldMs: number;
+  tp1HitRate: number;
+  slRate: number;
+  bestTrade: number;
+  worstTrade: number;
+}
+
+export interface EquityPoint {
+  ts: number;
+  net: number;
+  cum: number;
+}
+
+export interface DailyPoint {
+  date: string;
+  net: number;
+  n: number;
+  wins: number;
+  losses: number;
+}
+
+export interface SymbolReport {
+  symbol: string;
+  n: number;
+  net: number;
+  wins: number;
+  losses: number;
+  winRate: number;
+}
+
+export interface ReasonReport {
+  reason: string;
+  n: number;
+  net: number;
+}
+
+export interface ReportResponse {
+  at: number;
+  period: ReportPeriod;
+  from: number;
+  to: number;
+  equity: number;
+  metrics: ReportMetrics;
+  equityCurve: EquityPoint[];
+  daily: DailyPoint[];
+  bySymbol: SymbolReport[];
+  byReason: ReasonReport[];
+  trades: TradeRow[];
+}
+
+export interface LogRow {
+  ts: number;
+  level: string;
+  msg: string;
+  fields: Record<string, unknown>;
+}
+
+export interface LogsResponse {
+  at: number;
+  entries: LogRow[];
 }
 
 export interface AlertRow {
@@ -294,15 +466,6 @@ export interface FactPackView {
   hash: string;
   valid: boolean;
   missing: string[];
-}
-
-export interface JournalRow {
-  id: number;
-  ts: number;
-  env: string;
-  kind: string;
-  refId?: string;
-  payload: Record<string, unknown>;
 }
 
 export interface Metrics {

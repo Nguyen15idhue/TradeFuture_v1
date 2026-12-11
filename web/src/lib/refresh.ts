@@ -4,13 +4,14 @@
  */
 import { cacheClear } from './cache';
 
-export type RefreshKey = 'overview' | 'scan' | 'positions' | 'journal' | 'ops' | 'ticket' | 'symbol';
+export type RefreshKey = 'overview' | 'scan' | 'positions' | 'reports' | 'logs' | 'ops' | 'ticket' | 'symbol';
 
 const CACHE_KEYS: Record<RefreshKey, string[]> = {
-  overview: ['overview:*', 'scan:*', 'status', 'risk', 'alerts:*', 'analytics'],
+  overview: ['overview:*', 'scan:*', 'status', 'risk', 'alerts:*', 'analytics', 'reports:*'],
   scan: ['scan:*'],
-  positions: ['status', 'risk', 'alerts:*'],
-  journal: ['journal:*', 'analytics'],
+  positions: ['status', 'risk', 'alerts:*', 'trades:*'],
+  reports: ['reports:*', 'trades:*'],
+  logs: ['logs:*'],
   ops: ['ops:*', 'alerts:*'],
   ticket: ['plan:*'],
   symbol: ['fact:*', 'plan:*']

@@ -272,6 +272,10 @@ test('B-01: a soft-only failure is PROBE with softFails details', () => {
   assert.equal(result.softFails[0]?.id, 'flow3');
   assert.equal(result.softFails[0]?.value, 0.4);
   assert.match(result.softFails[0]?.reason ?? '', /taker3/);
+  // The ticket flag must match the tier the critic reads, and PROBE keeps the
+  // H-03 0.5% cap rather than the 0.25% 2h probe cap.
+  assert.equal(result.plan?.probe, true);
+  assert.ok((result.plan?.riskPct ?? 0) > 0.25 + 1e-9);
 });
 
 test('B-01: a hard failure is NO_TRADE regardless of soft count', () => {

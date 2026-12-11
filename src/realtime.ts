@@ -134,7 +134,7 @@ export class StreamHub {
       // Keep an ops-visible heartbeat even with no browser attached.
       if (started - this.lastLogAt >= 60_000) {
         this.lastLogAt = started;
-        logger.info('stream_tick', { tickMs: this.tickMs, subscribers: 0, symbols: 0, sent: 'none' });
+        logger.debug('stream_tick', { tickMs: this.tickMs, subscribers: 0, symbols: 0, sent: 'none' });
       }
       return { sent: 'none', subscribers: 0, symbols: 0 };
     }
@@ -215,7 +215,7 @@ export class StreamHub {
 
     if (started - this.lastLogAt >= 10_000) {
       this.lastLogAt = started;
-      logger.info('stream_tick', {
+      logger.debug('stream_tick', {
         tickMs: this.tickMs,
         subscribers: this.subscribers.size,
         symbols: symbols.size,

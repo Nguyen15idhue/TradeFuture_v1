@@ -12,7 +12,7 @@ export interface RouteState {
   refId?: string;
 }
 
-const PAGES: PageId[] = ['overview', 'scan', 'symbol', 'ticket', 'positions', 'journal', 'ops', 'settings', 'copilot'];
+const PAGES: PageId[] = ['overview', 'scan', 'symbol', 'ticket', 'positions', 'reports', 'logs', 'ops', 'settings', 'copilot'];
 
 export function parseRoute(href: string): RouteState {
   let url: URL;
@@ -29,9 +29,6 @@ export function parseRoute(href: string): RouteState {
       side: side === -1 ? -1 : 1
     };
   }
-  if (head === 'journal') {
-    return { page: 'journal', refId: url.searchParams.get('refId') ?? '' };
-  }
   if (head && PAGES.includes(head as PageId)) return { page: head as PageId };
   return { page: 'overview' };
 }
@@ -42,8 +39,6 @@ export function routePath(state: RouteState): string {
       const params = new URLSearchParams({ h: String(state.horizon ?? 8), s: String(state.side ?? 1) });
       return `/symbol/${encodeURIComponent(state.symbol ?? 'BTCUSDT')}?${params}`;
     }
-    case 'journal':
-      return state.refId ? `/journal?refId=${encodeURIComponent(state.refId)}` : '/journal';
     case 'overview':
       return '/';
     default:

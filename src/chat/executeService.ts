@@ -5,6 +5,7 @@ import { classifyUniverse } from '../universe.js';
 import type { CommandResult } from '../commands/service.js';
 import type { ExecuteDeps } from './types.js';
 import type { AskService } from './askService.js';
+import { recordTradeClosed } from '../execution/tradeRecord.js';
 
 const sideFrom = (value: string | undefined): 1 | -1 | 0 => {
   const v = (value ?? '').toLowerCase();
@@ -47,6 +48,18 @@ export class ExecuteService {
     const side = sideFrom(args[2]);
     const playbook = (args[3] ?? '').toLowerCase() === 'bounce' ? 'BOUNCE_RECLAIM' as const : 'TREND' as const;
     if (!symbol || !Number.isFinite(hours)) return { ok: false, code: 'BAD_ARGS', reply: 'Dùng /plan <SYMBOL> <giờ> [long|short] [bounce].' };
+    // One plan per symbol: a second entry would merge into the same exchange
+    // position while its SL/TP belong to only one plan.
+    const existing = this.deps.plans.list().find((plan) =>
+      (plan.status === 'ENTERED_LIVE' || plan.status === 'ENTERED_PAPER') && plan.plan.symbol === symbol
+    );
+    if (existing) {
+      return {
+        ok: false,
+        code: 'POSITION_EXISTS',
+        reply: `Đã có ${symbol} đang mở (${existing.id}). Đóng lệnh cũ trước khi mở lệnh mới.`
+      };
+    }
     const pack = await this.deps.factPack.build(symbol);
     const env = await this.envFor(symbol);
     let result: PlanResult;
@@ -57,7 +70,18 @@ export class ExecuteService {
       result = both.find((item) => item.valid) ?? both.sort((a, b) => b.corePass - a.corePass)[0]!;
     }
     if (!result.valid || !result.plan) {
-      return { ok: false, code: 'NO_TRADE', reply: planLine(result), data: { tier: result.tier, gates: result.gates, softFails: result.softFails, reasons: result.reasons } };
+      return {
+        ok: false,
+        code: 'NO_TRADE',
+        reply: planLine(result),
+        data: {
+          tier: result.tier,
+          gates: result.gates,
+          softFails: result.softFails,
+          reasons: result.reasons,
+          horizonSuggestion: result.horizonSuggestion
+        }
+      };
     }
     let aiVerdict: string | undefined;
     if (this.deps.aiReview) {
@@ -148,12 +172,33 @@ export class ExecuteService {
 
   async close(symbol: string): Promise<CommandResult> {
     if (!this.deps.privateClient) return { ok: false, code: 'EXCHANGE_UNAVAILABLE', reply: 'Thiếu API key để đóng vị thế.' };
+    const before = await this.deps.privateClient.getPositions().catch(() => []);
+    const position = before.find((row) => row.symbol === symbol);
+    const mark = position && Number(position.markPrice) > 0 ? Number(position.markPrice) : null;
     const result = await this.deps.privateClient.closeSymbol(symbol);
+    // Keep plans, history and exchange in sync: a closed position must leave a
+    // full trade_closed record and must not stay ENTERED_LIVE (orphan risk).
+    const plans = result.closed
+      ? this.deps.plans.list().filter((plan) => plan.status === 'ENTERED_LIVE' && plan.plan.symbol === symbol)
+      : [];
+    for (const plan of plans) {
+      await recordTradeClosed({
+        journal: this.deps.journal,
+        client: this.deps.privateClient,
+        stored: plan,
+        reason: 'CLOSED_MANUAL',
+        closedAt: Date.now(),
+        source: 'manual',
+        exitPrice: mark,
+        priceBasis: mark ? 'mark' : 'exchange'
+      }).catch(() => null);
+      await this.deps.plans.cancel(plan.id, 'CLOSED_MANUAL');
+    }
     return {
       ok: result.closed,
       code: result.closed ? undefined : 'NO_POSITION',
-      reply: `Đóng ${symbol}: closed=${result.closed} algos=${result.cancelledAlgos}`,
-      data: result
+      reply: `Đóng ${symbol}: closed=${result.closed} algos=${result.cancelledAlgos}${plans.length ? ` plans=${plans.length}` : ''}`,
+      data: { ...result, cancelledPlans: plans.map((plan) => plan.id) }
     };
   }
 

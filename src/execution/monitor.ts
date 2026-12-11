@@ -9,6 +9,7 @@ import { PlanStateMachine } from './stateMachine.js';
 import type { MonitorAction } from './stateMachine.js';
 import { beSl, trailSl, isBetterSl, isBarAboveTp1, checkpointHours, shouldPartial, type TrailMarket } from './exits.js';
 import { canExtendPlan } from './extension.js';
+import { recordTradeClosed } from './tradeRecord.js';
 import { logger } from '../util/logger.js';
 
 /** A-03: decisions use last/closed bar; mark is only for liquidation distance. */
@@ -32,6 +33,8 @@ export interface MonitorDeps {
   price?: (symbol: string) => Promise<MonitorPrice | null>;
   /** C-02/C-03: shadow detector; it must never place/cancel an order. */
   detect?: (plan: TradePlan) => Promise<ClassifiedEvent | null>;
+  /** Throttle the detector: it reads closed bars, so 15s sampling buys nothing. */
+  detectEveryMs?: number;
   /** D-01: when false (default), classifications are logged but never acted on. */
   actionsEnabled?: boolean;
   /** D-02: Donchian20/ATR1h for trailing after TP1. */
@@ -70,16 +73,22 @@ export class Monitor {
   private timer: NodeJS.Timeout | null = null;
   private lastTickAt = 0;
   private readonly tp1Hits = new Set<string>();
+  /** Plans whose current protection set is complete; used to clear stale alerts once. */
+  private readonly sltpHealthy = new Set<string>();
   private readonly eventSeen = new Set<string>();
   private readonly stateMachines = new Map<string, PlanStateMachine>();
   private readonly now: () => number;
   private readonly intervalMs: number;
   private readonly checkpointMs: number;
+  private readonly detectEveryMs: number;
+  private readonly lastDetectAt = new Map<string, number>();
+  private readonly deferredCheckpoints = new Set<string>();
 
   constructor(private readonly deps: MonitorDeps) {
     this.now = deps.now ?? Date.now;
     this.intervalMs = deps.intervalMs ?? 15_000;
     this.checkpointMs = deps.checkpointMs ?? 3 * 3_600_000;
+    this.detectEveryMs = Math.max(0, deps.detectEveryMs ?? 60_000);
   }
 
   start(): void {
@@ -128,36 +137,99 @@ export class Monitor {
     ]);
     const actions: string[] = [];
     let alerts = 0;
+    // Algos already cancelled while reconciling a closed plan; the orphan sweep
+    // below must not send a second DELETE for the same algo.
+    const cancelledOrphans = new Set<number>();
 
     const livePlans = this.deps.plans.list().filter((plan) => plan.status === 'ENTERED_LIVE');
     for (const stored of livePlans) {
       const position = positions.find((row) => row.symbol === stored.plan.symbol);
       if (!position) {
-        await this.deps.alerts.raise({ severity: 'warn', kind: 'POSITION_MISSING', symbol: stored.plan.symbol, message: 'vị thế biến mất', payload: { planId: stored.id } });
-        alerts++;
+        // A position closed by hand (Binance UI) or by an exchange-side SL/TP
+        // fill leaves the plan ENTERED_LIVE forever: it keeps consuming the
+        // risk budget and the UI shows an orphan. Reconcile it here.
+        // Grace period avoids racing the entry fill right after markLive.
+        const enteredAt = stored.enteredAt ?? stored.createdAt;
+        if (this.now() - enteredAt < 60_000) continue;
+        if (mode === 'full') {
+          for (const algo of algos.filter((row) => row.symbol === stored.plan.symbol)) {
+            try {
+              await this.deps.client.cancelAlgo(stored.plan.symbol, algo.algoId);
+              cancelledOrphans.add(algo.algoId);
+            } catch { /* orphan sweep retries */ }
+          }
+        }
+        const tp1Hit = this.tp1Hits.has(stored.id);
+        const closed = await this.deps.plans.cancel(stored.id, 'POSITION_CLOSED');
+        this.tp1Hits.delete(stored.id);
+        this.sltpHealthy.delete(stored.id);
+        this.lastDetectAt.delete(stored.id);
+        this.deferredCheckpoints.delete(stored.id);
+        this.stateMachines.delete(stored.id);
+        await this.deps.alerts.ack?.('SLTP_MISSING', stored.plan.symbol);
+        if (closed) {
+          await recordTradeClosed({
+            journal: this.deps.journal,
+            client: this.deps.client,
+            stored,
+            reason: 'AUTO',
+            closedAt: this.now(),
+            source: 'external',
+            tp1Hit
+          }).catch((error: unknown) => logger.warn('trade_record_failed', { planId: stored.id, error }));
+          await this.deps.alerts.raise({
+            severity: 'warn',
+            kind: 'POSITION_CLOSED',
+            symbol: stored.plan.symbol,
+            message: `vị thế ${stored.plan.symbol} đã đóng bên ngoài → plan CANCELLED`,
+            payload: { planId: stored.id }
+          });
+          actions.push(`POSITION_CLOSED ${stored.plan.symbol}`);
+          alerts++;
+        }
         continue;
       }
       const symbolAlgos = algos.filter((algo) => algo.symbol === stored.plan.symbol);
-      const expectedIds = ['sl', 'tp1', 'tp2'].map((suffix) => `${stored.id}-${suffix}`.slice(0, 32));
-      const identified = symbolAlgos.filter((algo) => algo.clientAlgoId && expectedIds.includes(algo.clientAlgoId));
-      // Older API/mocks may not expose clientAlgoId — fall back to symbol count.
-      const planAlgos = identified.length > 0 ? identified : symbolAlgos;
-      if (planAlgos.length < 3) {
-        await this.deps.alerts.raise({ severity: 'critical', kind: 'SLTP_MISSING', symbol: stored.plan.symbol, message: `chỉ còn ${planAlgos.length}/3 algo`, payload: { planId: stored.id } });
-        alerts++;
-      }
-
       const priceInfo = mode === 'full'
         ? await this.priceFor(stored.plan.symbol, position)
         : { price: 0, basis: 'mark' as const, closed15m: null };
       const { price, basis, closed15m } = priceInfo;
 
+      // TP1 may have filled between ticks: its algo vanished, or last + closed
+      // 15m both reached it. Detect it before checking protection: after TP1 the
+      // expected set is SL + TP2 (2 algos), not 3.
       if (mode === 'full') {
-        // TP1 may have filled between ticks: its algo vanished, or last + closed 15m both reached it.
-        const hasAlgoIds = planAlgos.some((algo) => Boolean(algo.clientAlgoId));
         const tp1Id = `${stored.id}-tp1`.slice(0, 32);
-        const tp1Gone = hasAlgoIds && !planAlgos.some((algo) => algo.clientAlgoId === tp1Id);
+        const hasAlgoIds = symbolAlgos.some((algo) => Boolean(algo.clientAlgoId));
+        const tp1Gone = hasAlgoIds && !symbolAlgos.some((algo) => algo.clientAlgoId === tp1Id);
         if (tp1Gone || isTp1Hit(stored.plan, price, closed15m)) this.tp1Hits.add(stored.id);
+      }
+      const tp1Hit = this.tp1Hits.has(stored.id);
+      const expectedSuffixes = tp1Hit ? ['sl', 'tp2'] : ['sl', 'tp1', 'tp2'];
+      const expectedIds = expectedSuffixes.map((suffix) => `${stored.id}-${suffix}`.slice(0, 32));
+      const hasAlgoIds = symbolAlgos.some((algo) => Boolean(algo.clientAlgoId));
+      const identified = symbolAlgos.filter((algo) => algo.clientAlgoId && expectedIds.includes(algo.clientAlgoId));
+      // Older API/mocks may not expose clientAlgoId — fall back to symbol count.
+      const planAlgos = hasAlgoIds ? identified : symbolAlgos;
+      const missing = hasAlgoIds
+        ? expectedIds.filter((id) => !planAlgos.some((algo) => algo.clientAlgoId === id))
+        : expectedIds.slice(planAlgos.length);
+      if (missing.length > 0) {
+        const present = expectedIds.length - missing.length;
+        await this.deps.alerts.raise({
+          severity: 'critical',
+          kind: 'SLTP_MISSING',
+          symbol: stored.plan.symbol,
+          message: `chỉ còn ${present}/${expectedIds.length} algo (thiếu ${missing.map((id) => id.split('-').pop()).join(',')})`,
+          payload: { planId: stored.id, missing }
+        });
+        this.sltpHealthy.delete(stored.id);
+        alerts++;
+      } else if (!this.sltpHealthy.has(stored.id)) {
+        // Protection is complete for the current stage (3 before TP1, 2 after).
+        // Clear stale SLTP_MISSING alerts instead of leaving them unacked.
+        await this.deps.alerts.ack?.('SLTP_MISSING', stored.plan.symbol);
+        this.sltpHealthy.add(stored.id);
       }
 
       // D-02: after TP1, a closed 15m bar above TP1 moves SL to BE; then trail only upward.
@@ -197,7 +269,11 @@ export class Monitor {
       }
 
       // C-02/C-03: shadow event detector. Journal/alert only; never close or move SL.
-      if (this.deps.detect && mode === 'full') {
+      // It reads closed bars, so running it every 15s only burns exchange weight.
+      const detectAt = this.lastDetectAt.get(stored.id) ?? 0;
+      const mayDetect = this.now() - detectAt >= this.detectEveryMs;
+      if (this.deps.detect && mode === 'full' && mayDetect) {
+        this.lastDetectAt.set(stored.id, this.now());
         try {
           const classified = await this.deps.detect(stored.plan);
           if (classified) {
@@ -313,7 +389,22 @@ export class Monitor {
 
         // A-04: record r@3h once, then decide from that value — never from a later tick.
         const checkpointMs = stored.plan.playbook === 'BOUNCE_RECLAIM' ? checkpointHours(stored.plan) * 3_600_000 : this.checkpointMs;
-        if (basis !== 'mark' && now - enteredAt >= checkpointMs) {
+        const checkpointDue = now - enteredAt >= checkpointMs;
+        // A-03: mark is never a decision price. If the last/closed bar is
+        // unavailable (IP ban, API outage), say so instead of silently skipping
+        // the checkpoint forever — that would drop the discipline entirely.
+        if (checkpointDue && basis === 'mark' && !this.deferredCheckpoints.has(stored.id)) {
+          this.deferredCheckpoints.add(stored.id);
+          await this.deps.alerts.raise({
+            severity: 'warn', kind: 'CHECKPOINT_DEFERRED', symbol: stored.plan.symbol,
+            message: `checkpoint ${stored.plan.symbol} bị hoãn: không có giá last/closed bar (mark không dùng để quyết định)`,
+            payload: { planId: stored.id, checkpointAt: enteredAt + checkpointMs, now }
+          });
+          actions.push(`CHECKPOINT_DEFERRED ${stored.plan.symbol}`);
+          alerts++;
+        }
+        if (checkpointDue && basis !== 'mark') {
+          this.deferredCheckpoints.delete(stored.id);
           if (stored.plan.playbook === 'BOUNCE_RECLAIM') {
             if (this.deps.actionsEnabled && !stored.partialAtCheckpoint && r >= 0) {
               const confirmed = closed15m
@@ -348,6 +439,7 @@ export class Monitor {
       // protection_only is read-only: report orphan algos, do not cancel them.
       if (mode === 'full') {
         for (const algo of list) {
+          if (cancelledOrphans.has(algo.algoId)) continue;
           try { await this.deps.client.cancelAlgo(symbol, algo.algoId); } catch { /* ignore */ }
         }
       }
@@ -512,35 +604,21 @@ export class Monitor {
     } catch { /* best effort; next tick's orphan sweep will retry */ }
     stored.status = 'CANCELLED';
     stored.result = reason;
-    const entry = stored.plan.entry;
-    const slip = stored.entryPrice && entry > 0
-      ? (stored.plan.side === 1 ? (stored.entryPrice / entry - 1) : (entry / stored.entryPrice - 1)) * 100
-      : 0;
-    void this.deps.journal?.append('trade_closed', {
-      ts: this.now(),
-      symbol: stored.plan.symbol,
-      class: stored.plan.assetClass ?? 'crypto',
-      playbook: stored.plan.ruleset.join('+'),
-      horizon: stored.plan.bucket,
-      r: rFromPrice(stored.plan, price),
-      tp1Hit: this.tp1Hits.has(stored.id),
+    await recordTradeClosed({
+      journal: this.deps.journal,
+      client: this.deps.client,
+      stored,
       reason,
+      closedAt: this.now(),
+      source: 'monitor',
+      exitPrice: price,
       priceBasis: basis,
-      // A-04: fields Phase C/D will fill; present now so exports are stable.
-      event_type: null,
-      classification: null,
-      confirmations: 0,
-      r_at_decision: rAtDecision,
-      r_after_4h: null,
-      btc_state: null,
-      news_id: null,
-      action: 'EXIT',
-      slippagePct: slip,
-      entry,
-      exit: price,
-      atrPct: stored.plan.atrPct ?? 0
-    }, stored.id);
+      rAtDecision,
+      tp1Hit: this.tp1Hits.has(stored.id)
+    }).catch((error: unknown) => logger.warn('trade_record_failed', { planId: stored.id, error }));
     this.tp1Hits.delete(stored.id);
+    this.sltpHealthy.delete(stored.id);
+    await this.deps.alerts.ack?.('SLTP_MISSING', stored.plan.symbol);
     await this.deps.alerts.raise({
       severity: 'warn',
       kind: reason,

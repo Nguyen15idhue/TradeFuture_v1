@@ -1,5 +1,62 @@
 # Runbook
 
+## 0. Đặt 1 lệnh demo đúng luồng người dùng
+
+Điều kiện bắt buộc trước khi lệnh có thể được duyệt:
+
+| Điều kiện | Cách kiểm tra |
+|---|---|
+| `DATA_ENV=prod`, `EXEC_ENV=demo` | `GET /api/health` → `dataEnv/execEnv` |
+| Fact pack tươi | `GET /api/fact/BTCUSDT` → `valid:true`, `missing:[]` |
+| Có nguồn tin | `NEWS_RSS_URL` trỏ feed thật; `context.newsStatus='ok'` và `newsRisk=false` |
+| AI chạy được | `GET /api/ops/ai-metrics` có `count>0`; analyst và critic là **hai model khác nhau**, chỉ dùng model rẻ |
+| Chế độ ghi | `EXEC_MODE=live` (vẫn gửi vào `EXEC_ENV=demo`) |
+| Monitor bảo vệ | `MONITOR_ENABLED=true` (D-01 shadow: alert, chưa tự đóng) |
+
+Luồng: mở UI → Copilot → ASK hỏi symbol → EXECUTE `/plan <SYMBOL> <giờ> <side>` → `/enter <planId>` → bấm **Xác nhận** → kiểm tra Vị thế.
+
+Script mô phỏng đúng luồng này:
+
+```powershell
+$env:REAL_TOKEN = ...   # CONTROL_TOKEN, không log
+$env:ORDER_SYMBOL = 'ADAUSDT'
+node scripts/place-demo-order.mjs      # npm run order:demo
+$env:POSITION_SYMBOL = 'ADAUSDT'
+node scripts/verify-positions-ui.mjs   # npm run verify:position
+```
+
+Lưu ý vận hành:
+
+- `POST /api/enter` với Binance trả `-4046 No need to change margin type.` là **thành công** (margin đã đúng); executor bỏ qua lỗi này, không chặn lệnh.
+- `PlanStore.hydrate()` nạp lại plan đang mở từ bảng `plans` khi khởi động. Không có bước này, restart sẽ để vị thế trên sàn mà monitor coi là orphan và bỏ time-stop/checkpoint.
+- Vị thế đóng thủ công (UI Binance hoặc tab Vị thế): tick monitor kế tiếp thấy `positionAmt=0` → hủy algo còn lại, đặt plan `CANCELLED`/`POSITION_CLOSED` và giải phóng risk. Đóng qua `/api/close` hoặc chat `đóng lệnh X` cũng đánh dấu plan ngay; không còn plan mồ côi.
+- Mọi đường đóng đều ghi `trade_closed` với fill thật từ `/fapi/v1/userTrades` và funding từ `/fapi/v1/income`: `entry/exit/qty/r/pnlUsdt/feesUsdt/fundingUsdt/netPnlUsdt`, `source` (`monitor|manual|external|backfill`) và tối đa 50 `fills`. Nếu Binance chưa trả fill, record dùng giá mark và có thể backfill lại.
+- Sau TP1, bộ bảo vệ đúng là **SL + TP2 (2 algo)**, không phải 3. Monitor chỉ báo `SLTP_MISSING` khi thiếu trong bộ hiện tại; alert cũ của symbol đã đóng được tự ack khi khởi động. Nút **Ack tất cả** ở trang Vị thế xoá alert chờ còn lại.
+- Backfill lịch sử (7 ngày, bỏ qua symbol đang mở, chỉ ghi khi chưa có record đầy đủ): `npm run backfill:trades` (hoặc `npx tsx scripts/backfill-trades.mjs`). Analytics và export tự chọn record đầy đủ nhất theo `planId` nên không đếm trùng bản ghi tối thiểu cũ.
+- `MONITOR_ENABLED=true` nhưng `actionsEnabled=false`: monitor cảnh báo, **không** tự đóng. SL/TP algo trên sàn vẫn bảo vệ vị thế.
+
+## 0b. Chat agent (ASK/EXECUTE)
+
+- `POST /api/chat` và `POST /api/chat/stream` dùng **agent tool-calling**: model tự chọn tool, code thực thi, lặp tối đa `AGENT_MAX_STEPS` (mặc định 10). Không còn rule-router theo keyword.
+- Tool đọc: `scan`, `rank_plans`, `factpack`, `evaluate_plan`, `review_plan`, `knowledge_search`, `external_search`, `positions`, `risk`, `journal`.
+- Tool ghi chỉ có ở EXECUTE: `create_plan`, `create_close_draft`, `create_enter_draft`. Không có tool confirm.
+- Lịch sử: `GET /api/chat/sessions`, `GET /api/chat/sessions/:id`; summary dài hạn lưu trong `chat_sessions.meta.summary`.
+- Khi hard gate fail, agent trả `ADVISORY_TICKET` (entry/SL/TP tham chiếu) kèm cảnh báo; **không** có planId, không thể vào lệnh.
+- `rank_plans` quét universe **data env** (tín hiệu), áp env guard + spread/depth, loại symbol đang có vị thế, và chấm sâu tới 40 ứng viên nếu 24 đầu chưa có kèo usable. `create_plan` từ chối symbol đã có plan mở (`POSITION_EXISTS`).
+- Bộ regression 100 câu (model thật, không mock):
+
+```powershell
+$env:CONTROL_TOKEN = ...       # token của app đang chạy
+npm run test:chat100            # ghi out/chat-100.json; CHAT100_IDS=... để chạy lại case fail
+```
+
+## 0c. UI vị thế / log / báo cáo
+
+- Trang `/journal` đã bỏ; dữ liệu trade vẫn nằm trong journal và API `/api/trades`, `/api/reports`.
+- `/positions` có 4 tab: vị thế đang mở, giao dịch chờ khớp (lệnh limit + plan NEW), lịch sử vị thế (24h/7 ngày/30 ngày), lịch sử giao dịch (fill vào/ra). Mỗi bảng phân trang 10/20/50; checkbox **Hiện plan inactive** hoặc `Ctrl+A`.
+- `/logs`: log ứng dụng trong bộ nhớ (2.000 dòng), lọc level/từ khoá, tự làm mới 3s.
+- `/reports`: cửa sổ 24h/7 ngày/30 ngày/3 tháng/6 tháng/1 năm; net PnL, ROI, win/loss, profit factor, Sharpe, MDD, TP1/SL rate, equity curve và PnL theo ngày.
+
 ## 1. Chuẩn bị
 
 - Node >= 22.12, npm >= 10

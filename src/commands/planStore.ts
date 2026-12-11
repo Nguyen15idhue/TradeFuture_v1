@@ -109,12 +109,72 @@ export class PlanStore {
     return { ok: true, stored };
   }
 
+  /**
+   * The exchange position is gone (manual close, SL/TP fill): close the plan so
+   * it stops consuming the risk budget and stops looking like an open position.
+   */
+  async cancel(id: string, reason: string): Promise<boolean> {
+    const stored = this.plans.get(id);
+    if (!stored) return false;
+    if (stored.status === 'CANCELLED' || stored.status === 'EXPIRED') return false;
+    stored.status = 'CANCELLED';
+    stored.result = reason;
+    // Await the write: a stale ENTERED_LIVE row would make the next restart
+    // reconcile the same close and write a duplicate trade record.
+    if (this.persist) await this.save(stored);
+    return true;
+  }
+
   /** A-04: capture R exactly once at the first tick at/after the 3h checkpoint. */
   recordRAt3h(id: string, value: number): void {
     const stored = this.plans.get(id);
     if (!stored || stored.rAt3h !== null || !Number.isFinite(value)) return;
     stored.rAt3h = value;
     if (this.persist) void this.save(stored);
+  }
+
+  /**
+   * Restore open plans after a restart. Without this the exchange keeps the
+   * position and its SL/TP while the monitor has no plan to manage: it reports
+   * the position as orphaned and never applies time-stop/checkpoint rules.
+   */
+  async hydrate(): Promise<number> {
+    if (!this.persist) return 0;
+    try {
+      const [rows] = await pool.execute(
+        `SELECT payload FROM plans WHERE env = ? AND status IN ('NEW','ENTERED_PAPER','ENTERED_LIVE')`,
+        [config.execEnv]
+      );
+      const records = rows as Array<{ payload?: unknown }>;
+      let loaded = 0;
+      for (const record of records) {
+        let raw = record.payload;
+        if (typeof raw === 'string') {
+          try { raw = JSON.parse(raw); } catch { continue; }
+        }
+        const stored = raw as StoredPlan | null;
+        if (!stored?.id || !stored.plan?.symbol) continue;
+        if (this.plans.has(stored.id)) continue;
+        // A NEW plan that already passed its TTL can never be entered; keep it
+        // out of the active list so the UI does not show dead plans.
+        if (stored.status === 'NEW' && Number(stored.expiresAt) < this.now()) {
+          stored.status = 'EXPIRED';
+          if (this.persist) void this.save(stored);
+          continue;
+        }
+        this.plans.set(stored.id, {
+          ...stored,
+          rAt3h: stored.rAt3h ?? null,
+          plan: { ...stored.plan, tier: stored.plan.tier ?? 'FULL' }
+        });
+        loaded += 1;
+      }
+      if (loaded > 0) logger.info('plans_hydrated', { count: loaded });
+      return loaded;
+    } catch (error) {
+      logger.warn('plans_hydrate_failed', { error });
+      return 0;
+    }
   }
 
   private async save(stored: StoredPlan): Promise<void> {

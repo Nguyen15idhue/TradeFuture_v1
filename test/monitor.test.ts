@@ -156,6 +156,91 @@ test('D-02: failed SL verification cancels the new algo before restoring the old
   assert.equal(created.managedSl, undefined, 'managed SL must not advance on failure');
 });
 
+test('orphan cleanup: a missing position cancels the plan and its algos', async () => {
+  const plans = new PlanStore(false, () => NOW);
+  const created = plans.create(plan(), 60 * 60_000, true);
+  plans.markLive(created.id, created.plan.entry);
+  const cancelled: number[] = [];
+  const alerts: AlertInput[] = [];
+  const client = {
+    getPositions: async () => [],
+    getOpenAlgos: async () => algosFor(created.id),
+    cancelAlgo: async (_symbol: string, algoId: number) => { cancelled.push(algoId); return {}; },
+    closePosition: async () => ({})
+  } as unknown as PrivateClient;
+  const monitor = new Monitor({
+    client,
+    plans,
+    alerts: { raise: async (input: AlertInput) => { alerts.push(input); return { ...input, id: 'a', ts: NOW }; } } as unknown as AlertBus,
+    killSwitch: { status: () => ({ enabled: false, reason: '' }) } as unknown as KillSwitch,
+    journal: new Journal(null, () => NOW),
+    now: () => NOW + 2 * 3_600_000
+  });
+
+  const result = await monitor.tick();
+
+  assert.equal(created.status, 'CANCELLED');
+  assert.equal(created.result, 'POSITION_CLOSED');
+  assert.equal(cancelled.length, 3, 'all leftover algos are cancelled');
+  assert.ok(result.actions.includes('POSITION_CLOSED BTCUSDT'));
+  assert.ok(alerts.some((alert) => alert.kind === 'POSITION_CLOSED'));
+  assert.equal(alerts.some((alert) => alert.kind === 'POSITION_MISSING'), false);
+});
+
+test('orphan cleanup: a fresh entry gets a grace period before reconciliation', async () => {
+  const plans = new PlanStore(false, () => NOW);
+  const created = plans.create(plan(), 60 * 60_000, true);
+  plans.markLive(created.id, created.plan.entry);
+  const client = {
+    getPositions: async () => [],
+    getOpenAlgos: async () => algosFor(created.id),
+    cancelAlgo: async () => ({}),
+    closePosition: async () => ({})
+  } as unknown as PrivateClient;
+  const monitor = new Monitor({
+    client,
+    plans,
+    alerts: { raise: async (input: AlertInput) => ({ ...input, id: 'a', ts: NOW }) } as unknown as AlertBus,
+    killSwitch: { status: () => ({ enabled: false, reason: '' }) } as unknown as KillSwitch,
+    now: () => NOW + 30_000
+  });
+
+  await monitor.tick();
+
+  assert.equal(created.status, 'ENTERED_LIVE');
+});
+
+test('TP1 fill: expected protection is SL + TP2, so 2/3 is healthy', async () => {
+  const plans = new PlanStore(false, () => NOW);
+  const created = plans.create(plan({ side: -1, entry: 100, sl: 101, tp1: 99, tp2: 98 }), 60 * 60_000, true);
+  plans.markLive(created.id, 100);
+  const alerts: AlertInput[] = [];
+  const client = {
+    getPositions: async () => [position({ positionAmt: '-1', entryPrice: '100', markPrice: '98.9', liquidationPrice: '110' })],
+    getOpenAlgos: async () => algosFor(created.id).filter((algo) => !algo.clientAlgoId?.endsWith('-tp1')),
+    cancelAlgo: async () => ({}),
+    closePosition: async () => ({})
+  } as unknown as PrivateClient;
+  const monitor = new Monitor({
+    client,
+    plans,
+    alerts: {
+      raise: async (input: AlertInput) => { alerts.push(input); return { ...input, id: 'a', ts: NOW }; },
+      ack: async () => 1
+    } as unknown as AlertBus,
+    killSwitch: { status: () => ({ enabled: false, reason: '' }) } as unknown as KillSwitch,
+    journal: new Journal(null, () => NOW),
+    now: () => NOW + 3_600_000,
+    price: async () => ({ last: 98.9, closed15m: { closeTime: NOW, close: 98.9 } })
+  });
+
+  const result = await monitor.tick();
+
+  assert.equal(alerts.some((alert) => alert.kind === 'SLTP_MISSING'), false);
+  assert.equal(result.actions.some((action) => action.startsWith('SLTP_MISSING')), false);
+  assert.equal(created.status, 'ENTERED_LIVE');
+});
+
 test('A-03: R is computed from last, not mark', () => {
   const p = plan();
   assert.equal(rFromPrice(p, 100.5), 0.5);

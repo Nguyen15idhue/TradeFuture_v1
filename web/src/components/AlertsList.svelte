@@ -5,10 +5,11 @@
   interface Props {
     alerts: AlertRow[];
     onAck?: (id: number) => void;
+    onAckAll?: () => void;
     onOpen?: (alert: AlertRow) => void;
     empty?: string;
   }
-  const { alerts, onAck, onOpen, empty = 'Không có alert nào.' }: Props = $props();
+  const { alerts, onAck, onAckAll, onOpen, empty = 'Không có alert nào.' }: Props = $props();
 
   const labels: Record<string, string> = {
     SWEEP_RECLAIM: 'Quét & reclaim',
@@ -34,6 +35,11 @@
   const label = (kind: string): string => labels[kind] ?? kind;
 </script>
 
+{#if onAckAll && alerts.some((alert) => !alert.ackAt)}
+  <div style="display:flex;justify-content:flex-end;margin-bottom:6px">
+    <button class="btn btn--ghost btn--sm" onclick={onAckAll}>Ack tất cả</button>
+  </div>
+{/if}
 {#if alerts.length === 0}
   <div class="empty">{empty}</div>
 {:else}

@@ -378,8 +378,18 @@ export class FactPackService {
       this.options.client.getAggTrades(symbol, 500),
       this.correlation.get(symbol),
       // A-02: clock skew is measured against the exchange, not assumed to be zero.
+      // Measure around this call only: using a timestamp taken after every other
+      // source has finished adds their latency and invents a fake clock_skew.
       typeof this.options.client.getServerTime === 'function'
-        ? this.options.client.getServerTime().catch(() => null)
+        ? (async () => {
+            const start = this.now();
+            try {
+              const value = await this.options.client.getServerTime();
+              return { value, start, end: this.now() };
+            } catch {
+              return null;
+            }
+          })()
         : Promise.resolve(null)
     ]);
 
@@ -392,7 +402,9 @@ export class FactPackService {
     if (!book) throw new Error(`không có book ticker cho ${symbol}`);
     const toBars = (rows: Array<Array<string | number>>) => closedBars(rows.map(parseKline), builtAt);
     const serverSkewMs = this.options.serverSkewMs
-      ?? (serverTime ? builtAt - Number(serverTime.serverTime) : undefined);
+      ?? (serverTime
+        ? ((serverTime.start + serverTime.end) / 2) - Number(serverTime.value.serverTime)
+        : undefined);
     const newsStatus: NewsStatus = this.options.news?.status?.() ?? 'unknown';
     const newsRisk = this.options.news ? this.options.news.isRisk(builtAt) : true;
     const newsItems = this.options.news?.snapshot?.() ?? [];

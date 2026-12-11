@@ -9,6 +9,14 @@ test('config exposes valid defaults', () => {
   assert.ok(config.ai.briefModel.length > 0);
 });
 
+test('monitor automation is explicit: protection on, actions off by default', () => {
+  assert.equal(typeof config.monitorEnabled, 'boolean');
+  assert.equal(typeof config.monitorActionsEnabled, 'boolean');
+  // Defaults must stay conservative; enabling actions is a deliberate env choice.
+  assert.equal(config.monitorEnabled, false);
+  assert.equal(config.monitorActionsEnabled, false);
+});
+
 test('validateConfig rejects missing database fields', () => {
   const errors = validateConfig({ NODE_ENV: 'development' });
   assert.ok(errors.some((error) => error.includes('DB_HOST')));

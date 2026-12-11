@@ -1235,6 +1235,17 @@ textarea:focus-visible,
   gap: 6px;
 }
 
+/* Long suggestion chips must wrap on mobile instead of overflowing. */
+.chips .chip {
+  white-space: normal;
+  height: auto;
+  min-height: 22px;
+  padding: 4px 8px;
+  text-align: left;
+  line-height: 1.3;
+  max-width: 100%;
+}
+
 .composer {
   display: flex;
   gap: 8px;
@@ -1577,3 +1588,69 @@ textarea:focus-visible,
     animation: none !important;
   }
 }
+
+/* Agent timeline: reasoning → tool_call → tool_result → answer. */
+.chat-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 10px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--border);
+  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
+  border-radius: 6px;
+}
+
+.chat-step {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--fs-small);
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+
+.chat-step__icon {
+  width: 14px;
+  text-align: center;
+  opacity: 0.85;
+}
+
+.chat-step--done .chat-step__icon {
+  color: var(--pill-positive-ink, #1a7f37);
+}
+
+.chat-step--error {
+  color: var(--pill-negative-ink, #b42318);
+}
+
+.chat-step__label {
+  font-weight: 500;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.chat-step {
+  min-width: 0;
+}
+
+.chat-step__ms {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chat-step__pulse {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent, #2563eb);
+  animation: chat-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes chat-pulse {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+

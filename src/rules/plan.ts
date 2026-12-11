@@ -296,9 +296,13 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     openPositions: request.openPositions
   });
 
-  const probe = bucket === '2h' || env?.probeOnly === true;
+  // `probe` is the ticket flag and must match the tier (a PROBE plan is a probe).
+  // The 2h probe cap stays separate: H-03 already caps PROBE at 0.5%, so applying
+  // the 0.25% 2h cap to every PROBE would shrink size twice.
+  const probe2h = bucket === '2h' || env?.probeOnly === true;
+  const probe = probe2h || tier !== 'FULL';
   let riskPct = risk.riskPct;
-  if (probe) {
+  if (probe2h) {
     if (bucket === '2h' && (request.probeCountToday ?? 0) >= RULES.probe2h.maxPerDay) {
       scenario.blocked = true;
       scenario.reasons.push(`2h probe đã dùng ${request.probeCountToday}/${RULES.probe2h.maxPerDay} hôm nay`);

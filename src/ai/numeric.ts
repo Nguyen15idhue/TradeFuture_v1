@@ -66,6 +66,41 @@ function isContextNumber(window: string, value: number, pack: FactPack): boolean
   return false;
 }
 
+/**
+ * Accept both the fact-pack path (`context.asOf.price`) and the shorter path the
+ * analyst sees in the observation block (`asOf.price`, `market.btcChg1h`).
+ * Resolution still requires the value to exist; only the prefix is optional.
+ */
+function resolveCitation(pack: FactPack, citation: string, plan: TradePlan | null): unknown {
+  // The analyst sometimes drops the horizon suffix (`context.btcChg` instead of
+  // `context.btcChg1h`). Accept the obvious aliases; never accept an invented path.
+  const aliases: Record<string, string> = {
+    'context.btcChg': 'context.btcChg1h',
+    'context.ethChg': 'context.ethChg1h',
+    'context.btcChange1h': 'context.btcChg1h',
+    'context.ethChange1h': 'context.ethChg1h',
+    'context.market.btcChg': 'context.market.btcChg1h',
+    'context.market.ethChg': 'context.market.ethChg1h',
+    'btcChg': 'context.btcChg1h',
+    'ethChg': 'context.ethChg1h'
+  };
+  const path = aliases[citation] ?? citation;
+  const roots: Array<Record<string, unknown>> = [
+    pack as unknown as Record<string, unknown>,
+    pack.context as unknown as Record<string, unknown>
+  ];
+  if (plan) roots.push({ plan: plan as unknown as Record<string, unknown> });
+  for (const root of roots) {
+    let current: unknown = root;
+    for (const part of path.split('.')) {
+      if (current === null || current === undefined || typeof current !== 'object') { current = undefined; break; }
+      current = (current as Record<string, unknown>)[part];
+    }
+    if (current !== null && current !== undefined) return current;
+  }
+  return undefined;
+}
+
 export function checkNumeric(memo: AnalystMemo, pack: FactPack, plan: TradePlan | null): NumericCheck {
   const allowed = new Set<number>();
   collectNumbers(pack, allowed);
@@ -85,13 +120,7 @@ export function checkNumeric(memo: AnalystMemo, pack: FactPack, plan: TradePlan 
 
   const citationIssues: string[] = [];
   for (const citation of memo.citations) {
-    const parts = citation.split('.');
-    let current: unknown = pack;
-    for (const part of parts) {
-      if (current === null || current === undefined || typeof current !== 'object') { current = undefined; break; }
-      current = (current as Record<string, unknown>)[part];
-    }
-    if (current === null || current === undefined) citationIssues.push(`citation không tồn tại: ${citation}`);
+    if (!resolveCitation(pack, citation, plan)) citationIssues.push(`citation không tồn tại: ${citation}`);
   }
 
   return {

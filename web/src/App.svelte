@@ -13,7 +13,8 @@
   import SymbolPage from './pages/Symbol.svelte';
   import Ticket from './pages/Ticket.svelte';
   import Positions from './pages/Positions.svelte';
-  import Journal from './pages/Journal.svelte';
+  import Reports from './pages/Reports.svelte';
+  import Logs from './pages/Logs.svelte';
   import Ops from './pages/Ops.svelte';
   import Settings from './pages/Settings.svelte';
   import Copilot from './pages/Copilot.svelte';
@@ -24,11 +25,12 @@
     { id: 'overview', label: 'Tổng quan', short: 'Tổng', icon: 'overview' },
     { id: 'scan', label: 'Quét', short: 'Quét', icon: 'scan' },
     { id: 'positions', label: 'Vị thế', short: 'Vị thế', icon: 'positions' },
-    { id: 'journal', label: 'Nhật ký', short: 'Nhật ký', icon: 'journal' }
+    { id: 'reports', label: 'Báo cáo', short: 'Báo cáo', icon: 'chart' }
   ];
 
   const utilityNav: NavItem[] = [
     { id: 'copilot', label: 'Copilot', short: 'Copilot', icon: 'copilot' },
+    { id: 'logs', label: 'Log hệ thống', short: 'Log', icon: 'journal' },
     { id: 'ops', label: 'Vận hành', short: 'Ops', icon: 'ops' },
     { id: 'settings', label: 'Cài đặt', short: 'Cài đặt', icon: 'settings' }
   ];
@@ -39,7 +41,8 @@
     symbol: 'Chi tiết symbol',
     ticket: 'Ticket xác nhận',
     positions: 'Vị thế',
-    journal: 'Nhật ký & hiệu suất',
+    reports: 'Báo cáo hiệu suất',
+    logs: 'Log hệ thống',
     ops: 'Vận hành',
     settings: 'Cài đặt',
     copilot: 'Copilot'
@@ -51,7 +54,6 @@
   let side = $state<1 | -1>(1);
   let plan = $state<PlanResponse | null>(null);
   let version = $state(0);
-  let journalRef = $state('');
   let theme = $state<'light' | 'dark'>('light');
   let authMissing = $state(!getControlToken());
   let streamStatus = $state<StreamStatus>(getStreamStatus());
@@ -68,7 +70,6 @@
     if (route.symbol) symbol = route.symbol;
     if (route.horizon) horizon = route.horizon;
     if (route.side) side = route.side;
-    if (route.refId !== undefined) journalRef = route.refId;
     if (page === 'ticket') {
       const saved = sessionStorage.getItem('copilot.ticketPlan');
       if (saved) {
@@ -100,7 +101,7 @@
       invalidate(['scan', 'overview', 'symbol']);
     };
     const unsubscribeStream = subscribeStream((message) => {
-      if (message.type === 'alert') invalidate(['overview', 'positions', 'ops', 'journal']);
+      if (message.type === 'alert') invalidate(['overview', 'positions', 'ops', 'reports']);
       if (message.type === 'ready') {
         const ready = message.data as { scan?: ScanView };
         if (ready.scan) scanView = ready.scan;
@@ -148,13 +149,12 @@
     if (target?.symbol) symbol = target.symbol.toUpperCase();
     if (target?.horizon) horizon = target.horizon;
     if (target?.side) side = target.side;
-    if (target?.refId !== undefined) journalRef = target.refId;
     if (next === 'ticket' && target?.plan) {
       plan = target.plan as PlanResponse;
       try { sessionStorage.setItem('copilot.ticketPlan', JSON.stringify(plan)); } catch { /* storage unavailable */ }
     }
     page = next as PageId;
-    pushRoute({ page, symbol, horizon, side, refId: journalRef });
+    pushRoute({ page, symbol, horizon, side });
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }
 
@@ -269,8 +269,10 @@
       <Ticket {navigate} {version} {symbol} {horizon} {side} {plan} />
     {:else if page === 'positions'}
       <Positions {navigate} {version} />
-    {:else if page === 'journal'}
-      <Journal {navigate} {version} refId={journalRef} />
+    {:else if page === 'reports'}
+      <Reports />
+    {:else if page === 'logs'}
+      <Logs />
     {:else if page === 'ops'}
       <Ops {navigate} {version} />
     {:else if page === 'settings'}

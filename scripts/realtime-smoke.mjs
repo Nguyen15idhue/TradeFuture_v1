@@ -103,14 +103,41 @@ const server = createServer(async (req, res) => {
     const body = await readBody(req);
     const message = String(body.message ?? '');
     if (body.mode === 'ask') {
-      if (/đóng lệnh/i.test(message)) return json(res, { mode: 'ask', intent: 'refuse', answer: 'ASK chỉ đọc. Chuyển sang EXECUTE.', citations: [] });
-      return json(res, { mode: 'ask', intent: 'knowledge', answer: '7 gate...', citations: ['src/rules/gates.ts:23'] });
+      if (/đóng lệnh/i.test(message)) return json(res, { mode: 'ask', intent: 'agent', answer: 'ASK chỉ đọc. Chuyển sang EXECUTE.', citations: [] });
+      return json(res, { mode: 'ask', intent: 'agent', answer: '7 gate...', citations: ['src/rules/gates.ts:23'] });
     }
     if (/đóng lệnh/i.test(message)) {
-      return json(res, { mode: 'execute', intent: 'execute', action: 'close', draftId: 'drf_test', preview: { symbol: 'BNBUSDT' }, reply: 'Đã tạo draft đóng BNBUSDT.' });
+      return json(res, { mode: 'execute', intent: 'agent', action: 'close', draftId: 'drf_test', preview: { symbol: 'BNBUSDT' }, reply: 'Đã tạo draft đóng BNBUSDT.' });
     }
-    return json(res, { mode: 'execute', intent: 'data', reply: 'positions 0', data: {} });
+    return json(res, { mode: 'execute', intent: 'agent', reply: 'positions 0', data: {} });
   }
+  if (url.pathname === '/api/chat/stream') {
+    const body = await readBody(req);
+    const message = String(body.message ?? '');
+    res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive' });
+    const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    send('open', { ts: now(), sessionId: body.sessionId ?? 'default', mode: body.mode });
+    send('stage', { phase: 'thinking', label: 'Đang suy nghĩ…', ts: now() });
+    send('reasoning', { text: 'Cần tra rule trước.', ts: now() });
+    send('tool_call', { name: 'knowledge_search', args: { query: '7 gate' }, ts: now() });
+    send('tool_result', { name: 'knowledge_search', ok: true, summary: '7 gate: data/trend4/flow3/cost/reach/rr/corr', ms: 3, ts: now() });
+    let response;
+    if (body.mode === 'ask') {
+      response = /đóng lệnh/i.test(message)
+        ? { mode: 'ask', intent: 'agent', answer: 'ASK chỉ đọc. Chuyển sang EXECUTE.', citations: [] }
+        : { mode: 'ask', intent: 'agent', answer: '7 gate...', citations: ['src/rules/gates.ts:23'] };
+    } else if (/đóng lệnh/i.test(message)) {
+      response = { mode: 'execute', intent: 'agent', action: 'close', draftId: 'drf_test', preview: { symbol: 'BNBUSDT' }, reply: 'Đã tạo draft đóng BNBUSDT.' };
+    } else {
+      response = { mode: 'execute', intent: 'agent', reply: 'positions 0', data: {} };
+    }
+    send('stage', { phase: 'answering', label: 'Đang trả lời…', ts: now() });
+    send('delta', { text: String(response.answer ?? response.reply ?? ''), ts: now() });
+    send('done', { response, phase: 'done', label: 'Xong', ts: now() });
+    return res.end();
+  }
+  if (url.pathname === '/api/chat/sessions') return json(res, { at: now(), sessions: [{ id: 'mock-session', title: 'Phiên mock', messages: 2, createdAt: now() - 60_000, updatedAt: now() }] });
+  if (url.pathname.startsWith('/api/chat/sessions/')) return json(res, { at: now(), messages: [] });
   if (url.pathname === '/api/chat/confirm') return json(res, { mode: 'execute', ok: true, reply: 'closed BNBUSDT' });
   if (url.pathname === '/api/chat/cancel') return json(res, { mode: 'execute', ok: true, reply: 'cancelled' });
 
@@ -181,28 +208,32 @@ try {
   const askPlaceholder = (await tabA.getByLabel('Tin nhắn').getAttribute('placeholder')) ?? '';
   await tabA.getByRole('tab', { name: /EXECUTE/ }).click();
   const execPlaceholder = (await tabA.getByLabel('Tin nhắn').getAttribute('placeholder')) ?? '';
-  const execSuggestion = await tabA.getByRole('button', { name: '/plan BTCUSDT 12 long' }).count();
+  const execSuggestion = await tabA.getByRole('button', { name: /Tạo plan|\/plan/i }).count();
   await tabA.reload({ waitUntil: 'domcontentloaded' });
-  await tabA.getByRole('heading', { name: 'Tổng quan' }).waitFor({ timeout: 15_000 });
-  await tabA.locator('.rail__item[data-label="Copilot"]').click();
-  await tabA.getByRole('heading', { name: 'Copilot' }).waitFor({ timeout: 10_000 });
+  await tabA.waitForTimeout(800);
+  // Routing now restores the current page; only click the rail if the reload
+  // actually landed on the overview.
+  if (await tabA.getByRole('heading', { level: 1, name: 'Tổng quan' }).count()) {
+    await tabA.locator('.rail__item[data-label="Copilot"]').click();
+  }
+  await tabA.getByRole('heading', { level: 1, name: 'Copilot' }).waitFor({ timeout: 15_000 });
   const modePersisted = await tabA.getByRole('tab', { name: /EXECUTE/ }).getAttribute('aria-selected') === 'true';
 
   await tabA.getByRole('tab', { name: /ASK/ }).click();
   await tabA.getByLabel('Tin nhắn').fill('đóng lệnh BNBUSDT');
   await tabA.getByRole('button', { name: 'Gửi' }).click();
   await tabA.getByText(/ASK chỉ đọc/).first().waitFor({ timeout: 5000 });
-  const askConfirmButtons = await tabA.getByRole('button', { name: 'Xác nhận' }).count();
+  const askConfirmButtons = await tabA.getByRole('button', { name: 'Xác nhận', exact: true }).count();
 
   await tabA.getByRole('tab', { name: /EXECUTE/ }).click();
   await tabA.getByLabel('Tin nhắn').fill('đóng lệnh BNBUSDT');
   await tabA.getByRole('button', { name: 'Gửi' }).click();
   await tabA.getByText(/Xác nhận close/).first().waitFor({ timeout: 5000 });
-  const execConfirmButtons = await tabA.getByRole('button', { name: 'Xác nhận' }).count();
+  const execConfirmButtons = await tabA.getByRole('button', { name: 'Xác nhận', exact: true }).count();
   result.chat = { askPlaceholder, execPlaceholder, execSuggestion, modePersisted, askConfirmButtons, execConfirmButtons };
   result.chatOk = askPlaceholder.includes('Hỏi')
     && execPlaceholder.includes('/plan')
-    && execSuggestion === 1
+    && execSuggestion >= 1
     && modePersisted
     && askConfirmButtons === 0
     && execConfirmButtons === 1;

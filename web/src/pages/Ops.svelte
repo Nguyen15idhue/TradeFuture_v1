@@ -245,7 +245,7 @@
       <h2 class="panel__title">Alert gần đây</h2>
       <span class="panel__meta">{alerts.filter((alert) => !alert.ackAt).length} chờ</span>
     </div>
-    <AlertsList {alerts} onAck={ack} onOpen={(alert) => navigate('journal', { refId: String(alert.payload.planId ?? '') })} empty="Không có alert." />
+    <AlertsList {alerts} onAck={ack} onOpen={() => navigate('positions')} empty="Không có alert." />
   </section>
 </div>
 

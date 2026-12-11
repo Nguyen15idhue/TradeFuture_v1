@@ -68,11 +68,19 @@ export class ExecutionService {
       return { ok: false, code: validated.code, filledQty: 0, avgPrice: 0, slippagePct: 0, algos: 0, reasons: validated.reasons };
     }
 
+    // Idempotent preparation: Binance returns -4046 "No need to change margin
+    // type." when the symbol already has the requested mode. That is success,
+    // not a reason to refuse the order (it blocked a valid demo entry).
+    const idempotent = (error: unknown): boolean => /-4046|No need to change margin type/i.test(String(error));
     try {
       await this.deps.client.setLeverage(plan.symbol, 5);
+    } catch (error) {
+      if (!idempotent(error)) return { ok: false, code: 'PREPARE_FAILED', filledQty: 0, avgPrice: 0, slippagePct: 0, algos: 0, reasons: [String(error)] };
+    }
+    try {
       await this.deps.client.setMarginType(plan.symbol, 'ISOLATED');
     } catch (error) {
-      return { ok: false, code: 'PREPARE_FAILED', filledQty: 0, avgPrice: 0, slippagePct: 0, algos: 0, reasons: [String(error)] };
+      if (!idempotent(error)) return { ok: false, code: 'PREPARE_FAILED', filledQty: 0, avgPrice: 0, slippagePct: 0, algos: 0, reasons: [String(error)] };
     }
 
     const clientId = `mc-${planId}`.slice(0, 32);

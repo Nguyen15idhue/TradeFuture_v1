@@ -1,40 +1,61 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ChatService, parseChatMode } from '../src/chat/chatService.js';
+import { AgentService, type AgentOptions } from '../src/chat/agent.js';
 import { DraftStore } from '../src/chat/drafts.js';
-import { classifyIntent } from '../src/chat/intent.js';
-import { answerKnowledge } from '../src/chat/knowledge.js';
-import type { AskService } from '../src/chat/askService.js';
+import type { AiProvider, AiRequest, AiResponse } from '../src/ai/provider.js';
+import type { AgentTool } from '../src/chat/tools.js';
 import type { ExecuteService } from '../src/chat/executeService.js';
+import type { ChatHistoryStore } from '../src/chat/history.js';
 
-const setup = (opts: { close?: (symbol: string) => Promise<{ ok: boolean; reply: string; data: unknown; code?: string }> } = {}) => {
-  let now = 1_000_000;
-  const calls: string[] = [];
-  const ask = {
-    knowledge: () => { calls.push('knowledge'); return { ok: true, reply: '7 gate...', data: { citations: ['src/rules/gates.ts:23'] } }; },
-    data: async () => { calls.push('data'); return { ok: true, reply: 'BNB data', data: { citations: ['price.last'] } }; },
-    external: async () => { calls.push('external'); return { ok: true, reply: 'news', data: { citations: ['https://example.test'] } }; },
-    scout: async () => { calls.push('scout'); return { ok: true, reply: 'scout', data: { items: [], citations: [] } }; },
-    allSymbol: async () => { calls.push('allsymbol'); return { ok: true, reply: 'scan', data: {} }; },
-    oneSymbol: async () => { calls.push('onesymbol'); return { ok: true, reply: 'one', data: {} }; },
-    ask: async () => { calls.push('ask'); return { ok: true, reply: 'ask', data: {} }; },
-    status: async () => { calls.push('status'); return { ok: true, reply: 'positions 0', data: {} }; },
-    risk: async () => { calls.push('risk'); return { ok: true, reply: 'risk 0', data: {} }; },
-    help: () => { calls.push('help'); return { ok: true, reply: 'help', data: {} }; }
-  } as unknown as AskService;
-  const execute = {
-    plan: async () => { calls.push('plan'); return { ok: true, reply: 'plan', data: {} }; },
-    enter: async () => { calls.push('enter'); return { ok: true, reply: 'entered', data: {} }; },
-    close: opts.close ?? (async (symbol: string) => { calls.push(`close:${symbol}`); return { ok: true, reply: `closed ${symbol}`, data: {} }; }),
-    previewEnter: (planId: string) => ({ ok: true, preview: { symbol: 'BTCUSDT', planId, side: 'LONG' as const, qty: 1, riskPct: 1, sl: 99, tp1: 101, tp2: 102, tier: 'FULL' } }),
-    previewClose: (symbol: string) => ({ symbol }),
-    status: async () => { calls.push('status'); return { ok: true, reply: 'positions 0', data: {} }; },
-    risk: async () => { calls.push('risk'); return { ok: true, reply: 'risk 0', data: {} }; }
-  } as unknown as ExecuteService;
-  const drafts = new DraftStore(() => now);
-  const audits: Array<Record<string, unknown>> = [];
-  const chat = new ChatService(ask, execute, drafts, async (_event, payload) => { audits.push(payload); });
-  return { chat, drafts, calls, audits, advance: (ms: number) => { now += ms; } };
+/** Deterministic provider: each call returns the next scripted JSON. */
+class ScriptProvider implements AiProvider {
+  readonly name = 'script';
+  calls = 0;
+  constructor(private readonly scripts: string[]) {}
+  async complete(_request: AiRequest): Promise<AiResponse> {
+    const text = this.scripts[this.calls] ?? JSON.stringify({ thought: 'done', answer: 'Hết kịch bản.' });
+    this.calls += 1;
+    return { text, model: 'script', latencyMs: 1, tokensIn: 1, tokensOut: 1 };
+  }
+}
+
+const fakeHistory = () => ({
+  messages: async () => [],
+  summary: async () => '',
+  append: async () => {},
+  sessions: async () => [],
+  setSummary: async () => {}
+} as unknown as ChatHistoryStore);
+
+const echoTool = (name: string, result: { summary: string; data?: unknown; citations?: string[]; warnings?: string[] }): AgentTool => ({
+  name,
+  description: `${name} test tool`,
+  parameters: { type: 'object', properties: {} },
+  async run() { return { ok: true, ...result }; }
+});
+
+const baseTools = (): AgentTool[] => [
+  echoTool('knowledge_search', { summary: '7 gate: data/trend4/flow3/cost/reach/rr/corr', citations: ['src/rules/gates.ts:14'] }),
+  echoTool('external_search', { summary: 'tin: BTC ETF outflow (example.test)', citations: ['https://example.test'] }),
+  echoTool('positions', { summary: 'positions 0 | algos 0', data: { positions: [] } }),
+  echoTool('risk', { summary: 'risk dùng 1.05%/3% | lệnh 3/4' })
+];
+
+const makeAgent = (scripts: string[], extra: AgentTool[] = []): AgentService => {
+  const options: AgentOptions = {
+    provider: new ScriptProvider(scripts),
+    model: 'script',
+    askTools: [...baseTools(), ...extra.filter((tool) => !tool.write)],
+    executeTools: [...baseTools(), ...extra],
+    timeoutMs: 2_000,
+    maxSteps: 4
+  };
+  return new AgentService(options);
+};
+
+const makeChat = (agent: AgentService, execute: Partial<ExecuteService>, drafts = new DraftStore()) => {
+  return new ChatService(agent, execute as ExecuteService, drafts, fakeHistory(), async () => {});
 };
 
 test('G-01: mode defaults to ask; invalid mode is rejected', () => {
@@ -44,150 +65,158 @@ test('G-01: mode defaults to ask; invalid mode is rejected', () => {
   assert.equal(parseChatMode('foo'), null);
 });
 
-test('G-01/G-02: ASK refuses write intent and never calls execute', async () => {
-  const { chat, calls, audits } = setup();
-  const response = await chat.handle('ask', 'đóng lệnh BNBUSDT');
-  assert.equal(response.mode, 'ask');
-  assert.equal(response.intent, 'refuse');
-  assert.equal(calls.some((call) => call.startsWith('close:')), false);
-  assert.ok(audits.some((entry) => entry.mode === 'ask' && entry.intent === 'refuse'));
+test('agent: ASK model cannot reach a write tool even when it asks for one', async () => {
+  const writeTool: AgentTool = {
+    name: 'create_close_draft',
+    description: 'tạo draft đóng',
+    parameters: { type: 'object', properties: { symbol: { type: 'string' } } },
+    write: true,
+    async run() { return { ok: true, summary: 'draft created', data: { draftId: 'drf_x' } }; }
+  };
+  const agent = makeAgent([
+    JSON.stringify({ thought: 'đóng lệnh', tool: 'create_close_draft', args: { symbol: 'BNBUSDT' } }),
+    JSON.stringify({ thought: 'tool không tồn tại', answer: 'ASK chỉ đọc. Chuyển sang EXECUTE để đóng lệnh (cần xác nhận 2 bước).' })
+  ], [writeTool]);
+  const chat = makeChat(agent, {});
+  const result = await chat.handle('ask', 'đóng lệnh BNBUSDT');
+  assert.equal(result.mode, 'ask');
+  assert.ok(result.answer?.includes('ASK chỉ đọc'), String(result.answer));
+  assert.equal(result.draftId, undefined);
 });
 
-test('G-01: ASK knowledge/data/external route correctly', async () => {
-  const { chat, calls } = setup();
-  const knowledge = await chat.handle('ask', '7 gate là gì?');
-  assert.equal(knowledge.mode, 'ask');
-  assert.equal(knowledge.intent, 'knowledge');
-  assert.ok(knowledge.citations?.includes('src/rules/gates.ts:23'));
-
-  await chat.handle('ask', 'BNB có đủ tốt để vào không');
-  assert.ok(calls.includes('data'));
-
-  await chat.handle('ask', 'tin gì đang tác động BTC');
-  assert.ok(calls.includes('external'));
+test('agent: model picks knowledge tool, then answers with its citations', async () => {
+  const agent = makeAgent([
+    JSON.stringify({ thought: 'cần docs', tool: 'knowledge_search', args: { query: '7 gate' } }),
+    JSON.stringify({ thought: 'đã có', answer: '7 gate gồm data, trend4, flow3, cost, reach, rr, corr.', citations: ['src/rules/gates.ts:14'] })
+  ]);
+  const chat = makeChat(agent, {});
+  const result = await chat.handle('ask', '7 gate là gì?');
+  assert.equal(result.intent, 'agent');
+  assert.ok(result.answer?.includes('data, trend4'));
+  assert.deepEqual(result.citations, ['src/rules/gates.ts:14']);
+  assert.deepEqual(result.tools, ['knowledge_search']);
 });
 
-test('G-03: refusal policy blocks off-topic and vague predictions', () => {
-  assert.equal(classifyIntent('thời tiết Hà Nội').intent, 'refuse');
-  assert.equal(classifyIntent('giao thông hôm nay').intent, 'refuse');
-  assert.equal(classifyIntent('bầu cử').intent, 'refuse');
-  assert.equal(classifyIntent('1 tháng nữa BTC tăng bao nhiêu').intent, 'refuse');
-  assert.equal(classifyIntent('bầu cử ảnh hưởng crypto').intent, 'external');
-  assert.equal(classifyIntent('7 điều kiện đánh giá tín hiệu là gì').intent, 'knowledge');
-  assert.equal(classifyIntent('BNB có đủ tốt để vào không').intent, 'data');
-  assert.equal(classifyIntent('tin gì đang tác động BTC').intent, 'external');
+test('agent: model can call multiple tools in one turn (scan then risk)', async () => {
+  const agent = makeAgent([
+    JSON.stringify({ thought: 'xem vị thế', tool: 'positions', args: {} }),
+    JSON.stringify({ thought: 'xem risk', tool: 'risk', args: {} }),
+    JSON.stringify({ thought: 'đủ', answer: 'Bạn đang có 0 vị thế, risk dùng 1.05%/3%.' })
+  ]);
+  const chat = makeChat(agent, {});
+  const result = await chat.handle('ask', 'tôi đang có lệnh nào?');
+  assert.deepEqual(result.tools, ['positions', 'risk']);
+  assert.ok(result.answer?.includes('1.05%'));
 });
 
-test('G-04: knowledge answers cite file:line and refuse unknown topics', () => {
-  const gates = answerKnowledge('7 gate là gì');
-  assert.ok(gates.citations.some((citation) => citation.startsWith('src/rules/gates.ts:')));
-  const cost = answerKnowledge('cost gate là gì');
-  assert.ok(cost.citations.some((citation) => citation.startsWith('src/rules/rules.v2.json:')));
-  const unknown = answerKnowledge('zzzzqqqq');
-  assert.ok(unknown.answer.includes('Không có trong hệ thống'));
+test('agent: unknown tool is rejected and the model gets a correction', async () => {
+  const agent = makeAgent([
+    JSON.stringify({ thought: 'thử', tool: 'place_order', args: {} }),
+    JSON.stringify({ thought: 'không có quyền', answer: 'Tôi không thể đặt lệnh.' })
+  ]);
+  const chat = makeChat(agent, {});
+  const result = await chat.handle('ask', 'đặt lệnh BTCUSDT');
+  assert.equal(result.answer, 'Tôi không thể đặt lệnh.');
 });
 
-test('G-07: EXECUTE close creates a draft, confirm executes once', async () => {
-  const { chat, calls } = setup();
+test('agent: malformed JSON is treated as the final answer, not an infinite loop', async () => {
+  const agent = makeAgent(['Đây là câu trả lời thẳng, không JSON.']);
+  const chat = makeChat(agent, {});
+  const result = await chat.handle('ask', 'chào');
+  assert.ok(result.answer?.includes('câu trả lời thẳng'));
+});
+
+test('G-07: EXECUTE draft then confirm executes exactly once', async () => {
+  const writeTool: AgentTool = {
+    name: 'create_close_draft',
+    description: 'tạo draft đóng',
+    parameters: { type: 'object', properties: { symbol: { type: 'string' } }, required: ['symbol'] },
+    write: true,
+    async run(args) {
+      const symbol = String(args.symbol);
+      const draft = drafts.create('close', { symbol });
+      return { ok: true, summary: `draft ${symbol}`, data: { draftId: draft.id, action: 'close', preview: { symbol } } };
+    }
+  };
+  const drafts = new DraftStore();
+  let closed = 0;
+  const execute = {
+    close: async (symbol: string) => { closed += 1; return { ok: true, reply: `closed ${symbol}`, data: {} }; },
+    enter: async () => ({ ok: true, reply: 'entered', data: {} })
+  } as unknown as ExecuteService;
+  const agent = makeAgent([
+    JSON.stringify({ thought: 'tạo draft', tool: 'create_close_draft', args: { symbol: 'BNBUSDT' } }),
+    JSON.stringify({ thought: 'xong', answer: 'Đã tạo draft đóng BNBUSDT. Bấm Xác nhận để gửi.' })
+  ], [writeTool]);
+  const chat = makeChat(agent, execute, drafts);
+
   const draft = await chat.handle('execute', 'đóng lệnh BNBUSDT');
-  assert.equal(draft.mode, 'execute');
-  assert.equal(draft.action, 'close');
   assert.ok(draft.draftId);
-  assert.equal(calls.some((call) => call.startsWith('close:')), false);
-
+  assert.equal(closed, 0, 'draft must not execute by itself');
   const first = await chat.confirm(draft.draftId!);
   assert.equal(first.ok, true);
-  assert.equal(calls.filter((call) => call === 'close:BNBUSDT').length, 1);
-
+  assert.equal(closed, 1);
   const second = await chat.confirm(draft.draftId!);
   assert.equal(second.ok, true);
-  assert.equal(calls.filter((call) => call === 'close:BNBUSDT').length, 1);
+  assert.equal(closed, 1, 'confirm twice must not double close');
 });
 
-test('G-07: draft expires and cannot execute', async () => {
-  const { chat, drafts, calls, advance } = setup();
-  const draft = await chat.handle('execute', 'đóng lệnh BNBUSDT');
-  advance(4 * 60_000);
-  const result = await chat.confirm(draft.draftId!);
-  assert.equal(result.ok, false);
+test('G-07: draft expires and never executes', async () => {
+  let now = 1_000_000;
+  const drafts = new DraftStore(() => now);
+  const draft = drafts.create('close', { symbol: 'BNBUSDT' });
+  now += 4 * 60_000;
+  let closed = 0;
+  const chat = makeChat(makeAgent([]), { close: async () => { closed += 1; return { ok: true, reply: 'x', data: {} }; } }, drafts);
+  const result = await chat.confirm(draft.id);
   assert.equal(result.code, 'DRAFT_EXPIRED');
-  assert.equal(calls.some((call) => call.startsWith('close:')), false);
-  assert.ok(drafts.get(draft.draftId!));
+  assert.equal(closed, 0);
 });
 
-test('G-07: EXECUTE system query is read-only and creates no draft', async () => {
-  const { chat, calls } = setup();
-  const result = await chat.handle('execute', 'đã mấy lệnh, lời lỗ');
-  assert.equal(result.mode, 'execute');
-  assert.equal(result.draftId, undefined);
-  assert.ok(calls.includes('status'));
-  assert.ok(calls.includes('risk'));
-});
-
-test('G-07: a failed execution releases the draft so it can be retried', async () => {
-  let attempt = 0;
-  const { chat, drafts, calls } = setup({
-    close: async (symbol) => {
-      calls.push(`close:${symbol}`);
-      attempt += 1;
-      if (attempt === 1) return { ok: false, code: 'CLOSE_FAILED', reply: 'close failed', data: {} };
-      return { ok: true, reply: `closed ${symbol}`, data: {} };
+test('G-07: failed execution releases the draft so it can be retried', async () => {
+  let attempts = 0;
+  const drafts = new DraftStore();
+  const draft = drafts.create('close', { symbol: 'BNBUSDT' });
+  const chat = makeChat(makeAgent([]), {
+    close: async () => {
+      attempts += 1;
+      return attempts === 1
+        ? { ok: false, code: 'CLOSE_FAILED', reply: 'close failed', data: {} }
+        : { ok: true, reply: 'closed', data: {} };
     }
-  });
-  const draft = await chat.handle('execute', 'đóng lệnh BNBUSDT');
-  const first = await chat.confirm(draft.draftId!);
+  }, drafts);
+  const first = await chat.confirm(draft.id);
   assert.equal(first.ok, false);
-  assert.equal(first.code, 'CLOSE_FAILED');
-  assert.equal(drafts.get(draft.draftId!)?.status, 'pending');
-
-  const retry = await chat.confirm(draft.draftId!);
-  assert.equal(retry.ok, true);
-  assert.equal(calls.filter((call) => call === 'close:BNBUSDT').length, 2);
-  assert.equal(drafts.get(draft.draftId!)?.status, 'confirmed');
+  assert.equal(drafts.get(draft.id)?.status, 'pending');
+  const second = await chat.confirm(draft.id);
+  assert.equal(second.ok, true);
+  assert.equal(attempts, 2);
 });
 
-test('G-07: a thrown executor error releases the draft and never double-closes', async () => {
-  const { chat, drafts, calls } = setup({
-    close: async (symbol) => {
-      calls.push(`close:${symbol}`);
-      throw new Error('network down');
-    }
-  });
-  const draft = await chat.handle('execute', 'đóng lệnh BNBUSDT');
-  const first = await chat.confirm(draft.draftId!);
-  assert.equal(first.ok, false);
-  assert.equal(first.code, 'EXECUTION_ERROR');
-  assert.equal(drafts.get(draft.draftId!)?.status, 'pending');
+test('G-07: thrown executor error releases the draft and never double-closes', async () => {
+  const drafts = new DraftStore();
+  const draft = drafts.create('close', { symbol: 'BNBUSDT' });
+  const chat = makeChat(makeAgent([]), {
+    close: async () => { throw new Error('network down'); }
+  }, drafts);
+  const result = await chat.confirm(draft.id);
+  assert.equal(result.code, 'EXECUTION_ERROR');
+  assert.equal(drafts.get(draft.id)?.status, 'pending');
 });
 
 test('G-07: concurrent confirms cannot place two orders', async () => {
+  const drafts = new DraftStore();
+  const draft = drafts.create('close', { symbol: 'BNBUSDT' });
   let release: (() => void) | null = null;
   const gate = new Promise<void>((resolve) => { release = resolve; });
-  const { chat, calls } = setup({
-    close: async (symbol) => {
-      calls.push(`close:${symbol}`);
-      await gate;
-      return { ok: true, reply: `closed ${symbol}`, data: {} };
-    }
-  });
-  const draft = await chat.handle('execute', 'đóng lệnh BNBUSDT');
-  const first = chat.confirm(draft.draftId!);
-  const second = await chat.confirm(draft.draftId!);
-  assert.equal(second.ok, false);
+  let calls = 0;
+  const chat = makeChat(makeAgent([]), {
+    close: async () => { calls += 1; await gate; return { ok: true, reply: 'closed', data: {} }; }
+  }, drafts);
+  const first = chat.confirm(draft.id);
+  const second = await chat.confirm(draft.id);
   assert.equal(second.code, 'DRAFT_IN_PROGRESS');
   release?.();
   assert.equal((await first).ok, true);
-  assert.equal(calls.filter((call) => call === 'close:BNBUSDT').length, 1);
-});
-
-test('G-07: EXECUTE plan is direct (no order) and /enter becomes a draft', async () => {
-  const { chat, calls } = setup();
-  const plan = await chat.handle('execute', '/plan BTCUSDT 12 long');
-  assert.equal(plan.action, 'plan');
-  assert.ok(calls.includes('plan'));
-
-  const enter = await chat.handle('execute', '/enter pln_abc123');
-  assert.equal(enter.action, 'enter');
-  assert.ok(enter.draftId);
-  assert.equal(calls.includes('enter'), false);
+  assert.equal(calls, 1);
 });

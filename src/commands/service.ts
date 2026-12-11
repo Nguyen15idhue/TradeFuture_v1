@@ -15,6 +15,7 @@ import type { SlowClock } from '../slowClock.js';
 import type { AnalystMemo, CriticMemo } from '../ai/schema.js';
 import type { NumericCheck } from '../ai/numeric.js';
 import { breadthStore } from '../breadth.js';
+import { recordTradeClosed } from '../execution/tradeRecord.js';
 
 export interface CommandResult {
   ok: boolean;
@@ -322,8 +323,34 @@ export class CommandService {
   private async close(args: string[]): Promise<CommandResult> {
     const symbol = (args[0] ?? '').toUpperCase();
     if (!this.deps.privateClient) return { ok: false, code: 'EXCHANGE_UNAVAILABLE', reply: 'Thiếu API key để đóng vị thế.' };
+    const before = await this.deps.privateClient.getPositions().catch(() => []);
+    const position = before.find((row) => row.symbol === symbol);
+    const mark = position && Number(position.markPrice) > 0 ? Number(position.markPrice) : null;
     const result = await this.deps.privateClient.closeSymbol(symbol);
-    return { ok: true, reply: `Đóng ${symbol}: closed=${result.closed} algos=${result.cancelledAlgos}`, data: result };
+    // Closing the position must also close its plan and write a full trade
+    // record; otherwise it stays ENTERED_LIVE and the history is lost.
+    const plans = result.closed
+      ? this.deps.plans.list().filter((plan) => plan.status === 'ENTERED_LIVE' && plan.plan.symbol === symbol)
+      : [];
+    const closedAt = this.deps.now?.() ?? Date.now();
+    for (const plan of plans) {
+      await recordTradeClosed({
+        journal: this.deps.journal,
+        client: this.deps.privateClient,
+        stored: plan,
+        reason: 'CLOSED_MANUAL',
+        closedAt,
+        source: 'manual',
+        exitPrice: mark,
+        priceBasis: mark ? 'mark' : 'exchange'
+      }).catch(() => null);
+      await this.deps.plans.cancel(plan.id, 'CLOSED_MANUAL');
+    }
+    return {
+      ok: true,
+      reply: `Đóng ${symbol}: closed=${result.closed} algos=${result.cancelledAlgos}${plans.length ? ` plans=${plans.length}` : ''}`,
+      data: { ...result, cancelledPlans: plans.map((plan) => plan.id) }
+    };
   }
 
   private async risk(): Promise<CommandResult> {

@@ -65,7 +65,11 @@ export const config = {
   execMode: oneOf('EXEC_MODE', ['paper', 'live'] as const, 'paper'),
   bounceEnabled: boolean('BOUNCE_ENABLED', false),
   monitorEnabled: boolean('MONITOR_ENABLED', false),
+  /** D-01: when false, monitor classifies/alert only; time-stop and checkpoints still run. */
+  monitorActionsEnabled: boolean('MONITOR_ACTIONS_ENABLED', false),
   monitorIntervalMs: integer('MONITOR_INTERVAL_MS', 15_000),
+  /** Detector reads closed bars; sampling it every 15s only burns API weight. */
+  monitorDetectEveryMs: whole('MONITOR_DETECT_EVERY_MS', 60_000),
   streamTickMs: integer('STREAM_TICK_MS', 1_000),
   streamWsEnabled: boolean('STREAM_WS_ENABLED', true),
   positionsPollMs: whole('POSITIONS_POLL_MS', 3_000),
@@ -104,7 +108,10 @@ export const config = {
     fastModel: text('OPENCODE_MODEL_FAST', 'opencode-go/hy4-flash'),
     timeoutMs: integer('AI_TIMEOUT_MS', 25_000),
     totalDeadlineMs: integer('AI_TOTAL_DEADLINE_MS', 45_000),
-    dailyBudgetUsd: decimal('AI_DAILY_BUDGET_USD', 5)
+    dailyBudgetUsd: decimal('AI_DAILY_BUDGET_USD', 5),
+    /** Chat agent loop: model chooses tools, code executes them. */
+    agentModel: text('AI_MODEL_AGENT', 'opencode-go/deepseek-v4.1-flash'),
+    agentMaxSteps: integer('AGENT_MAX_STEPS', 10)
   },
   news: {
     rssUrl: text('NEWS_RSS_URL'),

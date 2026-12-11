@@ -29,8 +29,47 @@ export interface GroupedMetrics {
   metrics: Metrics;
 }
 
+const tradeRecordQuality = (entry: JournalEntry): number => {
+  const payload = entry.payload;
+  let score = 0;
+  if (Number(payload.fillCount ?? 0) > 0) score += 4;
+  if (payload.pnlUsdt !== null && payload.pnlUsdt !== undefined) score += 2;
+  if (payload.exit !== null && payload.exit !== undefined) score += 1;
+  if (Number(payload.entryFillCount ?? 0) > 0) score += 1;
+  return score;
+};
+
+/**
+ * A plan may have an early minimal record (old code) plus one or more richer
+ * backfills. Keep the richest record per plan so exports and metrics do not
+ * double count the same trade.
+ */
+export function dedupeTradeClosedEntries(entries: JournalEntry[]): JournalEntry[] {
+  const byPlan = new Map<string, JournalEntry>();
+  const indexByPlan = new Map<string, number>();
+  const out: JournalEntry[] = [];
+  for (const entry of entries) {
+    if (entry.kind !== 'trade_closed') { out.push(entry); continue; }
+    const key = String(entry.payload.planId ?? entry.refId ?? '');
+    if (!key) { out.push(entry); continue; }
+    const current = byPlan.get(key);
+    if (!current) {
+      byPlan.set(key, entry);
+      indexByPlan.set(key, out.length);
+      out.push(entry);
+      continue;
+    }
+    if (tradeRecordQuality(entry) >= tradeRecordQuality(current)) {
+      const index = indexByPlan.get(key);
+      if (index !== undefined) out[index] = entry;
+      byPlan.set(key, entry);
+    }
+  }
+  return out;
+}
+
 export function tradesFromJournal(entries: JournalEntry[]): TradeRecord[] {
-  return entries
+  return dedupeTradeClosedEntries(entries)
     .filter((entry) => entry.kind === 'trade_closed')
     .map((entry) => {
       const payload = entry.payload;

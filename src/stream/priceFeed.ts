@@ -6,6 +6,8 @@ export interface PriceQuote {
   ask: number;
   last: number;
   ts: number;
+  /** Binance aggTrade timestamp; absent when `last` is only a bid/ask mid. */
+  lastTradeTs?: number;
 }
 
 interface WsLike {
@@ -125,7 +127,7 @@ export class PriceFeed {
     if (this.stopped || !this.Ws) return;
     if (this.wanted.size === 0) return;
     const streams = [...this.wanted]
-      .map((symbol) => `${symbol.toLowerCase()}@bookTicker`)
+      .flatMap((symbol) => [`${symbol.toLowerCase()}@bookTicker`, `${symbol.toLowerCase()}@aggTrade`])
       .join('/');
     const url = `${this.baseUrl}/stream?streams=${streams}`;
 
@@ -166,11 +168,40 @@ export class PriceFeed {
       const parsed = JSON.parse(raw) as { data?: Record<string, unknown> } & Record<string, unknown>;
       const data = (parsed.data ?? parsed) as Record<string, unknown>;
       const symbol = String(data.s ?? '').toUpperCase();
+      if (!symbol) return;
+      const ts = this.now();
+      const previous = this.quotes.get(symbol);
+
+      // aggTrade carries the real traded price; bookTicker only gives bid/ask.
+      // A-03 needs a last trade for R/checkpoint decisions, so both streams are
+      // subscribed and the mid is used only until the first trade arrives.
+      if (data.e === 'aggTrade') {
+        const price = Number(data.p);
+        if (!(price > 0)) return;
+        const tradedAt = Number(data.T);
+        this.quotes.set(symbol, {
+          symbol,
+          bid: previous?.bid ?? price,
+          ask: previous?.ask ?? price,
+          last: price,
+          lastTradeTs: Number.isFinite(tradedAt) && tradedAt > 0 ? tradedAt : ts,
+          ts
+        });
+        this.lastMessageAt = ts;
+        return;
+      }
+
       const bid = Number(data.b);
       const ask = Number(data.a);
-      if (!symbol || !(bid > 0) || !(ask > 0)) return;
-      const ts = this.now();
-      this.quotes.set(symbol, { symbol, bid, ask, last: (bid + ask) / 2, ts });
+      if (!(bid > 0) || !(ask > 0)) return;
+      this.quotes.set(symbol, {
+        symbol,
+        bid,
+        ask,
+        last: previous?.lastTradeTs ? previous.last : (bid + ask) / 2,
+        ...(previous?.lastTradeTs ? { lastTradeTs: previous.lastTradeTs } : {}),
+        ts
+      });
       this.lastMessageAt = ts;
     } catch {
       // A malformed frame must not kill the feed.

@@ -1,6 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
+  import {
+    fetchSessionMessages,
+    fetchSessions,
+    streamChat,
+    type ChatHistoryMessage,
+    type ChatMode,
+    type ChatResponse,
+    type ChatSessionSummary,
+    type ChatStreamEvent
+  } from '../lib/chat';
   import type { Navigate } from '../lib/nav';
 
   interface Props {
@@ -8,7 +18,7 @@
   }
   const { navigate }: Props = $props();
 
-  type Mode = 'ask' | 'execute';
+  type Mode = ChatMode;
   interface DraftPreview {
     symbol?: string;
     planId?: string;
@@ -25,6 +35,15 @@
     action: string;
     preview: DraftPreview;
   }
+  interface Step {
+    kind: 'thinking' | 'reasoning' | 'tool' | 'answer' | 'error' | 'done';
+    name?: string;
+    text: string;
+    status?: 'start' | 'done' | 'error';
+    ok?: boolean;
+    ms?: number;
+    ts: number;
+  }
   interface Message {
     role: 'user' | 'assistant';
     text: string;
@@ -33,49 +52,63 @@
     citations?: string[];
     draft?: DraftCard;
     code?: string;
+    steps?: Step[];
+    tools?: string[];
+    streaming?: boolean;
   }
-  interface ChatResponse {
-    mode: Mode;
-    intent?: string;
-    answer?: string;
-    reply?: string;
-    citations?: string[];
-    action?: string;
-    draftId?: string;
-    preview?: DraftPreview;
-    ok?: boolean;
-    code?: string;
-  }
+
+  const WELCOME = 'ASK chỉ đọc: kiến thức hệ thống, dữ liệu, tin tức có nguồn. EXECUTE được tạo plan/draft nhưng luôn cần bạn bấm Xác nhận.';
 
   const suggestions: Record<Mode, string[]> = {
     ask: [
-      '7 gate là gì?',
-      'Lệnh tốt nhất giữ 12h?',
+      'Quét toàn bộ symbol, chọn 1 lệnh tốt nhất giữ 4 tiếng và giải thích',
+      'Lệnh nào đang mở và lời lỗ ra sao?',
       'Tin gì đang tác động BTC?',
-      'BNB có đủ tốt để vào không?'
+      '7 gate là gì và vì sao kèo BNB chưa vào được?'
     ],
     execute: [
-      '/plan BTCUSDT 12 long',
+      'Tạo plan XRPUSDT 12h short',
       'Đóng lệnh BNBUSDT',
       'Đã mấy lệnh, lời lỗ?',
-      '/scout --hours=12'
+      'Tạo plan BTCUSDT 8h long rồi đưa tôi xác nhận'
     ]
+  };
+
+  const SESSION_KEY = 'copilot.chatSession';
+  const newSessionId = (): string => `chat_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  const prettyArgs = (args: Record<string, unknown> | undefined): string => {
+    if (!args) return '';
+    return Object.entries(args)
+      .filter(([, value]) => value !== undefined && value !== null && String(value).length > 0)
+      .map(([key, value]) => `${key}=${typeof value === 'string' ? value : JSON.stringify(value)}`)
+      .join(', ');
   };
 
   let mode = $state<Mode>('ask');
   let draft = $state('');
   let busy = $state(false);
-  let messages = $state<Message[]>([
-    {
-      role: 'assistant',
-      mode: 'ask',
-      text: 'ASK chỉ đọc: kiến thức hệ thống, dữ liệu thị trường, tin tức có nguồn. Chuyển sang EXECUTE để thao tác lệnh (vẫn cần xác nhận 2 bước).'
-    }
-  ]);
+  let sessionId = $state(newSessionId());
+  let sessions = $state<ChatSessionSummary[]>([]);
+  let showSessions = $state(false);
+  let messages = $state<Message[]>([{ role: 'assistant', mode: 'ask', text: WELCOME }]);
+  let controller: AbortController | null = null;
+  let scroller: HTMLDivElement | null = null;
 
   onMount(() => {
-    const stored = localStorage.getItem('copilot.chatMode');
-    if (stored === 'execute') mode = 'execute';
+    const storedMode = localStorage.getItem('copilot.chatMode');
+    if (storedMode === 'execute') mode = 'execute';
+    const storedSession = localStorage.getItem(SESSION_KEY);
+    if (storedSession) {
+      sessionId = storedSession;
+      void loadSession(storedSession, false);
+    }
+    void refreshSessions();
+    return () => controller?.abort();
+  });
+
+  $effect(() => {
+    messages;
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
   });
 
   function setMode(next: Mode): void {
@@ -83,34 +116,141 @@
     try { localStorage.setItem('copilot.chatMode', next); } catch { /* storage unavailable */ }
   }
 
+  async function refreshSessions(): Promise<void> {
+    sessions = await fetchSessions();
+  }
+
+  async function loadSession(id: string, toggle = true): Promise<void> {
+    sessionId = id;
+    try { localStorage.setItem(SESSION_KEY, id); } catch { /* storage unavailable */ }
+    const history: ChatHistoryMessage[] = await fetchSessionMessages(id);
+    messages = history.length
+      ? history.map((row) => ({
+          role: row.role,
+          mode: (row.meta?.mode === 'execute' ? 'execute' : 'ask') as Mode,
+          text: row.content,
+          citations: [],
+          tools: row.meta?.tools
+        }))
+      : [{ role: 'assistant', mode: 'ask', text: WELCOME }];
+    if (toggle) showSessions = false;
+  }
+
+  function startSession(): void {
+    sessionId = newSessionId();
+    try { localStorage.setItem(SESSION_KEY, sessionId); } catch { /* storage unavailable */ }
+    messages = [{ role: 'assistant', mode: 'ask', text: WELCOME }];
+    showSessions = false;
+  }
+
+  function updateLast(update: (message: Message) => Message): void {
+    messages = messages.map((message, index) => (index === messages.length - 1 ? update(message) : message));
+  }
+
+  function pushStep(step: Step): void {
+    updateLast((message) => ({ ...message, steps: [...(message.steps ?? []), step] }));
+  }
+
+  function finishTool(event: ChatStreamEvent): void {
+    const summary = (event.summary ?? '').replace(/\s+/g, ' ').trim();
+    updateLast((message) => ({
+      ...message,
+      steps: (message.steps ?? []).map((step) => (
+        step.kind === 'tool' && step.name === event.name && step.status === 'start'
+          ? {
+              ...step,
+              status: event.ok ? 'done' : 'error',
+              ok: event.ok,
+              ms: event.ms,
+              text: summary ? `${step.name} · ${summary.slice(0, 180)}${summary.length > 180 ? '…' : ''}` : step.text
+            }
+          : step
+      ))
+    }));
+  }
+
   async function send(text = draft): Promise<void> {
     const value = text.trim();
     if (!value || busy) return;
     draft = '';
-    messages = [...messages, { role: 'user', text: value }];
     busy = true;
+    messages = [...messages, { role: 'user', text: value }];
+    messages = [...messages, { role: 'assistant', mode, text: '', steps: [], streaming: true }];
+    controller = new AbortController();
     try {
-      const response = await api<ChatResponse>('/api/chat', {
-        method: 'POST',
-        body: JSON.stringify({ mode, message: value })
+      await streamChat({
+        mode,
+        message: value,
+        sessionId,
+        signal: controller.signal,
+        onEvent: (event) => {
+          if (event.type === 'stage' && event.phase === 'thinking') {
+            pushStep({ kind: 'thinking', text: event.label ?? 'Đang suy nghĩ…', ts: event.ts });
+            return;
+          }
+          if (event.type === 'reasoning' && event.text) {
+            pushStep({ kind: 'reasoning', text: event.text, ts: event.ts });
+            return;
+          }
+          if (event.type === 'tool_call') {
+            pushStep({
+              kind: 'tool',
+              name: event.name,
+              text: `${event.name}(${prettyArgs(event.args)})`,
+              status: 'start',
+              ts: event.ts
+            });
+            return;
+          }
+          if (event.type === 'tool_result') {
+            finishTool(event);
+            return;
+          }
+          if (event.type === 'stage' && event.phase === 'answering') {
+            pushStep({ kind: 'answer', text: event.label ?? 'Đang trả lời…', ts: event.ts });
+            return;
+          }
+          if (event.type === 'delta' && event.text) {
+            updateLast((message) => ({ ...message, text: message.text + event.text }));
+            return;
+          }
+          if (event.type === 'error') {
+            pushStep({ kind: 'error', text: event.message ?? 'lỗi', ts: event.ts });
+            updateLast((message) => ({ ...message, text: message.text || `Lỗi: ${event.message ?? 'unknown'}`, streaming: false }));
+            return;
+          }
+          if (event.type === 'done' && event.response) {
+            const response = event.response as ChatResponse;
+            updateLast((message) => ({
+              ...message,
+              mode: response.mode ?? message.mode,
+              intent: response.intent,
+              citations: response.citations ?? [],
+              code: response.ok === false ? response.code : undefined,
+              draft: response.draftId ? {
+                draftId: response.draftId,
+                action: response.action ?? 'execute',
+                preview: (response.preview ?? {}) as DraftPreview
+              } : undefined,
+              steps: [...(message.steps ?? []), { kind: 'done', text: response.tools?.length ? `Xong · ${response.tools.join(' → ')}` : 'Xong', ts: event.ts }],
+              streaming: false,
+              text: message.text || response.answer || response.reply || '—'
+            }));
+          }
+        }
       });
-      messages = [...messages, {
-        role: 'assistant',
-        mode: response.mode ?? mode,
-        intent: response.intent,
-        text: response.answer ?? response.reply ?? '—',
-        citations: response.citations ?? [],
-        code: response.ok === false ? response.code : undefined,
-        draft: response.draftId ? {
-          draftId: response.draftId,
-          action: response.action ?? 'execute',
-          preview: response.preview ?? {}
-        } : undefined
-      }];
     } catch (error) {
-      messages = [...messages, { role: 'assistant', mode, text: `Lỗi API: ${String(error)}` }];
+      updateLast((message) => ({
+        ...message,
+        streaming: false,
+        text: message.text || `Lỗi API: ${String(error)}`,
+        steps: [...(message.steps ?? []), { kind: 'error', text: String(error), ts: Date.now() }]
+      }));
     } finally {
       busy = false;
+      controller = null;
+      messages = messages.map((message) => (message.streaming ? { ...message, streaming: false } : message));
+      void refreshSessions();
     }
   }
 
@@ -118,13 +258,8 @@
     if (busy) return;
     busy = true;
     try {
-      const response = await api<ChatResponse>('/api/chat/confirm', {
-        method: 'POST',
-        body: JSON.stringify({ draftId })
-      });
-      messages = messages.map((message) => message.draft?.draftId === draftId
-        ? { ...message, draft: undefined }
-        : message);
+      const response = await api<ChatResponse>('/api/chat/confirm', { method: 'POST', body: JSON.stringify({ draftId }) });
+      messages = messages.map((message) => message.draft?.draftId === draftId ? { ...message, draft: undefined } : message);
       messages = [...messages, {
         role: 'assistant',
         mode: 'execute',
@@ -144,6 +279,15 @@
       ? { ...message, draft: undefined, text: `${message.text}\n(đã huỷ draft)` }
       : message);
   }
+
+  function stepIcon(step: Step): string {
+    if (step.kind === 'thinking') return '◌';
+    if (step.kind === 'reasoning') return '✳';
+    if (step.kind === 'error') return '!';
+    if (step.kind === 'done') return '✓';
+    if (step.kind === 'answer') return '✎';
+    return step.status === 'done' ? '✓' : step.status === 'error' ? '!' : '⚙';
+  }
 </script>
 
 <div class="page-head">
@@ -152,9 +296,34 @@
     <p class="subline">ASK đọc · EXECUTE cần xác nhận 2 bước · không auto-trade</p>
   </div>
   <div class="page-head__actions">
+    <button class="btn" onclick={() => { showSessions = !showSessions; void refreshSessions(); }}>
+      Lịch sử phiên {sessions.length ? `(${sessions.length})` : ''}
+    </button>
+    <button class="btn" onclick={startSession}>Phiên mới</button>
     <button class="btn" onclick={() => navigate('scan')}>Quét thị trường</button>
   </div>
 </div>
+
+{#if showSessions}
+  <section class="panel" style="margin-bottom:16px">
+    <div class="panel__head">
+      <h2 class="panel__title">Phiên chat đã lưu</h2>
+      <span class="panel__meta">{sessions.length} phiên</span>
+    </div>
+    {#if sessions.length === 0}
+      <div class="empty">Chưa có phiên nào được lưu.</div>
+    {:else}
+      <div class="stack">
+        {#each sessions as item (item.id)}
+          <button class="btn btn--ghost" style="justify-content:space-between;width:100%;text-align:left" onclick={() => void loadSession(item.id)}>
+            <span>{item.title}</span>
+            <span class="faint">{item.messages} tin · {new Date(item.updatedAt).toLocaleString('vi-VN')}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
+  </section>
+{/if}
 
 <div class="tabs" role="tablist" aria-label="Chế độ chat" style="margin-bottom:12px">
   <button role="tab" aria-selected={mode === 'ask'} class:is-active={mode === 'ask'} onclick={() => setMode('ask')}>ASK · chỉ đọc</button>
@@ -162,7 +331,7 @@
 </div>
 
 <div class="chat">
-  <div class="chat__messages">
+  <div class="chat__messages" bind:this={scroller}>
     {#each messages as message}
       <div class="msg" class:msg--assistant={message.role === 'assistant'} class:msg--user={message.role === 'user'}>
         <span class="msg__role">
@@ -170,11 +339,30 @@
           {#if message.mode}<span class="chip" style="margin-left:6px">{message.mode.toUpperCase()}</span>{/if}
           {#if message.intent}<span class="faint"> · {message.intent}</span>{/if}
         </span>
-        <span style="white-space:pre-wrap">{message.text}</span>
+
+        {#if message.steps && message.steps.length > 0}
+          <div class="chat-timeline">
+            {#each message.steps as step}
+              <div class="chat-step" class:chat-step--error={step.kind === 'error' || step.status === 'error'} class:chat-step--done={step.status === 'done' || step.kind === 'done'}>
+                <span class="chat-step__icon">{stepIcon(step)}</span>
+                <span class="chat-step__label">{step.text}</span>
+                {#if step.ms !== undefined}<span class="faint chat-step__ms">{step.ms}ms</span>{/if}
+                {#if step.status === 'start'}<span class="chat-step__pulse" aria-label="đang chạy"></span>{/if}
+              </div>
+            {/each}
+          </div>
+        {/if}
+
+        {#if message.text}
+          <span style="white-space:pre-wrap">{message.text}</span>
+        {/if}
+        {#if message.streaming && !message.text}
+          <span class="faint">…</span>
+        {/if}
         {#if message.code}<div class="faint" style="margin-top:4px">mã: {message.code}</div>{/if}
         {#if message.citations && message.citations.length > 0}
           <div class="faint" style="margin-top:6px;font-size:var(--fs-small)">
-            Nguồn: {message.citations.slice(0, 5).join(' · ')}
+            Nguồn: {message.citations.slice(0, 6).join(' · ')}
           </div>
         {/if}
         {#if message.draft}
@@ -199,9 +387,6 @@
         {/if}
       </div>
     {/each}
-    {#if busy}
-      <div class="msg msg--assistant"><span class="msg__role">Copilot</span>Đang xử lý…</div>
-    {/if}
   </div>
 
   <div class="chips">
@@ -220,7 +405,7 @@
     <input
       class="input"
       bind:value={draft}
-      placeholder={mode === 'ask' ? 'Hỏi kiến thức, dữ liệu, tin tức…' : 'Nhập /plan, đóng lệnh, hoặc câu hỏi hệ thống…'}
+      placeholder={mode === 'ask' ? 'Hỏi kiến thức, dữ liệu, tin tức…' : 'Nhập yêu cầu, /plan, đóng lệnh…'}
       aria-label="Tin nhắn"
     />
     <button class="btn btn--primary" type="submit" disabled={busy}>Gửi</button>

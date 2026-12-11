@@ -50,6 +50,11 @@ GET /api/health
 | GET | `/api/positions` | đọc từ Binance demo |
 | GET | `/api/alerts` | alert feed |
 | POST | `/api/alerts/:id/ack` | xác nhận alert |
+| POST | `/api/alerts/ack-all` | ack mọi alert chưa xác nhận |
+| GET | `/api/orders` | lệnh chờ trên sàn + plan chờ vào + plan inactive |
+| GET | `/api/trades?period=day\|week\|month\|3m\|6m\|1y&symbol=&limit=` | lịch sử vị thế đã đóng (fill thật) |
+| GET | `/api/reports?period=&symbol=` | metrics + equity curve + PnL ngày + theo symbol/lý do |
+| GET | `/api/logs?limit=&level=&q=&since=` | log ứng dụng trong bộ nhớ (2.000 dòng gần nhất) |
 | GET/POST | `/api/settings` | cấu hình runtime |
 | GET | `/api/ops/health` | health chi tiết |
 | GET | `/api/ops/jobs` | trạng thái job |
@@ -59,27 +64,49 @@ GET /api/health
 | GET | `/api/ops/backups` | trạng thái backup |
 | SSE | `/api/stream` | snapshot watchlist/positions/alerts + event `scan` (tiến độ quét) |
 
-## Chat (JSON, 2 mode)
+## Chat (agent + tool-calling, 2 mode)
 
 `POST /api/chat` nhận:
 
 ```json
-{ "mode": "ask", "message": "7 gate là gì?" }
+{ "mode": "ask", "message": "quét 8h chọn kèo tốt nhất", "sessionId": "chat_abc123" }
 ```
 
 - `mode` thiếu → `ask`; `mode` lạ → `400`.
+- `sessionId` (tuỳ chọn) lưu lịch sử + summary dài hạn; thiếu → `default`.
+- **Không còn rule-router**: model tự chọn tool theo schema; code thực thi tool và lặp đến khi model trả lời.
+- `ask` chỉ nhận tool đọc: `scan`, `rank_plans`, `factpack`, `evaluate_plan`, `review_plan`, `knowledge_search`, `external_search`, `positions`, `risk`, `journal`.
+- `execute` nhận thêm tool ghi: `create_plan`, `create_close_draft`, `create_enter_draft`. Không có tool confirm.
 - `ask` trả JSON, **không mutate**:
   ```json
-  { "mode": "ask", "intent": "knowledge|data|external|refuse|clarify", "answer": "...", "citations": ["file:line"], "data": {} }
+  { "mode": "ask", "intent": "agent", "answer": "...", "citations": ["file:line"], "tools": ["rank_plans"], "data": {}, "sessionId": "chat_abc123" }
   ```
-- `execute` trả JSON; hành động đóng/vào lệnh chỉ tạo draft:
+- `execute` trả JSON; plan/draft:
   ```json
-  { "mode": "execute", "action": "close|enter|plan", "draftId": "drf_...", "preview": { "symbol": "BNBUSDT" }, "reply": "..." }
+  { "mode": "execute", "action": "plan|close|enter", "draftId": "drf_...", "preview": { "symbol": "BNBUSDT" }, "reply": "...", "tools": ["create_close_draft"] }
   ```
 - `POST /api/chat/confirm` `{draftId}` mới thực thi; gọi 2 lần không double.
 - `POST /api/chat/cancel` `{draftId}` huỷ draft.
-- ASK không có đường nào chạm executor; EXECUTE vẫn cần confirm.
-- Chat **không** đặt lệnh trực tiếp. Không dùng SSE cho chat (contract cũ đã bỏ).
+- ASK không có tool ghi trong danh sách nên không thể chạm executor, kể cả prompt injection; EXECUTE vẫn cần confirm.
+
+`POST /api/chat/stream` (SSE) cùng body; phát timeline thật:
+
+```text
+event: open        { sessionId, mode }
+event: stage       { phase: "thinking" }
+event: reasoning   { text }
+event: tool_call   { name, args }
+event: tool_result { name, ok, summary, ms }
+event: stage       { phase: "answering" }
+event: delta       { text }
+event: done        { response: ChatResponse }
+event: error       { message }
+```
+
+`GET /api/chat/sessions` → danh sách phiên (title, messages, updatedAt).
+`GET /api/chat/sessions/:id` → messages + summary.
+
+Chat **không** đặt lệnh trực tiếp; confirm luôn do người dùng bấm.
 
 ## Conditional orders (Binance USD-M)
 

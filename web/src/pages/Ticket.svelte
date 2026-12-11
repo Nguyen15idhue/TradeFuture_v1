@@ -65,7 +65,7 @@
       });
       result = { ok: response.ok, code: response.code, reply: response.reply, planId: response.data?.planId, price: response.data?.price, status: response.data?.status };
       phase = response.ok ? 'done' : 'error';
-      if (response.ok) invalidate(['positions', 'journal', 'ops', 'overview']);
+      if (response.ok) invalidate(['positions', 'ops', 'overview', 'reports']);
     } catch (error) {
       result = { ok: false, code: 'API_ERROR', reply: String(error) };
       phase = 'error';

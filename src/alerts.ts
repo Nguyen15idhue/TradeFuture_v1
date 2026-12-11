@@ -63,4 +63,50 @@ export class AlertBus {
     }
     return alert;
   }
+
+  /** Ack stale alerts for symbols that no longer have a live plan. */
+  async ackClosedSymbols(symbols: string[]): Promise<number> {
+    try {
+      const params: Array<string | number> = [this.now()];
+      let where = 'ack_at IS NULL AND symbol IS NOT NULL';
+      if (symbols.length > 0) {
+        where += ` AND symbol NOT IN (${symbols.map(() => '?').join(',')})`;
+        params.push(...symbols);
+      }
+      const [result] = await this.db.execute(`UPDATE alerts SET ack_at = ? WHERE ${where}`, params);
+      return Number((result as { affectedRows?: number }).affectedRows ?? 0);
+    } catch (error) {
+      logger.warn('alert_ack_stale_failed', { error });
+      return 0;
+    }
+  }
+
+  /** Ack alerts older than a cutoff; old warnings must not pile up in the UI. */
+  async ackOlderThan(cutoff: number): Promise<number> {
+    try {
+      const [result] = await this.db.execute(
+        'UPDATE alerts SET ack_at = ? WHERE ack_at IS NULL AND ts < ?',
+        [this.now(), cutoff]
+      );
+      return Number((result as { affectedRows?: number }).affectedRows ?? 0);
+    } catch (error) {
+      logger.warn('alert_ack_old_failed', { error });
+      return 0;
+    }
+  }
+
+  /** Ack open alerts of a kind (optionally one symbol); used to clear stale SLTP warnings. */
+  async ack(kind: string, symbol?: string): Promise<number> {
+    try {
+      const params: Array<string | number> = symbol ? [this.now(), kind, symbol] : [this.now(), kind];
+      const [result] = await this.db.execute(
+        `UPDATE alerts SET ack_at = ? WHERE ack_at IS NULL AND kind = ?${symbol ? ' AND symbol = ?' : ''}`,
+        params
+      );
+      return Number((result as { affectedRows?: number }).affectedRows ?? 0);
+    } catch (error) {
+      logger.warn('alert_ack_failed', { kind, symbol, error });
+      return 0;
+    }
+  }
 }

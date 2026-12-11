@@ -7,7 +7,7 @@ import { assertConfig, config, maskSecret } from './config.js';
 import { checkDb, closeDb, pool } from './db.js';
 import { runMigrations } from './migrate.js';
 import { audit } from './audit.js';
-import { logger, maskUrl } from './util/logger.js';
+import { logger, maskUrl, recentLogs } from './util/logger.js';
 import { clientFor } from './binance.js';
 import { UniverseService, isStale, type UniverseSnapshot } from './universe.js';
 import { FactPackService } from './factpack.js';
@@ -32,7 +32,8 @@ import { KillSwitch } from './execution/killSwitch.js';
 import { Monitor } from './execution/monitor.js';
 import { DetectorService } from './execution/detectorService.js';
 import { Journal } from './journal.js';
-import { computeMetrics, filterTrades, groupMetrics, tradesFromJournal } from './analytics/metrics.js';
+import { computeMetrics, dedupeTradeClosedEntries, filterTrades, groupMetrics, tradesFromJournal } from './analytics/metrics.js';
+import { buildReport, parsePeriod, periodStart, tradeViews } from './analytics/report.js';
 import { calibrate } from './analytics/calibration.js';
 import { closedBars, parseKline } from './collectors/klines.js';
 import { NewsService } from './collectors/news.js';
@@ -45,6 +46,9 @@ import { ExecuteService } from './chat/executeService.js';
 import { DraftStore } from './chat/drafts.js';
 import { ChatService } from './chat/chatService.js';
 import { parseChatMode } from './chat/chatService.js';
+import { AgentService } from './chat/agent.js';
+import { ChatHistoryStore } from './chat/history.js';
+import { createAgentTools } from './chat/tools.js';
 import type { EnvName } from './config.js';
 
 assertConfig();
@@ -134,7 +138,9 @@ const monitor = privateClient
       alerts,
       killSwitch,
       intervalMs: config.monitorIntervalMs,
+      detectEveryMs: config.monitorDetectEveryMs,
       journal,
+      actionsEnabled: config.monitorActionsEnabled,
       detect: (plan) => detector.detect(plan),
       aiOnEvent: async (plan, event) => {
         try {
@@ -158,7 +164,21 @@ const monitor = privateClient
         }
       },
       // A-03: last trade + last closed 15m bar from DATA_ENV; mark is never a decision price.
+      // WS aggTrade first: the REST ban blocked checkpoints even though the
+      // websocket stream (not covered by the REST ban) kept running.
       price: async (symbol) => {
+        let closed15m: { closeTime: number; close: number } | null = null;
+        try {
+          const bars = await candleService.history(symbol, '15m', 2);
+          const bar = bars.at(-1);
+          if (bar) closed15m = { closeTime: bar.t, close: bar.c };
+        } catch {
+          closed15m = null;
+        }
+        const ws = priceFeed?.get(symbol);
+        if (ws && ws.lastTradeTs && Date.now() - ws.lastTradeTs <= 30_000 && ws.last > 0) {
+          return { last: ws.last, closed15m };
+        }
         try {
           const [trades, klines] = await Promise.all([
             clients[config.dataEnv].getAggTrades(symbol, 1),
@@ -167,8 +187,10 @@ const monitor = privateClient
           const last = Number(trades.at(-1)?.p ?? 0);
           if (!(last > 0)) return null;
           const bar = closedBars(klines.map(parseKline), Date.now()).at(-1);
-          return { last, closed15m: bar ? { closeTime: bar.closeTime, close: bar.c } : null };
+          return { last, closed15m: bar ? { closeTime: bar.closeTime, close: bar.c } : closed15m };
         } catch {
+          // A REST ban must not blank a fresh websocket price.
+          if (ws && ws.last > 0) return { last: ws.last, closed15m };
           return null;
         }
       }
@@ -239,7 +261,32 @@ const executeService = new ExecuteService(askService, {
   execPrice
 });
 const drafts = new DraftStore();
-const chatService = new ChatService(askService, executeService, drafts);
+const chatHistory = new ChatHistoryStore();
+const agentTools = createAgentTools({
+  read: {
+    universe: universeService,
+    factPack: factPackService,
+    plans,
+    scanner,
+    scan: scanService,
+    aiReview,
+    positions: readPositions,
+    journal,
+    equity: 4855,
+    slowClock
+  },
+  execute: executeService,
+  drafts
+});
+const chatAgent = new AgentService({
+  provider: providerFromEnv('analyst'),
+  model: config.ai.agentModel,
+  askTools: agentTools.filter((tool) => !tool.write),
+  executeTools: agentTools,
+  timeoutMs: config.ai.timeoutMs,
+  maxSteps: config.ai.agentMaxSteps
+});
+const chatService = new ChatService(chatAgent, executeService, drafts, chatHistory);
 const streamHub = new StreamHub({
   dataClient: clients[config.dataEnv],
   privateClient,
@@ -400,9 +447,13 @@ app.get('/api/ops/ai-metrics', async () => {
 
 const cleanSymbol = (value: unknown): string => String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const cleanId = (value: unknown): string => String(value ?? '').replace(/[^A-Za-z0-9_]/g, '');
+const cleanSession = (value: unknown): string => {
+  const session = String(value ?? '').trim();
+  return /^[A-Za-z0-9_-]{1,64}$/.test(session) ? session : 'default';
+};
 
 app.post('/api/chat', async (request, reply) => {
-  const body = (request.body ?? {}) as { mode?: unknown; message?: unknown };
+  const body = (request.body ?? {}) as { mode?: unknown; message?: unknown; sessionId?: unknown };
   const mode = parseChatMode(body.mode);
   if (!mode) {
     reply.code(400);
@@ -412,7 +463,53 @@ app.post('/api/chat', async (request, reply) => {
     reply.code(400);
     return { ok: false, code: 'BAD_REQUEST', reply: 'thiếu message' };
   }
-  return chatService.handle(mode, body.message);
+  return chatService.handle(mode, body.message, cleanSession(body.sessionId));
+});
+
+/**
+ * Agent timeline as SSE: reasoning → tool_call → tool_result → answer → done.
+ * The model decides the tools; this endpoint only forwards what happened.
+ */
+app.post('/api/chat/stream', async (request, reply) => {
+  const body = (request.body ?? {}) as { mode?: unknown; message?: unknown; sessionId?: unknown };
+  const mode = parseChatMode(body.mode);
+  if (!mode || typeof body.message !== 'string' || !body.message.trim()) {
+    reply.code(400);
+    return { ok: false, code: 'BAD_REQUEST', reply: 'mode/message không hợp lệ' };
+  }
+  const sessionId = cleanSession(body.sessionId);
+  reply.hijack();
+  const raw = reply.raw;
+  raw.writeHead(200, {
+    'content-type': 'text/event-stream; charset=utf-8',
+    'cache-control': 'no-cache, no-transform',
+    connection: 'keep-alive',
+    'x-accel-buffering': 'no'
+  });
+  const send = (event: string, data: unknown): void => {
+    try { raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); } catch { /* client gone */ }
+  };
+  send('open', { ts: Date.now(), sessionId, mode });
+  try {
+    await chatService.handleStream(mode, body.message, (event) => send(event.type, event), sessionId);
+  } catch (error) {
+    send('error', { message: error instanceof Error ? error.message : 'unknown', ts: Date.now() });
+  } finally {
+    raw.end();
+  }
+});
+
+app.get('/api/chat/sessions', async () => ({ at: Date.now(), sessions: await chatHistory.sessions(50) }));
+
+app.get('/api/chat/sessions/:id', async (request) => {
+  const { id } = request.params as { id: string };
+  const sessionId = cleanSession(id);
+  return {
+    at: Date.now(),
+    sessionId,
+    summary: await chatHistory.summary(sessionId),
+    messages: await chatHistory.messages(sessionId, 200)
+  };
 });
 
 app.post('/api/chat/confirm', async (request, reply) => {
@@ -523,6 +620,102 @@ app.get('/api/journal', async (request) => {
   return { at: Date.now(), count: entries.length, entries };
 });
 
+app.get('/api/trades', async (request) => {
+  const query = request.query as { period?: string; symbol?: string; limit?: string };
+  const period = parsePeriod(query.period);
+  const now = Date.now();
+  const symbol = query.symbol ? String(query.symbol).toUpperCase() : undefined;
+  const entries = await journal.list({ kind: 'trade_closed', limit: 100_000 });
+  const trades = tradeViews(entries, period, symbol, now);
+  const limit = Math.max(1, Math.min(1000, Number(query.limit ?? 500) || 500));
+  return {
+    at: now,
+    period,
+    from: periodStart(period, now),
+    to: now,
+    count: trades.length,
+    trades: trades.slice(-limit)
+  };
+});
+
+app.get('/api/reports', async (request) => {
+  const query = request.query as { period?: string; symbol?: string };
+  const period = parsePeriod(query.period);
+  const now = Date.now();
+  const symbol = query.symbol ? String(query.symbol).toUpperCase() : undefined;
+  const entries = await journal.list({ kind: 'trade_closed', limit: 100_000 });
+  return {
+    at: now,
+    ...buildReport(entries, period, symbol, 4855, now)
+  };
+});
+
+app.get('/api/logs', async (request) => {
+  const query = request.query as { limit?: string; level?: string; q?: string; since?: string };
+  const limit = Math.max(1, Math.min(2000, Number(query.limit ?? 300) || 300));
+  const since = query.since !== undefined ? Number(query.since) : undefined;
+  return {
+    at: Date.now(),
+    entries: recentLogs({
+      limit,
+      level: query.level,
+      q: query.q,
+      since: Number.isFinite(since) ? since : undefined
+    })
+  };
+});
+
+app.get('/api/orders', async () => {
+  if (!privateClient) {
+    return { at: Date.now(), ok: false, code: 'EXCHANGE_UNAVAILABLE', orders: [], plans: [], inactive: [] };
+  }
+  const [open, stored] = await Promise.all([
+    privateClient.getOpenOrders().catch(() => []),
+    Promise.resolve(plans.list())
+  ]);
+  const orders = (open as Array<Record<string, unknown>>).map((order) => ({
+    orderId: Number(order.orderId ?? 0),
+    symbol: String(order.symbol ?? ''),
+    side: String(order.side ?? ''),
+    type: String(order.type ?? ''),
+    price: Number(order.price ?? 0),
+    origQty: Number(order.origQty ?? 0),
+    executedQty: Number(order.executedQty ?? 0),
+    status: String(order.status ?? ''),
+    time: Number(order.time ?? 0),
+    reduceOnly: Boolean(order.reduceOnly),
+    closePosition: Boolean(order.closePosition)
+  })).filter((order) => order.symbol);
+  const view = (plan: (typeof stored)[number]) => ({
+    id: plan.id,
+    symbol: plan.plan.symbol,
+    side: plan.plan.side,
+    entry: plan.plan.entry,
+    qty: plan.plan.qty,
+    riskPct: plan.plan.riskPct,
+    tier: plan.plan.tier,
+    horizonHours: plan.plan.horizonHours,
+    status: plan.status,
+    expiresAt: plan.expiresAt
+  });
+  return {
+    at: Date.now(),
+    ok: true,
+    orders,
+    plans: stored.filter((plan) => plan.status === 'NEW').map(view),
+    inactive: stored.filter((plan) => plan.status === 'CANCELLED' || plan.status === 'EXPIRED').map(view)
+  };
+});
+
+app.post('/api/alerts/ack-all', async () => {
+  try {
+    const [result] = await pool.execute('UPDATE alerts SET ack_at = ? WHERE ack_at IS NULL', [Date.now()]);
+    return { ok: true, changed: Number((result as { affectedRows?: number }).affectedRows ?? 0) };
+  } catch {
+    return { ok: false, changed: 0, code: 'DB_UNAVAILABLE' };
+  }
+});
+
 app.get('/api/analytics', async (request) => {
   const query = request.query as { class?: string; horizon?: string };
   const entries = await journal.list({ kind: 'trade_closed', limit: 100_000 });
@@ -544,7 +737,9 @@ app.get('/api/calibration', async () => {
 
 app.get('/api/export', async (request, reply) => {
   const query = request.query as { format?: string };
-  const entries = await journal.list({ limit: 100_000 });
+  // Export one richest record per plan; old minimal records and backfills must
+  // not inflate trade counts in a CSV used for analysis.
+  const entries = dedupeTradeClosedEntries(await journal.list({ limit: 100_000 }));
   if (query.format === 'json') {
     reply.header('content-disposition', 'attachment; filename="journal.json"');
     reply.type('application/json; charset=utf-8');
@@ -682,6 +877,18 @@ if (existsSync(indexFile)) {
 
 async function main(): Promise<void> {
   await runMigrations();
+  // Restore open plans before the monitor starts, otherwise an exchange
+  // position survives a restart with no plan controlling its SL/TP/time-stop.
+  await plans.hydrate();
+  // Clear stale SLTP warnings for symbols that no longer have a live plan.
+  // The monitor keeps/acks warnings for symbols that are still open.
+  await alerts.ackClosedSymbols(
+    plans.list()
+      .filter((plan) => plan.status === 'ENTERED_LIVE' || plan.status === 'ENTERED_PAPER')
+      .map((plan) => plan.plan.symbol)
+  );
+  // Old warnings (orphan/filter/position history) are not actionable now.
+  await alerts.ackOlderThan(Date.now() - 24 * 3_600_000);
 
   // A persisted 418 ban must block requests before any scanner/news/universe work.
   const [prodBan, demoBan] = await Promise.all([loadRateBan('prod'), loadRateBan('demo')]);

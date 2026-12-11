@@ -234,7 +234,7 @@
       <h2 class="panel__title">Alert gần đây</h2>
       <button class="btn btn--ghost btn--sm" onclick={() => navigate('ops')}>Vận hành</button>
     </div>
-    <AlertsList alerts={alerts.slice(0, 4)} onAck={ack} onOpen={(alert) => navigate('journal', { refId: String(alert.payload.planId ?? '') })} empty="Không có alert. Hệ thống im lặng là tốt." />
+    <AlertsList alerts={alerts.slice(0, 4)} onAck={ack} onOpen={() => navigate('positions')} empty="Không có alert. Hệ thống im lặng là tốt." />
     <div class="panel__foot">
       <button class="btn btn--ghost btn--sm" onclick={() => navigate('ops')}>Xem tất cả alert</button>
     </div>

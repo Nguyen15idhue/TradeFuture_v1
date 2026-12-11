@@ -24,6 +24,7 @@ class FakeClient implements PrivateClient {
   algos: AlgoRow[] = [];
   algoRequests: AlgoRequest[] = [];
   positions: PositionRow[] = [];
+  marginAlreadySet = false;
 
   constructor(
     public fill: 'full' | 'partial' | 'zero' | 'fallback' = 'full',
@@ -39,7 +40,10 @@ class FakeClient implements PrivateClient {
   async getOpenOrders() { return []; }
   async getOrder(_symbol: string, orderId: number) { return this.orders.find((order) => order.orderId === orderId) ?? this.orders[0]!; }
   async setLeverage() { return {}; }
-  async setMarginType() { return {}; }
+  async setMarginType() {
+    if (this.marginAlreadySet) throw new Error('BinanceApiError: No need to change margin type.');
+    return {};
+  }
   async placeOrder(request: OrderRequest): Promise<OrderRow> {
     this.placed += 1;
     const full = this.fill === 'full' || (this.fill === 'fallback' && this.placed >= 2) || (this.fill === 'partial' && this.placed >= 2);
@@ -84,8 +88,16 @@ class FakeClient implements PrivateClient {
   async closeSymbol() { this.closed += 1; return { closed: true, cancelledAlgos: 0, remainingAlgos: 0 }; }
 }
 
-test('filter validation blocks bad qty/notional', () => {
-  const ok = validatePlanOrder(plan(), filters);
+test('executor treats "No need to change margin type" as success', async () => {
+  const client = new FakeClient();
+  client.marginAlreadySet = true;
+  const service = new ExecutionService({ client, alerts: new AlertBus(() => NOW, 0, fakeDb), journal: new Journal(null, () => NOW) });
+  const result = await service.execute({ plan: plan(), planId: 'pln_margin', filters, marketPrice: 100 });
+  assert.equal(result.ok, true, result.reasons.join('; '));
+  assert.equal(client.placed, 1);
+});
+
+test('filter validation blocks bad qty/notional', () => {  const ok = validatePlanOrder(plan(), filters);
   assert.equal(ok.ok, true);
   const bad = { ...plan(), qty: 0.0001 };
   const result = validatePlanOrder(bad, filters);

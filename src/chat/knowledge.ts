@@ -48,15 +48,17 @@ function lineOf(file: string, pattern: RegExp): number | null {
 
 function gateAnswer(): KnowledgeAnswer {
   const ids = Object.keys(GATE_CLASS).filter((id) => id !== 'mag');
+  const scoring = ['data', 'trend4', 'flow3', 'cost', 'reach', 'rr', 'corr'];
+  const extras = ids.filter((id) => !scoring.includes(id));
   const citations: string[] = [];
-  const rows = ids.map((id) => {
+  const describe = (id: string): string => {
     const fn = GATE_FN[id] ?? 'gateData';
     const line = lineOf('src/rules/gates.ts', new RegExp(`export function ${fn}\\b`));
     if (line) citations.push(`src/rules/gates.ts:${line}`);
     return `${id} (${GATE_CLASS[id]})`;
-  });
+  };
   return {
-    answer: `Hệ thống phân loại gate như sau: ${rows.join(', ')}. Hard gate không được vượt; soft gate chỉ trừ điểm/giảm size; reach có thể sửa bằng horizon.`,
+    answer: `7 gate chấm điểm X/7: ${scoring.map(describe).join(', ')}. Gate bổ sung theo ruleset: ${extras.map(describe).join(', ')}. Hard gate không được vượt; soft gate chỉ trừ điểm/giảm size; reach có thể sửa bằng horizon.`,
     citations: [...new Set(citations)]
   };
 }
