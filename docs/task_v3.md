@@ -1,6 +1,6 @@
 # Task v3 — Cải thiện quyết định, Giám sát lệnh sau entry, UI realtime & Chat 2 mode
 
-**Trạng thái: đề xuất, chưa code.** File này **bổ sung** cho `docs/plan_v2.md` / `docs/task_v2.md`, không thay thế. Ngày lập: 2026-12-10; cập nhật thêm Phase F (UI realtime), **Phase P (ưu tiên cao — bài học lệnh XRP)**, **Phase G (chat 2 mode)** và **Phase H (chính sách horizon 12h)** cùng ngày.
+**Trạng thái: Track 1–5 đã triển khai (2026-12-11).** File này **bổ sung** cho `docs/plan_v2.md` / `docs/task_v2.md`, không thay thế. Ngày lập: 2026-12-10; cập nhật thêm Phase F (UI realtime), **Phase P (ưu tiên cao — bài học lệnh XRP)**, **Phase G (chat 2 mode)** và **Phase H (chính sách horizon 12h)** cùng ngày; ngày 2026-12-11 hoàn tất Track 1–5. Các bước E-01…E-04 (forward test 2 tuần/≥100 lệnh) **chưa chạy đủ thời gian** — đây là gate trước khi bật live.
 
 **Thay đổi quan trọng:** Phase P ghi đè một đề xuất cũ của Phase D (D-01): *reclaim không được dời SL vào vùng nhiễu*. D-01 đã được sửa để khớp Phase P — không có 2 phiên bản mâu thuẫn trong file này. P-03 cũng đã tách riêng `ENTRY_TRIGGER` (vào lệnh, xác nhận từ BTC) và `CONFIRMATION` (quyết định giữ/chốt 50% ở checkpoint 1h, lấy từ nến đóng của chính symbol).
 

@@ -392,12 +392,18 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
 function evaluateBouncePlan(request: PlanRequest): PlanResult {
   const { pack, side, equity } = request;
   const hours = request.horizonHours;
-  if (hours < 4 || hours > 12) return noTrade(['BOUNCE_RECLAIM chỉ áp dụng 4–12h']);
+  const env = request.env
+    ? checkEnvGuard({ ...request.env, symbol: pack.symbol, now: request.env.now ?? pack.ts })
+    : null;
+  if (env?.code === 'SYMBOL_NOT_TRADEABLE' || env?.code === 'FILTER_STALE') {
+    return noTrade([`${env.code}: ${env.reasons.join('; ')}`], { env });
+  }
+  if (hours < 4 || hours > 12) return noTrade(['BOUNCE_RECLAIM chỉ áp dụng 4–12h'], { env });
   const bucket = bucketFor(hours);
   const bounce = RULES.playbooks.bounce;
   const atr = pack.structure.atr1h;
   const swing = pack.structure.swing6 ?? pack.structure.swing20;
-  if (!atr || !swing || !pack.contract) return noTrade(['thiếu ATR/swing/contract']);
+  if (!atr || !swing || !pack.contract) return noTrade(['thiếu ATR/swing/contract'], { env });
 
   const tick = pack.contract.tickSize ?? 0;
   const step = pack.contract.stepSize ?? 0;
@@ -406,7 +412,7 @@ function evaluateBouncePlan(request: PlanRequest): PlanResult {
   entry = roundPrice(entry, tick);
   let sl = side === 1 ? swing.low - bounce.slAtr * atr : swing.high + bounce.slAtr * atr;
   sl = roundPrice(sl, tick);
-  if (side === 1 ? sl >= entry : sl <= entry) return noTrade(['SL bounce sai phía']);
+  if (side === 1 ? sl >= entry : sl <= entry) return noTrade(['SL bounce sai phía'], { env });
 
   const stopDist = Math.abs(entry - sl);
   const stopPct = (stopDist / entry) * 100;
@@ -481,7 +487,7 @@ function evaluateBouncePlan(request: PlanRequest): PlanResult {
   const reachFail = gates.find((gate) => gate.id === 'reach' && !gate.pass);
   const horizonSuggestion = reachFail ? suggestHorizon(pack.class, stopPct, hours) : null;
   if (!valid) {
-    return { valid: false, plan: null, gates, corePass, scenario, risk, reasons, probe: false, env: null, tier, softFails: [], hardFails, horizonSuggestion };
+    return { valid: false, plan: null, gates, corePass, scenario, risk, reasons, probe: false, env, tier, softFails: [], hardFails, horizonSuggestion };
   }
 
   const fundingPeriods = hours >= 8 ? Math.ceil(hours / 8) : 0;
@@ -517,7 +523,7 @@ function evaluateBouncePlan(request: PlanRequest): PlanResult {
     tp1Ratio: bounce.tp1Ratio,
     fundingCostR
   };
-  return { valid, plan, gates, corePass, scenario, risk, reasons, probe: false, env: null, tier, softFails: [], hardFails, horizonSuggestion };
+  return { valid, plan, gates, corePass, scenario, risk, reasons, probe: false, env, tier, softFails: [], hardFails, horizonSuggestion };
 }
 
 export { clamp };
