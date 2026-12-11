@@ -119,7 +119,9 @@ export function signQuery(secret: string, params: Record<string, QueryValue>, no
     if (value !== undefined && value !== '') search.set(key, String(value));
   }
   search.set('timestamp', String(now));
-  search.set('recvWindow', '5000');
+  // A VPS behind NAT/queueing can delay a signed request; 5s was too tight and
+  // produced -1021 during monitor bursts. Binance allows up to 60s.
+  search.set('recvWindow', '15000');
   const raw = search.toString();
   const signature = createHmac('sha256', secret).update(raw).digest('hex');
   return `${raw}&signature=${signature}`;
