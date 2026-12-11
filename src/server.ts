@@ -26,7 +26,7 @@ import { BinanceLimiter } from './util/binanceLimiter.js';
 import { loadRateBan, saveRateBan } from './store/rateLimits.js';
 import { PriceFeed } from './stream/priceFeed.js';
 import { CommandService } from './commands/service.js';
-import { privateClientFromEnv } from './exchange/private.js';
+import { privateClientFromEnv, type AlgoRow, type PositionRow } from './exchange/private.js';
 import { AlertBus } from './alerts.js';
 import { ExecutionService } from './execution/executor.js';
 import { KillSwitch } from './execution/killSwitch.js';
@@ -125,6 +125,96 @@ const scanService = new ScanService({
   }
 });
 const privateClient = privateClientFromEnv(limiters[config.execEnv]);
+
+/**
+ * Binance demo from the VPS occasionally times out for 10–15s. The UI must not
+ * wait on that: keep the last good snapshot and refresh it in the background.
+ */
+let statusCache: { at: number; positions: PositionRow[]; algos: AlgoRow[]; refreshing: boolean } | null = null;
+let ordersCache: { at: number; orders: unknown[]; refreshing: boolean } | null = null;
+
+function bustExchangeCache(): void {
+  statusCache = null;
+  ordersCache = null;
+}
+
+async function refreshStatusCache(): Promise<void> {
+  if (!privateClient) return;
+  if (!statusCache) statusCache = { at: 0, positions: [], algos: [], refreshing: false };
+  if (statusCache.refreshing) return;
+  statusCache.refreshing = true;
+  try {
+    const [positions, algos] = await Promise.all([
+      privateClient.getPositions(),
+      privateClient.getOpenAlgos()
+    ]);
+    statusCache = { at: Date.now(), positions, algos, refreshing: false };
+  } catch (error) {
+    statusCache.refreshing = false;
+    logger.warn('status_cache_refresh_failed', { error });
+  }
+}
+
+async function readStatusCache(waitMs = 2_500): Promise<{ positions: PositionRow[]; algos: AlgoRow[]; at: number; stale: boolean }> {
+  if (!privateClient) return { positions: [], algos: [], at: 0, stale: false };
+  if (!statusCache) {
+    // The SSE loop already polls positions every few seconds; use it as the
+    // immediate fast path instead of making the first HTTP request wait.
+    const realtime = streamHub.positionsSnapshot();
+    statusCache = realtime.positions.length > 0
+      ? { at: realtime.at, positions: realtime.positions, algos: [], refreshing: false }
+      : { at: 0, positions: [], algos: [], refreshing: false };
+    await Promise.race([
+      refreshStatusCache(),
+      new Promise<void>((resolve) => setTimeout(resolve, waitMs))
+    ]);
+  } else if (Date.now() - statusCache.at > 5_000 && !statusCache.refreshing) {
+    void refreshStatusCache();
+  }
+  if (statusCache && statusCache.algos.length === 0 && !statusCache.refreshing) {
+    void refreshStatusCache();
+  }
+  const snapshot = statusCache;
+  return {
+    positions: snapshot?.positions ?? [],
+    algos: snapshot?.algos ?? [],
+    at: snapshot?.at ?? 0,
+    stale: !snapshot || snapshot.at === 0 || Date.now() - snapshot.at > 15_000
+  };
+}
+
+async function refreshOrdersCache(): Promise<void> {
+  if (!privateClient) return;
+  if (!ordersCache) ordersCache = { at: 0, orders: [], refreshing: false };
+  if (ordersCache.refreshing) return;
+  ordersCache.refreshing = true;
+  try {
+    ordersCache = { at: Date.now(), orders: await privateClient.getOpenOrders(), refreshing: false };
+  } catch (error) {
+    ordersCache.refreshing = false;
+    logger.warn('orders_cache_refresh_failed', { error });
+  }
+}
+
+async function readOrdersCache(waitMs = 1_500): Promise<{ orders: unknown[]; at: number; stale: boolean }> {
+  if (!privateClient) return { orders: [], at: 0, stale: false };
+  if (!ordersCache) {
+    ordersCache = { at: 0, orders: [], refreshing: false };
+    await Promise.race([
+      refreshOrdersCache(),
+      new Promise<void>((resolve) => setTimeout(resolve, waitMs))
+    ]);
+  } else if (Date.now() - ordersCache.at > 10_000 && !ordersCache.refreshing) {
+    void refreshOrdersCache();
+  }
+  const snapshot = ordersCache;
+  return {
+    orders: snapshot?.orders ?? [],
+    at: snapshot?.at ?? 0,
+    stale: !snapshot || snapshot.at === 0 || Date.now() - snapshot.at > 30_000
+  };
+}
+
 const priceFeed = config.streamWsEnabled && config.dataEnv === 'prod'
   ? new PriceFeed({ baseUrl: config.binance.wsUrl })
   : null;
@@ -632,7 +722,9 @@ app.post('/api/chat/confirm', async (request, reply) => {
     reply.code(400);
     return { ok: false, code: 'BAD_REQUEST', reply: 'thiếu draftId' };
   }
-  return chatService.confirm(draftId);
+  const result = await chatService.confirm(draftId);
+  bustExchangeCache();
+  return result;
 });
 
 app.post('/api/chat/cancel', async (request, reply) => {
@@ -720,7 +812,21 @@ app.post('/api/alerts/:id/ack', async (request, reply) => {
   }
 });
 
-app.get('/api/status', async () => commandService.execute('/status'));
+app.get('/api/status', async () => {
+  const snapshot = await readStatusCache();
+  const newPlans = plans.list().filter((plan) => plan.status === 'NEW').length;
+  return {
+    ok: true,
+    reply: `Positions ${snapshot.positions.length} | Algos ${snapshot.algos.length} | Plans ${newPlans} NEW`,
+    data: {
+      asOf: snapshot.at || Date.now(),
+      stale: snapshot.stale,
+      positions: snapshot.positions,
+      algos: snapshot.algos,
+      plans: plans.list()
+    }
+  };
+});
 app.get('/api/risk', async () => commandService.execute('/risk'));
 
 app.get('/api/journal', async (request) => {
@@ -782,11 +888,11 @@ app.get('/api/orders', async () => {
   if (!privateClient) {
     return { at: Date.now(), ok: false, code: 'EXCHANGE_UNAVAILABLE', orders: [], plans: [], inactive: [] };
   }
-  const [open, stored] = await Promise.all([
-    privateClient.getOpenOrders().catch(() => []),
+  const [openSnapshot, stored] = await Promise.all([
+    readOrdersCache(),
     Promise.resolve(plans.list())
   ]);
-  const orders = (open as Array<Record<string, unknown>>).map((order) => ({
+  const orders = (openSnapshot.orders as Array<Record<string, unknown>>).map((order) => ({
     orderId: Number(order.orderId ?? 0),
     symbol: String(order.symbol ?? ''),
     side: String(order.side ?? ''),
@@ -813,6 +919,8 @@ app.get('/api/orders', async () => {
   });
   return {
     at: Date.now(),
+    asOf: openSnapshot.at || Date.now(),
+    stale: openSnapshot.stale,
     ok: true,
     orders,
     plans: stored.filter((plan) => plan.status === 'NEW').map(view),
@@ -912,14 +1020,18 @@ app.post('/api/enter', async (request, reply) => {
   const body = (request.body ?? {}) as { planId?: unknown };
   const planId = cleanId(body.planId);
   if (!planId) { reply.code(400); return { ok: false, code: 'BAD_REQUEST', reply: 'thiếu planId' }; }
-  return commandService.execute(`/enter ${planId}`);
+  const result = await commandService.execute(`/enter ${planId}`);
+  bustExchangeCache();
+  return result;
 });
 
 app.post('/api/close', async (request, reply) => {
   const body = (request.body ?? {}) as { symbol?: unknown };
   const symbol = cleanSymbol(body.symbol);
   if (!symbol) { reply.code(400); return { ok: false, code: 'BAD_REQUEST', reply: 'thiếu symbol' }; }
-  return commandService.execute(`/close ${symbol}`);
+  const result = await commandService.execute(`/close ${symbol}`);
+  bustExchangeCache();
+  return result;
 });
 
 app.post('/api/ask', async (request, reply) => {

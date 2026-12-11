@@ -94,6 +94,11 @@ export class StreamHub {
     this.positionsPollMs = Math.max(0, deps.positionsPollMs ?? 0);
   }
 
+  /** Last positions snapshot from the SSE poll (used by /api/status as a fast path). */
+  positionsSnapshot(): { positions: PositionRow[]; at: number } {
+    return { positions: this.lastPositions, at: this.lastPositionsAt };
+  }
+
   start(): void {
     if (this.timer) return;
     this.timer = setInterval(() => {
