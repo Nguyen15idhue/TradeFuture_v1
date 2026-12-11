@@ -3,7 +3,7 @@
   import { api } from '../lib/api';
   import { cachedApi } from '../lib/cache';
   import { invalidate, onRefresh } from '../lib/refresh';
-  import { dateTime, money, pct, price, signed } from '../lib/format';
+  import { dateTime, duration, money, pct, price, signed } from '../lib/format';
   import Freshness from '../components/Freshness.svelte';
   import AlertsList from '../components/AlertsList.svelte';
   import Pager from '../components/Pager.svelte';
@@ -327,13 +327,14 @@
         <thead>
           <tr>
             <th>Symbol</th><th class="num">Qty</th><th class="num">Entry</th><th class="num">Mark</th>
-            <th class="num">uPnL</th><th class="num">SL</th><th class="num">TP1</th><th class="num">TP2</th><th>Monitor</th><th></th>
+            <th class="num">uPnL</th><th class="num">SL</th><th class="num">TP1</th><th class="num">TP2</th><th>Đóng dự kiến</th><th>Monitor</th><th></th>
           </tr>
         </thead>
         <tbody>
           {#each pagedPositions as position (position.symbol)}
             {@const pnl = Number(position.unRealizedProfit)}
             {@const protection = algosFor(position.symbol)}
+            {@const livePlan = livePlans.find((plan) => plan.plan.symbol === position.symbol)}
             <tr>
               <td class="symbol">{position.symbol}<span class="faint"> · {position.leverage}x</span></td>
               <td class="num" data-label="Qty">{Number(position.positionAmt)}</td>
@@ -343,6 +344,18 @@
               <td class="num" data-label="SL">{protection.sl === null ? '—' : price(protection.sl)}</td>
               <td class="num" data-label="TP1">{protection.tp1 === null ? '—' : price(protection.tp1)}</td>
               <td class="num" data-label="TP2">{protection.tp2 === null ? '—' : price(protection.tp2)}</td>
+              <td class="dim" data-label="Đóng dự kiến">
+                {#if livePlan}
+                  {dateTime(livePlan.plan.timeStop)}
+                  {#if livePlan.plan.timeStop > now}
+                    <span class="faint"> · còn {duration(livePlan.plan.timeStop - now)}</span>
+                  {:else}
+                    <span class="faint"> · đã tới hạn</span>
+                  {/if}
+                {:else}
+                  —
+                {/if}
+              </td>
               <td data-label="Monitor">
                 {#if stateFor(position.symbol)}
                   {@const monitor = stateFor(position.symbol)!}
