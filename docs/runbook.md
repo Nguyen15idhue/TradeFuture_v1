@@ -57,6 +57,13 @@ npm run test:chat100            # ghi out/chat-100.json; CHAT100_IDS=... để c
 - `/logs`: log ứng dụng trong bộ nhớ (2.000 dòng), lọc level/từ khoá, tự làm mới 3s.
 - `/reports`: cửa sổ 24h/7 ngày/30 ngày/3 tháng/6 tháng/1 năm; net PnL, ROI, win/loss, profit factor, Sharpe, MDD, TP1/SL rate, equity curve và PnL theo ngày.
 
+## 0d. Đăng nhập (một tài khoản)
+
+- Lần đầu mở web, trang hiện **Tạo tài khoản quản trị**; tài khoản lưu trong `auth_users` với hash scrypt + salt, không lưu plaintext.
+- Session nằm trong cookie `copilot_session` (HttpOnly, SameSite=Lax, mặc định 7 ngày). Đặt `AUTH_COOKIE_SECURE=true` khi chạy sau HTTPS.
+- Script/API vẫn dùng `CONTROL_TOKEN` (`x-control-token` hoặc `?token=`) như cũ.
+- Quên mật khẩu: xoá dòng trong `auth_users` (và `auth_sessions`) rồi mở lại web để tạo tài khoản mới; setup chỉ mở khi bảng rỗng.
+
 ## 1. Chuẩn bị
 
 - Node >= 22.12, npm >= 10

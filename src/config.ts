@@ -85,6 +85,12 @@ export const config = {
     requestGapMs: whole('SCAN_REQUEST_GAP_MS', 0)
   },
 
+  auth: {
+    /** One account only; session lifetime for the browser cookie. */
+    sessionDays: integer('AUTH_SESSION_DAYS', 7),
+    cookieSecure: boolean('AUTH_COOKIE_SECURE', false)
+  },
+
   db: {
     host: text('DB_HOST', '127.0.0.1'),
     port: integer('DB_PORT', 3306),

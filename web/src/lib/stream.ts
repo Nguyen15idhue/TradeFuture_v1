@@ -133,10 +133,12 @@ function scheduleRetry(): void {
 
 async function probeAuth(token: string): Promise<boolean> {
   try {
-    const response = await fetch('/api/ops/monitor', {
-      headers: { 'x-control-token': token }
+    const response = await fetch('/api/auth/me', {
+      headers: token ? { 'x-control-token': token } : {}
     });
-    return response.status !== 401;
+    if (!response.ok) return false;
+    const body = await response.json() as { authenticated?: boolean; tokenValid?: boolean };
+    return body.authenticated === true || body.tokenValid === true;
   } catch {
     return true; // Network failure is offline, not an auth failure.
   }
@@ -144,17 +146,14 @@ async function probeAuth(token: string): Promise<boolean> {
 
 export function startStream(): void {
   const token = getControlToken();
-  if (!token) {
-    setStatus('unauthorized');
-    return;
-  }
   if (source) source.close();
   if (retryTimer) {
     clearTimeout(retryTimer);
     retryTimer = null;
   }
   setStatus('connecting');
-  const url = `/api/stream?token=${encodeURIComponent(token)}`;
+  // Browser sessions use the HttpOnly cookie; API scripts may still pass a token.
+  const url = token ? `/api/stream?token=${encodeURIComponent(token)}` : '/api/stream';
   const next = new EventSource(url);
   source = next;
 

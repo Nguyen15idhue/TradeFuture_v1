@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { getControlToken } from './lib/api';
+  import { api, setControlToken } from './lib/api';
   import { startStream, stopStream, restartStream, subscribeStatus, subscribeStream, getStreamStatus, type StreamStatus, type StreamSnapshot, type ScanView } from './lib/stream';
   import { invalidate } from './lib/refresh';
   import { parseRoute, pushRoute } from './lib/router';
@@ -18,6 +18,7 @@
   import Ops from './pages/Ops.svelte';
   import Settings from './pages/Settings.svelte';
   import Copilot from './pages/Copilot.svelte';
+  import Login from './pages/Login.svelte';
 
   type NavItem = { id: PageId; label: string; short: string; icon: string };
 
@@ -55,7 +56,8 @@
   let plan = $state<PlanResponse | null>(null);
   let version = $state(0);
   let theme = $state<'light' | 'dark'>('light');
-  let authMissing = $state(!getControlToken());
+  let authChecked = $state(false);
+  let authenticated = $state(false);
   let streamStatus = $state<StreamStatus>(getStreamStatus());
   let scanView = $state<ScanView | null>(null);
 
@@ -78,6 +80,24 @@
     }
   };
 
+  async function checkAuth(): Promise<void> {
+    try {
+      const me = await api<{ authenticated: boolean }>('/api/auth/me');
+      authenticated = me.authenticated;
+      if (me.authenticated) startStream();
+    } catch {
+      authenticated = false;
+    } finally {
+      authChecked = true;
+    }
+  }
+
+  function onLogin(): void {
+    authenticated = true;
+    authChecked = true;
+    restartStream();
+  }
+
   onMount(() => {
     const stored = localStorage.getItem('copilot.theme');
     if (stored === 'dark') theme = 'dark';
@@ -85,13 +105,14 @@
     const onPopState = (): void => restoreRoute();
     window.addEventListener('popstate', onPopState);
     const onUnauthorized = (): void => {
-      authMissing = true;
+      authenticated = false;
+      stopStream();
     };
     window.addEventListener('copilot:unauthorized', onUnauthorized);
-    startStream();
+    void checkAuth();
     const unsubscribeStatus = subscribeStatus((next) => {
       streamStatus = next;
-      if (next === 'unauthorized') authMissing = true;
+      if (next === 'unauthorized') authenticated = false;
     });
     let lastPositions = '';
     let lastSlow = -1;
@@ -160,8 +181,14 @@
 
   function bumpVersion(): void {
     version += 1;
-    authMissing = !getControlToken();
     restartStream();
+  }
+
+  async function logout(): Promise<void> {
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null);
+    setControlToken('');
+    authenticated = false;
+    stopStream();
   }
 </script>
 
@@ -169,6 +196,11 @@
   <title>{titles[page]} · Market Copilot</title>
 </svelte:head>
 
+{#if !authChecked}
+  <div style="min-height:100vh;display:grid;place-items:center;color:var(--muted)">Đang kiểm tra đăng nhập…</div>
+{:else if !authenticated}
+  <Login onSuccess={onLogin} />
+{:else}
 <div class="shell">
   <aside class="rail" aria-label="Điều hướng chính">
     <div class="rail__brand" role="img" aria-label="Market Copilot">
@@ -223,16 +255,14 @@
         <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
         <span class="rail__label">{theme === 'dark' ? 'Sáng' : 'Tối'}</span>
       </button>
+      <button class="rail__item" data-label="Đăng xuất" aria-label="Đăng xuất" onclick={() => void logout()}>
+        <Icon name="power" />
+        <span class="rail__label">Thoát</span>
+      </button>
     </nav>
   </aside>
 
   <main class="canvas">
-    {#if authMissing}
-      <div class="notice auth-banner" role="status">
-        <span>Chưa có hoặc sai <code>CONTROL_TOKEN</code> — API trả 401 nên chưa xem được dữ liệu.</span>
-        <button class="btn btn--sm" onclick={() => navigate('settings')}>Mở Cài đặt</button>
-      </div>
-    {/if}
     {#if scanView?.phase === 'running'}
       <div class="scan-live" role="status" aria-live="polite">
         <span class="scan-live__dot" aria-hidden="true"></span>
@@ -282,3 +312,4 @@
     {/if}
   </main>
 </div>
+{/if}

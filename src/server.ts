@@ -4,6 +4,7 @@ import fastifyStatic from '@fastify/static';
 import { createReadStream, existsSync } from 'node:fs';
 import path from 'node:path';
 import { assertConfig, config, maskSecret } from './config.js';
+import { AuthError, authService } from './auth.js';
 import { checkDb, closeDb, pool } from './db.js';
 import { runMigrations } from './migrate.js';
 import { audit } from './audit.js';
@@ -324,6 +325,39 @@ const app = Fastify({
 
 const requestStarted = new WeakMap<object, number>();
 
+const AUTH_COOKIE = 'copilot_session';
+const authAttempts = new Map<string, { count: number; resetAt: number }>();
+
+function cookieValue(header: string | undefined, name: string): string | undefined {
+  if (!header) return undefined;
+  for (const part of header.split(';')) {
+    const index = part.indexOf('=');
+    if (index < 0) continue;
+    if (part.slice(0, index).trim() === name) return decodeURIComponent(part.slice(index + 1).trim());
+  }
+  return undefined;
+}
+
+function sessionCookie(token: string, maxAgeSec: number): string {
+  return `${AUTH_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${config.auth.cookieSecure ? '; Secure' : ''}`;
+}
+
+function clearSessionCookie(): string {
+  return `${AUTH_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${config.auth.cookieSecure ? '; Secure' : ''}`;
+}
+
+function allowAuthAttempt(ip: string): boolean {
+  const now = Date.now();
+  const entry = authAttempts.get(ip);
+  if (!entry || now > entry.resetAt) {
+    authAttempts.set(ip, { count: 1, resetAt: now + 5 * 60_000 });
+    return true;
+  }
+  if (entry.count >= 10) return false;
+  entry.count += 1;
+  return true;
+}
+
 app.addHook('onRequest', async (request) => {
   requestStarted.set(request, Date.now());
 });
@@ -357,18 +391,30 @@ app.addHook('onRequest', async (request, reply) => {
       return reply.code(429).send({ error: 'rate_limited' });
     }
   }
-  if (!config.controlToken) return;
   // Match only the exact health path; a prefix check would leave /api/health* unprotected.
   const pathname = (url.split('?')[0] ?? '').replace(/\/+$/, '');
-  if (!pathname.startsWith('/api/') || pathname === '/api/health') return;
+  if (!pathname.startsWith('/api/') || pathname === '/api/health' || pathname.startsWith('/api/auth/')) return;
 
   const header = request.headers['x-control-token'];
   const queryToken = (request.query as { token?: string } | undefined)?.token;
   const provided = Array.isArray(header) ? header[0] : header;
 
-  if (provided !== config.controlToken && queryToken !== config.controlToken) {
-    return reply.code(401).send({ error: 'unauthorized' });
+  // API scripts may keep using CONTROL_TOKEN; browsers use the session cookie.
+  if (config.controlToken && (provided === config.controlToken || queryToken === config.controlToken)) return;
+
+  const sessionToken = cookieValue(request.headers.cookie, AUTH_COOKIE);
+  if (sessionToken) {
+    try {
+      const user = await authService.session(sessionToken);
+      if (user) {
+        (request as typeof request & { authUser?: { username: string } }).authUser = user;
+        return;
+      }
+    } catch (error) {
+      logger.warn('auth_session_failed', { error });
+    }
   }
+  return reply.code(401).send({ error: 'unauthorized' });
 });
 
 app.get('/api/health', async (_request, reply) => {
@@ -382,6 +428,71 @@ app.get('/api/health', async (_request, reply) => {
     execEnv: config.execEnv,
     ts: Date.now()
   };
+});
+
+app.get('/api/auth/me', async (request) => {
+  const sessionToken = cookieValue(request.headers.cookie, AUTH_COOKIE);
+  const sessionUser = sessionToken ? await authService.session(sessionToken).catch(() => null) : null;
+  const header = request.headers['x-control-token'];
+  const queryToken = (request.query as { token?: string } | undefined)?.token;
+  const provided = Array.isArray(header) ? header[0] : header;
+  const tokenOk = Boolean(config.controlToken && (provided === config.controlToken || queryToken === config.controlToken));
+  const setup = await authService.hasUser().catch(() => false);
+  return {
+    ok: true,
+    setup,
+    authenticated: Boolean(sessionUser),
+    tokenValid: tokenOk,
+    user: sessionUser
+  };
+});
+
+app.post('/api/auth/setup', async (request, reply) => {
+  if (!allowAuthAttempt(request.ip)) {
+    reply.code(429);
+    return { ok: false, code: 'RATE_LIMITED', reply: 'Thử lại sau vài phút.' };
+  }
+  const body = (request.body ?? {}) as { username?: unknown; password?: unknown };
+  try {
+    const session = await authService.setup(body.username, body.password, {
+      ip: request.ip,
+      userAgent: String(request.headers['user-agent'] ?? '')
+    });
+    reply.header('set-cookie', sessionCookie(session.token, config.auth.sessionDays * 86_400));
+    return { ok: true, user: session.user, expiresAt: session.expiresAt };
+  } catch (error) {
+    const authError = error instanceof AuthError ? error : new AuthError('AUTH_FAILED', 'Không tạo được tài khoản');
+    reply.code(authError.code === 'ALREADY_SETUP' ? 409 : 400);
+    return { ok: false, code: authError.code, reply: authError.message };
+  }
+});
+
+app.post('/api/auth/login', async (request, reply) => {
+  if (!allowAuthAttempt(request.ip)) {
+    reply.code(429);
+    return { ok: false, code: 'RATE_LIMITED', reply: 'Sai quá nhiều lần, thử lại sau vài phút.' };
+  }
+  const body = (request.body ?? {}) as { username?: unknown; password?: unknown };
+  try {
+    const session = await authService.login(body.username, body.password, {
+      ip: request.ip,
+      userAgent: String(request.headers['user-agent'] ?? '')
+    });
+    authAttempts.delete(request.ip);
+    reply.header('set-cookie', sessionCookie(session.token, config.auth.sessionDays * 86_400));
+    return { ok: true, user: session.user, expiresAt: session.expiresAt };
+  } catch (error) {
+    const authError = error instanceof AuthError ? error : new AuthError('AUTH_FAILED', 'Không đăng nhập được');
+    reply.code(authError.code === 'INVALID_CREDENTIALS' ? 401 : 400);
+    return { ok: false, code: authError.code, reply: authError.message };
+  }
+});
+
+app.post('/api/auth/logout', async (request, reply) => {
+  const sessionToken = cookieValue(request.headers.cookie, AUTH_COOKIE);
+  await authService.logout(sessionToken);
+  reply.header('set-cookie', clearSessionCookie());
+  return { ok: true };
 });
 
 app.get('/api/universe', async (request, reply) => {

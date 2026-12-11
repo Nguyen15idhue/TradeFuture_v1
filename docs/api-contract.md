@@ -4,10 +4,11 @@ Base URL local: `http://127.0.0.1:8787`
 
 ## Auth
 
-- Gửi `x-control-token: <CONTROL_TOKEN>` cho mọi `/api/*`, trừ `/api/health`.
-- SSE có thể dùng `?token=<CONTROL_TOKEN>` nếu client không set được header.
-- Nếu `CONTROL_TOKEN` rỗng (dev), API không chặn.
-- Lỗi chuẩn: `{ "error": "unauthorized" }`.
+- Browser: đăng nhập bằng tài khoản duy nhất trong `auth_users`; server set cookie `copilot_session` (HttpOnly, SameSite=Lax).
+- Lần đầu chưa có tài khoản: `GET /api/auth/me` trả `setup:false`; gọi `POST /api/auth/setup` một lần để tạo tài khoản (lưu hash scrypt trong DB). Sau đó setup bị khoá.
+- Script/API: vẫn có thể dùng `x-control-token: <CONTROL_TOKEN>` hoặc `?token=` cho SSE.
+- Public: `/api/health`, `/api/auth/*`. Mọi `/api/*` khác cần session cookie hoặc token.
+- Lỗi chuẩn: `{ "error": "unauthorized" }` (401).
 
 ## Health
 
@@ -31,6 +32,10 @@ GET /api/health
 
 | Method | Path | Ghi chú |
 |---|---|---|
+| GET | `/api/auth/me` | `{setup, authenticated, tokenValid, user}` |
+| POST | `/api/auth/setup` `{username,password}` | tạo tài khoản duy nhất (chỉ khi chưa có) |
+| POST | `/api/auth/login` `{username,password}` | đăng nhập, set cookie session |
+| POST | `/api/auth/logout` | xoá session cookie |
 | GET | `/api/universe` | crypto + tradfi đang active |
 | GET | `/api/watchlist` | snapshot + timestamp + stale flag |
 | GET | `/api/symbol/:sym` | chi tiết 1 symbol |
