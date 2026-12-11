@@ -55,6 +55,7 @@ npm run test:chat100            # ghi out/chat-100.json; CHAT100_IDS=... để c
 - Trang `/journal` đã bỏ; dữ liệu trade vẫn nằm trong journal và API `/api/trades`, `/api/reports`.
 - `/positions` có 4 tab: vị thế đang mở, giao dịch chờ khớp (lệnh limit + plan NEW), lịch sử vị thế (24h/7 ngày/30 ngày), lịch sử giao dịch (fill vào/ra). Mỗi bảng phân trang 10/20/50; checkbox **Hiện plan inactive** hoặc `Ctrl+A`.
 - `/logs`: log ứng dụng trong bộ nhớ (2.000 dòng), lọc level/từ khoá, tự làm mới 3s.
+- `/api/status` và `/api/orders` dùng cache stale-while-revalidate: trả snapshot cũ ngay, refresh Binance ở nền. Binance demo từ VPS thỉnh thoảng timeout 10–15s nhưng không còn chặn UI; cache bị xoá sau enter/close/confirm.
 - `/reports`: cửa sổ 24h/7 ngày/30 ngày/3 tháng/6 tháng/1 năm; net PnL, ROI, win/loss, profit factor, Sharpe, MDD, TP1/SL rate, equity curve và PnL theo ngày.
 
 ## 0d. Đăng nhập (một tài khoản)
