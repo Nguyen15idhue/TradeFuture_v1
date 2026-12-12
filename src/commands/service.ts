@@ -344,7 +344,7 @@ export class CommandService {
       const live = this.deps.plans.list().filter((plan) => plan.status === 'ENTERED_LIVE' || plan.status === 'ENTERED_PAPER');
       const symbols = new Set<string>([...positions.map((row) => row.symbol), ...live.map((plan) => plan.plan.symbol)]);
       const lists = await Promise.all([...symbols].map((symbol) =>
-        client.getOpenAlgos(symbol, { timeoutMs: 10_000, retries: 0 }).catch(() => [])
+        client.getOpenAlgos(symbol, { timeoutMs: 15_000, retries: 0 }).catch(() => [])
       ));
       algos = lists.flat();
     }

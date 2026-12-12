@@ -97,6 +97,8 @@ export class Monitor {
   private consecutiveFailures = 0;
   private backoffUntil = 0;
   private lastError: string | null = null;
+  /** A slow exchange poll must not overlap the next interval tick. */
+  private ticking = false;
 
   constructor(private readonly deps: MonitorDeps) {
     this.now = deps.now ?? Date.now;
@@ -143,8 +145,20 @@ export class Monitor {
   }
 
   async tick(): Promise<MonitorTickResult> {
-    // C-01: kill switch stops new entries, not protection. It never disables SL/TP checks.
     const mode: 'full' | 'protection_only' = this.deps.killSwitch.status().enabled ? 'protection_only' : 'full';
+    if (this.ticking) {
+      return { skipped: true, mode, checked: 0, actions: [], alerts: 0, error: this.lastError ?? undefined };
+    }
+    this.ticking = true;
+    try {
+      return await this.runTick(mode);
+    } finally {
+      this.ticking = false;
+    }
+  }
+
+  private async runTick(mode: 'full' | 'protection_only'): Promise<MonitorTickResult> {
+    // C-01: kill switch stops new entries, not protection. It never disables SL/TP checks.
     const now = this.now();
     if (now < this.backoffUntil) {
       return { skipped: true, mode, checked: 0, actions: [], alerts: 0, error: this.lastError ?? undefined };
@@ -191,7 +205,7 @@ export class Monitor {
       algoMap = new Map();
       await Promise.all([...symbols].map(async (symbol) => {
         try {
-          algoMap!.set(symbol, await this.deps.client.getOpenAlgos(symbol));
+          algoMap!.set(symbol, await this.deps.client.getOpenAlgos(symbol, { timeoutMs: 15_000, retries: 0 }));
         } catch {
           algoMap!.set(symbol, null);
         }

@@ -167,7 +167,7 @@ async function loadOpenAlgos(
   if (algos.length) return algos;
   const symbols = new Set<string>([...positions.map((row) => row.symbol), ...extraSymbols]);
   const lists = await Promise.all([...symbols].map((symbol) =>
-    client.getOpenAlgos(symbol, { timeoutMs: 10_000, retries: 0 }).catch(() => [] as AlgoRow[])
+    client.getOpenAlgos(symbol, { timeoutMs: 15_000, retries: 0 }).catch(() => [] as AlgoRow[])
   ));
   return lists.flat();
 }

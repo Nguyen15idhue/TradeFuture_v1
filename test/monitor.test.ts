@@ -385,3 +385,40 @@ test('A-04: trade_closed export includes the new fields', async () => {
   assert.ok(journal.exportCsv(closed).includes('r_at_decision'));
 });
 
+test('A-05: a slow tick is not overlapped by the next interval', async () => {
+  const plans = new PlanStore(false, () => NOW);
+  const created = plans.create(plan(), 60 * 60_000, true);
+  plans.markLive(created.id, created.plan.entry);
+  let release!: (rows: PositionRow[]) => void;
+  const gate = new Promise<PositionRow[]>((resolve) => { release = resolve; });
+  let positionCalls = 0;
+  const client = {
+    getPositions: async () => {
+      positionCalls += 1;
+      return gate;
+    },
+    getOpenAlgos: async () => algosFor(created.id),
+    cancelAlgo: async () => ({}),
+    closePosition: async () => ({})
+  } as unknown as PrivateClient;
+  const monitor = new Monitor({
+    client,
+    plans,
+    alerts: { raise: async (input: AlertInput) => ({ ...input, id: 'a', ts: NOW }) } as unknown as AlertBus,
+    killSwitch: { status: () => ({ enabled: false, reason: '' }) } as unknown as KillSwitch,
+    journal: new Journal(null, () => NOW),
+    now: () => NOW,
+    price: async () => ({ last: 100, closed15m: { closeTime: NOW, close: 100 } })
+  });
+
+  const first = monitor.tick();
+  await new Promise((resolve) => setImmediate(resolve));
+  const second = await monitor.tick();
+  assert.equal(second.skipped, true);
+  assert.equal(second.checked, 0);
+  release([position()]);
+  await first;
+  assert.equal(positionCalls, 1, 'the second tick must not hit the exchange');
+});
+
+
