@@ -1654,3 +1654,93 @@ textarea:focus-visible,
   50% { opacity: 1; }
 }
 
+
+/* Copilot answers: safe Markdown renderer output. */
+.md {
+  min-width: 0;
+  line-height: 1.55;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+.md p {
+  margin: 6px 0;
+}
+.md h1, .md h2, .md h3, .md h4 {
+  margin: 14px 0 6px;
+  line-height: 1.25;
+  font-weight: 650;
+}
+.md h1 { font-size: 1.18rem; }
+.md h2 { font-size: 1.06rem; }
+.md h3 { font-size: 0.98rem; }
+.md h4 { font-size: 0.94rem; }
+.md ul, .md ol {
+  margin: 6px 0 8px 20px;
+  padding: 0;
+}
+.md li {
+  margin: 2px 0;
+}
+.md strong {
+  font-weight: 650;
+}
+.md code {
+  font-family: var(--mono);
+  font-size: 0.88em;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--raised);
+  border: 1px solid var(--rule);
+}
+.md pre {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  overflow-x: auto;
+  background: var(--raised);
+  border: 1px solid var(--rule);
+}
+.md pre code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 0.86em;
+}
+.md table {
+  width: 100%;
+  margin: 8px 0;
+  border-collapse: collapse;
+  font-size: 0.92em;
+}
+.md th, .md td {
+  border: 1px solid var(--border);
+  padding: 4px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+.md th {
+  background: var(--raised);
+  font-weight: 600;
+}
+.md blockquote {
+  margin: 8px 0;
+  padding: 4px 0 4px 10px;
+  border-left: 3px solid var(--accent);
+  color: var(--muted);
+}
+.md hr {
+  margin: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.md a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.md > :first-child {
+  margin-top: 0;
+}
+.md > :last-child {
+  margin-bottom: 0;
+}

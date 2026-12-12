@@ -34,7 +34,7 @@
     "order:demo": "node scripts/place-demo-order.mjs",
     "backfill:trades": "tsx scripts/backfill-trades.mjs",
     "watch:monitor": "node scripts/monitor-watch.mjs",
-    "test": "node --import tsx --test \"test/**/*.test.ts\"",
+    "test": "node --import ./test/setup.mjs --import tsx --test \"test/**/*.test.ts\"",
     "test:coverage": "node --import tsx --test --experimental-test-coverage \"test/**/*.test.ts\"",
     "test:web": "npm --workspace web run test",
     "test:chat100": "node scripts/chat-100.mjs",

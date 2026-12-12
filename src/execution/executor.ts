@@ -31,6 +31,8 @@ export interface ExecutionDeps {
   maxWaitMs?: number;
   sleep?: (ms: number) => Promise<void>;
   journal?: Journal;
+  /** Local/relaxed mode: enter with MARKET instead of maker limit + polling. */
+  marketEntry?: boolean;
 }
 
 const defaultSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -41,12 +43,14 @@ export class ExecutionService {
   private readonly pollMs: number;
   private readonly maxWaitMs: number;
   private readonly sleep: (ms: number) => Promise<void>;
+  private readonly marketEntry: boolean;
 
   constructor(private readonly deps: ExecutionDeps) {
     this.now = deps.now ?? Date.now;
     this.pollMs = deps.pollMs ?? 700;
     this.maxWaitMs = deps.maxWaitMs ?? 12_000;
     this.sleep = deps.sleep ?? defaultSleep;
+    this.marketEntry = deps.marketEntry ?? false;
   }
 
   async execute(input: ExecutionInput): Promise<ExecutionResult> {
@@ -85,19 +89,36 @@ export class ExecutionService {
 
     const clientId = `mc-${planId}`.slice(0, 32);
     let entryOrder: OrderRow;
-    try {
-      entryOrder = await this.deps.client.placeOrder({
-        symbol: plan.symbol,
-        side: plan.side === 1 ? 'BUY' : 'SELL',
-        type: 'LIMIT',
-        quantity: validated.qty,
-        price: validated.entry,
-        timeInForce: 'GTC',
-        newClientOrderId: clientId,
-        newOrderRespType: 'RESULT'
-      });
-    } catch (error) {
-      return { ok: false, code: 'ENTRY_REJECTED', filledQty: 0, avgPrice: 0, slippagePct: 0, algos: 0, reasons: [String(error)] };
+    if (this.marketEntry) {
+      // Local/relaxed mode: a market entry fills from the RESULT response, so
+      // there is no limit order to poll (and no "Order does not exist" window).
+      try {
+        entryOrder = await this.deps.client.placeOrder({
+          symbol: plan.symbol,
+          side: plan.side === 1 ? 'BUY' : 'SELL',
+          type: 'MARKET',
+          quantity: validated.qty,
+          newClientOrderId: clientId,
+          newOrderRespType: 'RESULT'
+        });
+      } catch (error) {
+        return { ok: false, code: 'ENTRY_REJECTED', filledQty: 0, avgPrice: 0, slippagePct: 0, algos: 0, reasons: [String(error)] };
+      }
+    } else {
+      try {
+        entryOrder = await this.deps.client.placeOrder({
+          symbol: plan.symbol,
+          side: plan.side === 1 ? 'BUY' : 'SELL',
+          type: 'LIMIT',
+          quantity: validated.qty,
+          price: validated.entry,
+          timeInForce: 'GTC',
+          newClientOrderId: clientId,
+          newOrderRespType: 'RESULT'
+        });
+      } catch (error) {
+        return { ok: false, code: 'ENTRY_REJECTED', filledQty: 0, avgPrice: 0, slippagePct: 0, algos: 0, reasons: [String(error)] };
+      }
     }
 
     let filled = Number(entryOrder.executedQty ?? 0);
@@ -106,51 +127,71 @@ export class ExecutionService {
     const deadline = this.now() + this.maxWaitMs;
     const maxPolls = Math.max(1, Math.ceil(this.maxWaitMs / Math.max(1, this.pollMs)) + 2);
 
-    for (let attempt = 0; attempt < maxPolls && filled < validated.qty && this.now() < deadline; attempt++) {
-      if (entryOrder.status === 'CANCELED' || entryOrder.status === 'EXPIRED') break;
-      await this.sleep(this.pollMs);
-      try {
-        entryOrder = await this.deps.client.getOrder(plan.symbol, orderId);
-        filled = Number(entryOrder.executedQty ?? 0);
-        avgPrice = Number(entryOrder.avgPrice ?? 0);
-      } catch {
-        break;
-      }
-      if (entryOrder.status === 'FILLED') break;
-    }
-
-    if (filled < validated.qty) {
-      try { await this.deps.client.cancelOrder(plan.symbol, orderId); } catch { /* already gone */ }
-      if (filled === 0) {
-        // Marketable limit: cross the spread once, never retry.
+    if (!this.marketEntry) {
+      for (let attempt = 0; attempt < maxPolls && filled < validated.qty && this.now() < deadline; attempt++) {
+        if (entryOrder.status === 'CANCELED' || entryOrder.status === 'EXPIRED') break;
+        await this.sleep(this.pollMs);
         try {
-          entryOrder = await this.deps.client.placeOrder({
-            symbol: plan.symbol,
-            side: plan.side === 1 ? 'BUY' : 'SELL',
-            type: 'LIMIT',
-            quantity: validated.qty,
-            price: input.marketPrice > 0 ? input.marketPrice : validated.entry,
-            timeInForce: 'GTC',
-            newClientOrderId: `${clientId}-x`.slice(0, 32),
-            newOrderRespType: 'RESULT'
-          });
-          orderId = entryOrder.orderId;
+          entryOrder = await this.deps.client.getOrder(plan.symbol, orderId);
           filled = Number(entryOrder.executedQty ?? 0);
           avgPrice = Number(entryOrder.avgPrice ?? 0);
-          const secondDeadline = this.now() + this.maxWaitMs;
-          const secondPolls = Math.max(1, Math.ceil(this.maxWaitMs / Math.max(1, this.pollMs)) + 2);
-          for (let attempt = 0; attempt < secondPolls && filled < validated.qty && this.now() < secondDeadline; attempt++) {
-            await this.sleep(this.pollMs);
-            entryOrder = await this.deps.client.getOrder(plan.symbol, orderId);
+        } catch {
+          break;
+        }
+        if (entryOrder.status === 'FILLED') break;
+      }
+
+      if (filled < validated.qty) {
+        try { await this.deps.client.cancelOrder(plan.symbol, orderId); } catch { /* already gone */ }
+        if (filled === 0) {
+          // Marketable limit: cross the spread once, never retry.
+          try {
+            entryOrder = await this.deps.client.placeOrder({
+              symbol: plan.symbol,
+              side: plan.side === 1 ? 'BUY' : 'SELL',
+              type: 'LIMIT',
+              quantity: validated.qty,
+              price: input.marketPrice > 0 ? input.marketPrice : validated.entry,
+              timeInForce: 'GTC',
+              newClientOrderId: `${clientId}-x`.slice(0, 32),
+              newOrderRespType: 'RESULT'
+            });
+            orderId = entryOrder.orderId;
             filled = Number(entryOrder.executedQty ?? 0);
             avgPrice = Number(entryOrder.avgPrice ?? 0);
-            if (entryOrder.status === 'FILLED') break;
+            const secondDeadline = this.now() + this.maxWaitMs;
+            const secondPolls = Math.max(1, Math.ceil(this.maxWaitMs / Math.max(1, this.pollMs)) + 2);
+            for (let attempt = 0; attempt < secondPolls && filled < validated.qty && this.now() < secondDeadline; attempt++) {
+              await this.sleep(this.pollMs);
+              entryOrder = await this.deps.client.getOrder(plan.symbol, orderId);
+              filled = Number(entryOrder.executedQty ?? 0);
+              avgPrice = Number(entryOrder.avgPrice ?? 0);
+              if (entryOrder.status === 'FILLED') break;
+            }
+            if (filled < validated.qty) {
+              try { await this.deps.client.cancelOrder(plan.symbol, orderId); } catch { /* ignore */ }
+            }
+          } catch (error) {
+            // The second order may have been placed (and possibly filled)
+            // before getOrder failed. Never leave an unprotected position or a
+            // resting entry order behind.
+            try { await this.deps.client.cancelOrder(plan.symbol, orderId); } catch { /* filled or gone */ }
+            try {
+              const positions = await this.deps.client.getPositions();
+              const open = positions.find((row) => row.symbol === plan.symbol && Number(row.positionAmt) !== 0);
+              if (open) {
+                await this.deps.client.closePosition(plan.symbol, Number(open.positionAmt));
+                await this.deps.alerts.raise({
+                  severity: 'critical',
+                  kind: 'ENTRY_ORPHAN_CLEANUP',
+                  symbol: plan.symbol,
+                  message: `entry lỗi sau khi đặt lệnh; đã đóng vị thế mở ${open.positionAmt} ${plan.symbol}`,
+                  payload: { planId, orderId }
+                });
+              }
+            } catch { /* best effort; alert below already carries the failure */ }
+            return { ok: false, code: 'ENTRY_FAILED', filledQty: 0, avgPrice: 0, slippagePct: 0, algos: 0, reasons: [String(error)] };
           }
-          if (filled < validated.qty) {
-            try { await this.deps.client.cancelOrder(plan.symbol, orderId); } catch { /* ignore */ }
-          }
-        } catch (error) {
-          return { ok: false, code: 'ENTRY_FAILED', filledQty: 0, avgPrice: 0, slippagePct: 0, algos: 0, reasons: [String(error)] };
         }
       }
     }

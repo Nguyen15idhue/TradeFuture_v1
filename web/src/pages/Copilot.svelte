@@ -12,6 +12,7 @@
     type ChatStreamEvent
   } from '../lib/chat';
   import type { Navigate } from '../lib/nav';
+  import { renderMarkdown } from '../lib/markdown';
 
   interface Props {
     navigate: Navigate;
@@ -354,7 +355,11 @@
         {/if}
 
         {#if message.text}
-          <span style="white-space:pre-wrap">{message.text}</span>
+          {#if message.role === 'assistant'}
+            <div class="md">{@html renderMarkdown(message.text)}</div>
+          {:else}
+            <span style="white-space:pre-wrap">{message.text}</span>
+          {/if}
         {/if}
         {#if message.streaming && !message.text}
           <span class="faint">…</span>

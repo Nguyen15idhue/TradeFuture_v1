@@ -1,8 +1,12 @@
 import { existsSync } from 'node:fs';
 
 // Local dev: load .env without adding a dependency. Docker injects env vars directly.
-if (existsSync('.env')) {
-  process.loadEnvFile('.env');
+// .env.local is loaded first so a local override (e.g. RELAXED_TRADES, OpenCode
+// shim URL) wins over .env; process.loadEnvFile never overwrites existing vars.
+// Tests must not inherit local overrides (relaxed mode/monitor flags).
+const envFiles = process.env.NODE_ENV === 'test' ? ['.env'] : ['.env.local', '.env'];
+for (const file of envFiles) {
+  if (existsSync(file)) process.loadEnvFile(file);
 }
 
 export type EnvName = 'demo' | 'prod';
@@ -65,6 +69,14 @@ export const config = {
   universeRefreshMs: integer('UNIVERSE_REFRESH_MS', 900_000),
   metadataTtlMs: integer('METADATA_TTL_MS', 900_000),
   execMode: oneOf('EXEC_MODE', ['paper', 'live'] as const, 'paper'),
+  /** Local/relaxed mode: market entry instead of maker limit + polling. */
+  marketEntry: boolean('ENTRY_MARKET', false),
+  /**
+   * Relaxed trader mode: any candidate with >= RELAXED_MIN_GATES gets a ticket
+   * even when hard gates fail, and AI vetoes are advisory. Local opt-in.
+   */
+  relaxedTrades: boolean('RELAXED_TRADES', false),
+  relaxedMinGates: whole('RELAXED_MIN_GATES', 5),
   bounceEnabled: boolean('BOUNCE_ENABLED', false),
   monitorEnabled: boolean('MONITOR_ENABLED', false),
   /** D-01: when false, monitor classifies/alert only; time-stop and checkpoints still run. */

@@ -88,6 +88,22 @@ class FakeClient implements PrivateClient {
   async closeSymbol() { this.closed += 1; return { closed: true, cancelledAlgos: 0, remainingAlgos: 0 }; }
 }
 
+test('market entry fills without limit polling', async () => {
+  const client = new FakeClient();
+  const service = new ExecutionService({
+    client,
+    alerts: new AlertBus(() => NOW, 0, fakeDb),
+    journal: new Journal(null, () => NOW),
+    marketEntry: true,
+    sleep: async () => { throw new Error('market entry must not poll'); }
+  });
+  const result = await service.execute({ plan: plan(), planId: 'pln_market', filters, marketPrice: 100 });
+  assert.equal(result.ok, true);
+  assert.equal(client.placed, 1);
+  assert.equal(client.orders[0]?.type, 'MARKET');
+  assert.ok(client.algoRequests.some((request) => request.type === 'STOP_MARKET'));
+});
+
 test('executor treats "No need to change margin type" as success', async () => {
   const client = new FakeClient();
   client.marginAlreadySet = true;

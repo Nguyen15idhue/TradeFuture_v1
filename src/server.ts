@@ -243,7 +243,7 @@ const priceFeed = config.streamWsEnabled && config.dataEnv === 'prod'
 const alerts = new AlertBus();
 const killSwitch = new KillSwitch();
 const detector = new DetectorService({ client: clients[config.dataEnv], factPack: factPackService });
-const executor = privateClient ? new ExecutionService({ client: privateClient, alerts, journal }) : null;
+const executor = privateClient ? new ExecutionService({ client: privateClient, alerts, journal, marketEntry: config.marketEntry }) : null;
 const monitor = privateClient
   ? new Monitor({
       client: privateClient,
@@ -542,6 +542,9 @@ app.get('/api/health', async (_request, reply) => {
     env: config.env,
     dataEnv: config.dataEnv,
     execEnv: config.execEnv,
+    relaxedTrades: config.relaxedTrades,
+    relaxedMinGates: config.relaxedMinGates,
+    marketEntry: config.marketEntry,
     ai: {
       reviewEnabled: config.ai.reviewEnabled,
       configured: Boolean(aiEndpoint())

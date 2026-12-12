@@ -204,6 +204,12 @@ function summarizePlan(result: PlanResult): ToolResult {
     ...result.risk.reasons
   ];
   const plan = result.plan;
+  const forcedLabel = result.forced
+    ? `FORCED_TICKET ${result.corePass}/${result.gates.length}`
+    : plan ? `STRICT_TICKET ${result.corePass}/${result.gates.length}` : 'NO_TICKET';
+  const ticketMarkdown = plan
+    ? `| Entry | SL | TP1 | TP2 | Qty | Risk | R:R |\n|---|---|---|---|---|---|---|\n| ${plan.entry} | ${plan.sl} | ${plan.tp1} | ${plan.tp2} | ${plan.qty} | ${plan.riskPct.toFixed(2)}% | 1:1 / 1:2 |`
+    : '';
   const data = {
     symbol: plan?.symbol ?? null,
     side: plan ? (plan.side === 1 ? 'LONG' : 'SHORT') : null,
@@ -211,10 +217,19 @@ function summarizePlan(result: PlanResult): ToolResult {
     bucket: plan?.bucket ?? null,
     tier: result.tier,
     valid: result.valid,
+    forced: result.forced,
+    forcedLabel,
+    ticketMarkdown,
     entry: round(plan?.entry, 6),
     sl: round(plan?.sl, 6),
     tp1: round(plan?.tp1, 6),
     tp2: round(plan?.tp2, 6),
+    qty: round(plan?.qty, 8),
+    riskUsdt: round(plan?.riskUsdt, 2),
+    notional: round(plan?.notional, 2),
+    margin: round(plan?.margin, 2),
+    rrTp1: plan && plan.stopPct > 0 ? 1 : null,
+    rrTp2: plan && plan.stopPct > 0 ? 2 : null,
     stopPct: round(plan?.stopPct, 4),
     riskPct: round(plan?.riskPct, 4),
     feeR: round(plan?.feeR, 4),
@@ -229,11 +244,11 @@ function summarizePlan(result: PlanResult): ToolResult {
     warnings
   };
   const head = plan
-    ? `${plan.symbol} ${plan.side === 1 ? 'LONG' : 'SHORT'} ${plan.horizonHours}h | tier ${result.tier} | entry ${plan.entry} SL ${plan.sl} TP1 ${plan.tp1} TP2 ${plan.tp2} | risk ${plan.riskPct.toFixed(2)}% | stop ${plan.stopPct.toFixed(2)}% | feeR ${plan.feeR.toFixed(3)}`
+    ? `${result.forced ? 'FORCED ' : ''}${plan.symbol} ${plan.side === 1 ? 'LONG' : 'SHORT'} ${plan.horizonHours}h | tier ${result.tier} | entry ${plan.entry} SL ${plan.sl} TP1 ${plan.tp1} TP2 ${plan.tp2} | qty ${plan.qty} risk ${plan.riskPct.toFixed(2)}% (${plan.riskUsdt.toFixed(2)} USDT) | stop ${plan.stopPct.toFixed(2)}% | feeR ${plan.feeR.toFixed(3)}`
     : `${data.symbol ?? ''} ${data.hours ?? ''}h | tier ${result.tier} | NO TRADE: ${result.reasons.slice(0, 4).join('; ')}`;
   return {
     ok: result.valid,
-    summary: compact({ head, ...data }),
+    summary: compact(`${forcedLabel}\n${head}\n${ticketMarkdown}\n${JSON.stringify(data)}`, 4500),
     data,
     citations: [
       'price.last',
@@ -330,7 +345,7 @@ export function createAgentTools(deps: ToolDeps): AgentTool[] {
         const pack = await read.factPack.build(symbol);
         const env = await envFor(read, symbol);
         if (side === 0) {
-          const both = [1, -1].map((value) => evaluatePlan({ pack, side: value as 1 | -1, horizonHours: hours, equity: read.equity ?? 4855, env }));
+          const both = [1, -1].map((value) => evaluatePlan({ pack, side: value as 1 | -1, horizonHours: hours, equity: read.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates }));
           const chosen = both.find((result) => result.valid) ?? [...both].sort((a, b) => b.corePass - a.corePass)[0]!;
           if (chosen.valid) return summarizePlan(chosen);
           const summary = summarizePlan(chosen);
@@ -346,7 +361,7 @@ export function createAgentTools(deps: ToolDeps): AgentTool[] {
           }
           return summary;
         }
-        const result = evaluatePlan({ pack, side, horizonHours: hours, equity: read.equity ?? 4855, env });
+        const result = evaluatePlan({ pack, side, horizonHours: hours, equity: read.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates });
         if (result.valid) return summarizePlan(result);
         const summary = summarizePlan(result);
         const advisory = advisoryFromPack(pack, side, hours);
@@ -378,8 +393,8 @@ export function createAgentTools(deps: ToolDeps): AgentTool[] {
         const pack = await read.factPack.build(symbol);
         const env = await envFor(read, symbol);
         const results = side === 0
-          ? [1, -1].map((value) => evaluatePlan({ pack, side: value as 1 | -1, horizonHours: hours, equity: read.equity ?? 4855, env }))
-          : [evaluatePlan({ pack, side: side as 1 | -1, horizonHours: hours, equity: read.equity ?? 4855, env })];
+          ? [1, -1].map((value) => evaluatePlan({ pack, side: value as 1 | -1, horizonHours: hours, equity: read.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates }))
+          : [evaluatePlan({ pack, side: side as 1 | -1, horizonHours: hours, equity: read.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates })];
         const chosen = results.find((result) => result.valid) ?? [...results].sort((a, b) => b.corePass - a.corePass)[0]!;
         if (!chosen.valid) {
           return { ...summarizePlan(chosen), ok: false, warnings: [...(summarizePlan(chosen).warnings ?? []), 'plan không hợp lệ nên AI không được gọi'] };
@@ -553,10 +568,9 @@ export function createAgentTools(deps: ToolDeps): AgentTool[] {
       );
       const tiers: Record<string, number> = { FULL: 0, PROBE: 1, MICRO: 2, NO_TRADE: 3 };
       const items: Array<Record<string, unknown>> = [];
-      // Evaluate a decent first page (the top-8 window used to miss valid
-      // majors that sit behind thin demo-only symbols). If nothing is usable,
-      // keep going to 40 instead of declaring "no trade" too early.
-      const firstPass = Math.min(filtered.length, Math.max(top * 3, 24));
+      // Evaluate a small first page; in relaxed mode the first >=5/7 candidate
+      // already produces a ticket, so a 24-item sweep only adds latency.
+      const firstPass = Math.min(filtered.length, top);
       for (let index = 0; index < filtered.length; index++) {
         if (index >= 40) break;
         if (index >= firstPass && items.some((item) => item.valid === true)) break;
@@ -565,7 +579,7 @@ export function createAgentTools(deps: ToolDeps): AgentTool[] {
           const pack = await read.factPack.build(row.symbol);
           const side = row.side === 'SHORT' ? -1 : 1;
           const env = await envFor(read, row.symbol);
-          const result = evaluatePlan({ pack, side, horizonHours: hours, equity: read.equity ?? 4855, env });
+          const result = evaluatePlan({ pack, side, horizonHours: hours, equity: read.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates });
           const summary = summarizePlan(result);
           const advisory = result.valid ? null : advisoryFromPack(pack, side, hours);
           if (advisory) {
@@ -577,8 +591,10 @@ export function createAgentTools(deps: ToolDeps): AgentTool[] {
             pass: row.pass,
             tier: result.tier,
             valid: result.valid,
+            forced: result.forced,
+            forcedLabel: result.forced ? `FORCED_TICKET ${result.corePass}/${result.gates.length}` : `STRICT_TICKET ${result.corePass}/${result.gates.length}`,
             plan: result.plan
-              ? { entry: round(result.plan.entry, 6), sl: round(result.plan.sl, 6), tp1: round(result.plan.tp1, 6), tp2: round(result.plan.tp2, 6), riskPct: round(result.plan.riskPct, 4), stopPct: round(result.plan.stopPct, 4) }
+              ? { entry: round(result.plan.entry, 6), sl: round(result.plan.sl, 6), tp1: round(result.plan.tp1, 6), tp2: round(result.plan.tp2, 6), qty: round(result.plan.qty, 8), riskPct: round(result.plan.riskPct, 4), riskUsdt: round(result.plan.riskUsdt, 2), stopPct: round(result.plan.stopPct, 4), rrTp1: 1, rrTp2: 2 }
               : null,
             advisory,
             warnings: summary.warnings ?? [],

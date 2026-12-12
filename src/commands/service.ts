@@ -177,8 +177,8 @@ export class CommandService {
     const pack = await this.deps.factPack.build(symbol);
     const env = await this.envFor(symbol);
     const results = [
-      evaluatePlan({ pack, side: 1, horizonHours: hours, equity: this.deps.equity ?? 4855, env }),
-      evaluatePlan({ pack, side: -1, horizonHours: hours, equity: this.deps.equity ?? 4855, env })
+      evaluatePlan({ pack, side: 1, horizonHours: hours, equity: this.deps.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates }),
+      evaluatePlan({ pack, side: -1, horizonHours: hours, equity: this.deps.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates })
     ];
     const valid = results.find((result) => result.valid);
     const chosen = valid ?? [...results].sort((a, b) => b.corePass - a.corePass)[0]!;
@@ -203,26 +203,31 @@ export class CommandService {
     const env = await this.envFor(symbol);
     let result: PlanResult;
     if (side !== 0) {
-      result = evaluatePlan({ pack, side, horizonHours: hours, equity: this.deps.equity ?? 4855, env, playbook, allowBounce: config.bounceEnabled });
+      result = evaluatePlan({ pack, side, horizonHours: hours, equity: this.deps.equity ?? 4855, env, playbook, allowBounce: config.bounceEnabled, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates });
     } else {
-      const both = [1, -1].map((s) => evaluatePlan({ pack, side: s as 1 | -1, horizonHours: hours, equity: this.deps.equity ?? 4855, env, playbook, allowBounce: config.bounceEnabled }));
+      const both = [1, -1].map((s) => evaluatePlan({ pack, side: s as 1 | -1, horizonHours: hours, equity: this.deps.equity ?? 4855, env, playbook, allowBounce: config.bounceEnabled, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates }));
       result = both.find((item) => item.valid) ?? both.sort((a, b) => b.corePass - a.corePass)[0]!;
     }
     if (!result.valid || !result.plan) {
       return { ok: false, code: 'NO_TRADE', reply: planLine(result), data: { gates: result.gates, reasons: result.reasons } };
     }
     // A plan is not enterable until AI has reviewed it (P4-07 requiresConfirm).
+    // In relaxed trader mode a VETO/unavailable review is advisory: the ticket
+    // is code-built and the user explicitly asked for a trade.
     let aiVerdict: string | undefined;
     if (this.deps.aiReview) {
       const review = await this.deps.aiReview(pack, result);
       aiVerdict = review.decision.verdict;
       if (review.decision.verdict !== 'ENTER') {
-        return {
-          ok: false,
-          code: 'AI_NOT_APPROVED',
-          reply: `AI ${review.decision.verdict}: ${review.decision.reasons.slice(0, 3).join('; ')}`,
-          data: { gates: result.gates, reasons: review.decision.reasons, ai: review.decision }
-        };
+        if (!config.relaxedTrades) {
+          return {
+            ok: false,
+            code: 'AI_NOT_APPROVED',
+            reply: `AI ${review.decision.verdict}: ${review.decision.reasons.slice(0, 3).join('; ')}`,
+            data: { gates: result.gates, reasons: review.decision.reasons, ai: review.decision }
+          };
+        }
+        aiVerdict = `${review.decision.verdict}+ADVISORY`;
       }
     }
     const stored = this.deps.plans.create(result.plan, 5 * 60_000, true);

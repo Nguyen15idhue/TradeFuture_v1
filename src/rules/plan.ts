@@ -61,6 +61,13 @@ export interface PlanRequest {
   playbook?: 'TREND' | 'BOUNCE_RECLAIM';
   /** Test/ops override: allow bounce even when the rule flag is off. */
   allowBounce?: boolean;
+  /**
+   * Relaxed trader mode: a candidate with >= relaxedMinGates passing gates gets
+   * a concrete ticket even when hard gates/scenario fail. Risk is floored to
+   * RULES.risk.minPct and every failed gate stays in the reason list.
+   */
+  relaxed?: boolean;
+  relaxedMinGates?: number;
 }
 
 export interface TradePlan {
@@ -93,6 +100,8 @@ export interface TradePlan {
   tp1Ratio: number;
   /** H-06: funding cost over the hold, expressed in R. */
   fundingCostR: number;
+  /** Relaxed mode ticket: entry/SL/TP are usable, but the failed gates are advisory. */
+  forced?: boolean;
 }
 
 export interface PlanResult {
@@ -110,6 +119,8 @@ export interface PlanResult {
   softFails: GateFailure[];
   hardFails: GateFailure[];
   horizonSuggestion: { hours: number; bucket: HorizonBucket } | null;
+  /** Relaxed mode returned a ticket despite failed gates. */
+  forced: boolean;
 }
 
 export type PlanTier = 'FULL' | 'PROBE' | 'MICRO' | 'NO_TRADE';
@@ -140,6 +151,7 @@ const noTrade = (reasons: string[], extra: Partial<PlanResult> = {}): PlanResult
   softFails: [],
   hardFails: [],
   horizonSuggestion: null,
+  forced: false,
   ...extra
 });
 
@@ -300,7 +312,6 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
   // The 2h probe cap stays separate: H-03 already caps PROBE at 0.5%, so applying
   // the 0.25% 2h cap to every PROBE would shrink size twice.
   const probe2h = bucket === '2h' || env?.probeOnly === true;
-  const probe = probe2h || tier !== 'FULL';
   let riskPct = risk.riskPct;
   if (probe2h) {
     if (bucket === '2h' && (request.probeCountToday ?? 0) >= RULES.probe2h.maxPerDay) {
@@ -327,15 +338,43 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
 
   const tp1 = roundPrice(entry + side * stopDist, tick);
   const tp2 = roundPrice(entry + side * 2 * stopDist, tick);
-  const riskUsdt = (equity * riskPct) / 100;
+  let riskUsdt = (equity * riskPct) / 100;
   let qty = roundDown(riskUsdt / stopDist, step);
   if (!(qty > 0) && step === 0) qty = riskUsdt / stopDist;
-  const notional = qty * entry;
-  const margin = notional / RULES.risk.leverage;
+  let notional = qty * entry;
+  let margin = notional / RULES.risk.leverage;
   const minQty = pack.contract?.minQty ?? 0;
   const minNotional = pack.contract?.minNotional ?? 0;
   const notionalCap = (equity * RULES.risk.notionalCapPct) / 100;
   const marginCap = (equity * RULES.risk.marginCapPct) / 100;
+  const relaxedMin = Math.max(1, Math.min(7, request.relaxedMinGates ?? 5));
+  const relaxedEligible = Boolean(request.relaxed) && corePass >= relaxedMin && pack.contract !== null;
+
+  // Relaxed trader mode: a >=5/7 candidate always gets a ticket. The risk floor
+  // and minimum order size are code-owned; every failed gate stays visible.
+  if (relaxedEligible) {
+    if (riskPct < RULES.risk.minPct) {
+      riskPct = RULES.risk.minPct;
+      reasons.push(`FORCED_RISK_FLOOR: ${riskPct.toFixed(2)}%`);
+    }
+    // The strict "below floor" line is superseded by the forced floor; keep
+    // the ticket's risk unambiguous for the AI/user.
+    scenario.reasons = scenario.reasons.filter((reason) => !reason.startsWith('risk sau điều chỉnh'));
+    riskUsdt = (equity * riskPct) / 100;
+    qty = roundDown(riskUsdt / stopDist, step);
+    if (!(qty > 0) && step === 0) qty = riskUsdt / stopDist;
+    const neededQty = Math.max(minQty, minNotional > 0 ? minNotional / entry : 0);
+    if (neededQty > qty) {
+      qty = step > 0 ? Math.ceil(neededQty / step) * step : neededQty;
+      qty = Number(qty.toFixed(10));
+      riskUsdt = qty * stopDist;
+      riskPct = (riskUsdt / equity) * 100;
+      reasons.push(`FORCED_MIN_SIZE: qty ${qty} (minQty/minNotional)`);
+    }
+    notional = qty * entry;
+    margin = notional / RULES.risk.leverage;
+    reasons.push(`FORCED_MODE: ${corePass}/${coreGates.length} cổng đạt; gate fail chỉ là cảnh báo`);
+  }
 
   for (const gate of gates) if (!gate.pass) reasons.push(`${gate.id}: ${gate.reason ?? 'fail'}`);
   reasons.push(...scenario.reasons, ...risk.reasons);
@@ -345,15 +384,23 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
   if (margin > marginCap) reasons.push(`margin ${margin.toFixed(0)} > cap ${marginCap.toFixed(0)}`);
   if (!pack.contract) reasons.push('thiếu contract metadata');
 
-  const hardBlocked = hardFails.length > 0 || scenario.blocked || riskPct <= 0 || pack.contract === null
+  const strictBlocked = hardFails.length > 0 || scenario.blocked || riskPct <= 0 || pack.contract === null
     || qty < minQty || notional < minNotional || notional > notionalCap || margin > marginCap;
-  const resultTier: PlanTier = hardBlocked ? 'NO_TRADE' : tier;
-  const valid = resultTier !== 'NO_TRADE';
+  const forced = relaxedEligible && qty > 0 && qty >= minQty && notional >= minNotional;
+  if (forced && (notional > notionalCap || margin > marginCap || riskPct > RULES.risk.maxPct)) {
+    reasons.push(`FORCED_CAP_WARNING: risk ${riskPct.toFixed(2)}% / notional ${notional.toFixed(0)} vượt cap mềm`);
+  }
+  const hardBlocked = forced ? false : strictBlocked;
+  const resultTier: PlanTier = forced
+    ? (corePass >= 7 ? 'FULL' : corePass >= 6 ? 'PROBE' : 'MICRO')
+    : (hardBlocked ? 'NO_TRADE' : tier);
+  const valid = forced || resultTier !== 'NO_TRADE';
+  const probe = probe2h || resultTier !== 'FULL';
   const reachFail = gates.find((gate) => gate.id === 'reach' && !gate.pass);
   const horizonSuggestion = reachFail ? suggestHorizon(pack.class, stopPct, request.horizonHours) : null;
 
   // A failed evaluation must never hand callers a usable ticket.
-  if (!valid) return { valid, plan: null, gates, corePass, scenario, risk, reasons, probe, env, tier: resultTier, softFails, hardFails, horizonSuggestion };
+  if (!valid) return { valid, plan: null, gates, corePass, scenario, risk, reasons, probe, env, tier: resultTier, softFails, hardFails, horizonSuggestion, forced };
 
   const plan: TradePlan = {
     symbol: pack.symbol,
@@ -383,10 +430,11 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     horizonHours: request.horizonHours,
     playbook: request.playbook ?? 'TREND',
     tp1Ratio: 0.4,
-    fundingCostR
+    fundingCostR,
+    forced
   };
 
-  return { valid, plan, gates, corePass, scenario, risk, reasons, probe, env, tier: resultTier, softFails, hardFails, horizonSuggestion };
+  return { valid, plan, gates, corePass, scenario, risk, reasons, probe, env, tier: resultTier, softFails, hardFails, horizonSuggestion, forced };
 }
 
 /**
@@ -505,7 +553,7 @@ function evaluateBouncePlan(request: PlanRequest): PlanResult {
   const reachFail = gates.find((gate) => gate.id === 'reach' && !gate.pass);
   const horizonSuggestion = reachFail ? suggestHorizon(pack.class, stopPct, hours) : null;
   if (!valid) {
-    return { valid: false, plan: null, gates, corePass, scenario, risk, reasons, probe: false, env, tier, softFails: [], hardFails, horizonSuggestion };
+    return { valid: false, plan: null, gates, corePass, scenario, risk, reasons, probe: false, env, tier, softFails: [], hardFails, horizonSuggestion, forced: false };
   }
 
   const plan: TradePlan = {
@@ -538,7 +586,7 @@ function evaluateBouncePlan(request: PlanRequest): PlanResult {
     tp1Ratio: bounce.tp1Ratio,
     fundingCostR
   };
-  return { valid, plan, gates, corePass, scenario, risk, reasons, probe: false, env, tier, softFails: [], hardFails, horizonSuggestion };
+  return { valid, plan, gates, corePass, scenario, risk, reasons, probe: false, env, tier, softFails: [], hardFails, horizonSuggestion, forced: false };
 }
 
 export { clamp };

@@ -143,8 +143,8 @@ export class AskService {
     const pack = await this.deps.factPack.build(symbol);
     const env = await this.envFor(symbol);
     const results = [
-      evaluatePlan({ pack, side: 1, horizonHours: hours, equity: this.deps.equity ?? 4855, env }),
-      evaluatePlan({ pack, side: -1, horizonHours: hours, equity: this.deps.equity ?? 4855, env })
+      evaluatePlan({ pack, side: 1, horizonHours: hours, equity: this.deps.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates }),
+      evaluatePlan({ pack, side: -1, horizonHours: hours, equity: this.deps.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates })
     ];
     const valid = results.find((result) => result.valid);
     const chosen = valid ?? [...results].sort((a, b) => b.corePass - a.corePass)[0]!;
@@ -232,7 +232,7 @@ export class AskService {
       }
       if (!pack.context.session.tradfiOpen) tradfiClosed = true;
       const side = row.side === 'SHORT' ? -1 : 1;
-      const result = evaluatePlan({ pack, side, horizonHours: hours, equity: this.deps.equity ?? 4855 });
+      const result = evaluatePlan({ pack, side, horizonHours: hours, equity: this.deps.equity ?? 4855, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates });
       if (result.tier === 'NO_TRADE') continue;
       const review = await this.deps.aiReview(pack, result);
       if (review.decision.reasons.some((reason) => reason.toLowerCase().includes('ai unavailable'))) {
@@ -294,8 +294,8 @@ export class AskService {
     if (symbol) {
       const pack = await this.deps.factPack.build(symbol);
       const results = [
-        evaluatePlan({ pack, side: 1, horizonHours: hours, equity: this.deps.equity ?? 4855 }),
-        evaluatePlan({ pack, side: -1, horizonHours: hours, equity: this.deps.equity ?? 4855 })
+        evaluatePlan({ pack, side: 1, horizonHours: hours, equity: this.deps.equity ?? 4855, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates }),
+        evaluatePlan({ pack, side: -1, horizonHours: hours, equity: this.deps.equity ?? 4855, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates })
       ];
       const chosen = results.find((result) => result.valid) ?? [...results].sort((a, b) => b.corePass - a.corePass)[0]!;
       const soft = chosen.softFails.map((gate) => `${gate.id}: ${gate.reason ?? 'fail'}`);

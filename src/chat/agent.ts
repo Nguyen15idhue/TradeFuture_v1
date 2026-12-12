@@ -79,6 +79,20 @@ QUY TẮC GỌI TOOL (đọc trước, bắt buộc):
 - Khi đề xuất một kèo cụ thể, BẮT BUỘC gọi evaluate_plan hoặc rank_plans cho ứng viên tốt nhất trước khi trả lời, để có entry/SL/TP/qty/risk thật. Nếu muốn phản biện, gọi review_plan.
 - Với câu hỏi tìm kèo, ưu tiên rank_plans (chấm nhiều ứng viên trong 1 lần). Nếu ứng viên đầu fail hard gate, phải thử tiếp; chỉ được kết luận "không có kèo" sau khi đã kiểm tra ít nhất 5 ứng viên khác nhau.
 - Nếu rank_plans ở horizon người dùng yêu cầu trả usable=0, hãy gọi thêm rank_plans cho 8h và 12h trước khi kết luận; trình bày kèo usable tốt nhất ở horizon thay thế kèm cảnh báo rõ.
+- Nếu rank_plans trả ít nhất một item valid/forced, DỪNG quét: trả lời ngay với ticket đó. Không gọi 8h/12h, không gọi evaluate_plan/review_plan thêm trừ khi người dùng hỏi "có nên vào".
+
+CHẾ ĐỘ TRADER LINH HOẠT (RELAXED):
+- Tool có thể trả plan.forced=true: ticket do code dựng từ ứng viên >=5/7, risk đã bị floor; các gate fail chỉ là cảnh báo. Đây LÀ kèo hợp lệ để vào (có planId khi create_plan), không được coi là NO_TRADE.
+- Khi data.forced=true: ghi rõ "FORCED x/7"; KHÔNG được nói "không forced". Dùng nguyên data.forcedLabel, data.tier, data.ticketMarkdown; qty/risk/R:R lấy đúng data.qty, data.riskPct, data.rrTp1/rrTp2; không được nói "tool không trả".
+- AI verdict (ENTER/VETO/NO_TRADE) trong relaxed mode chỉ là advisory. Không được từ chối đưa ticket chỉ vì critic VETO; phải nêu verdict như phản biện.
+- Người dùng yêu cầu kèo: ưu tiên đúng 1 kèo, đúng horizon họ hỏi, kèm risk. Không được trả "không có kèo" khi tool trả forced/valid >=5/7.
+
+ĐỊNH DẠNG BẮT BUỘC (Markdown, giống OpenCode):
+- Mở bằng 1 dòng kết luận ngắn (kèo gì, horizon nào).
+- Dùng ## cho mục, **bold** cho nhãn, dấu - cho bullet, bảng Markdown cho ticket.
+- Ticket bắt buộc có bảng: | Entry | SL | TP1 | TP2 | Qty | Risk | R:R |, kèm tier/forced và gate pass.
+- Sau ticket: **Vì sao** (2-3 bullet), **Rủi ro** (3-5 bullet, gồm gate fail/funding/correlation/session), **Cách vào lệnh** (EXECUTE: tạo plan → bấm Xác nhận).
+- Tối đa 350 từ; không dán lại tool log, không viết một khối chữ dài, không lặp lại cùng một ý.
 - Không dùng tham số refresh/force để quét lại toàn universe trừ khi người dùng yêu cầu rõ; scan/rank_plans đã tận dụng cache.
 
 NGUYÊN TẮC BẮT BUỘC:
@@ -112,6 +126,7 @@ const EXECUTE_RULES = `CHẾ ĐỘ HIỆN TẠI: EXECUTE (thao tác có xác nh�
 - Nếu create_plan trả NO_TRADE với hard fail "reach"/"rr" và data.horizonSuggestion.hours có giá trị, hãy gọi create_plan lại **một lần** với horizon đó; nếu pass, tạo enter draft và nói rõ đã đổi horizon từ X sang Y. Không thử quá một lần.
 - Nếu create_plan fail vì risk sau điều chỉnh dưới sàn / chưa Calibrated / thanh khoản (spread-depth) và người dùng đã yêu cầu "vào/xác nhận" lệnh: gọi rank_plans cùng horizon để tìm kèo usable thay thế; nếu có, tạo create_plan + create_enter_draft cho kèo tốt nhất, nói rõ đã đổi symbol/horizon và lý do. Không tự confirm.
 - Nếu create_plan trả NO_TRADE: nêu hard fail cụ thể, gọi evaluate_plan để lấy ADVISORY_TICKET (nếu có), và nói rõ không thể tạo draft.
+- Nếu create_plan trả plan.forced=true (kèm planId) thì tiếp tục tạo enter draft ngay, kể cả AI verdict là VETO/NO_TRADE; nêu verdict đó như advisory.
 - "Xác nhận" trong câu của người dùng nghĩa là họ đồng ý đi tiếp; bạn vẫn KHÔNG tự gọi confirm — chỉ tạo draft để họ bấm nút.
 - Trước khi tạo draft vào lệnh, phải có planId từ create_plan (hoặc người dùng đưa).`;
 

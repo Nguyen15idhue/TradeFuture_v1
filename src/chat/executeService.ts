@@ -65,9 +65,9 @@ export class ExecuteService {
     const env = await this.envFor(symbol);
     let result: PlanResult;
     if (side !== 0) {
-      result = evaluatePlan({ pack, side, horizonHours: hours, equity: this.deps.equity ?? 4855, env, playbook, allowBounce: config.bounceEnabled });
+      result = evaluatePlan({ pack, side, horizonHours: hours, equity: this.deps.equity ?? 4855, env, playbook, allowBounce: config.bounceEnabled, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates });
     } else {
-      const both = [1, -1].map((s) => evaluatePlan({ pack, side: s as 1 | -1, horizonHours: hours, equity: this.deps.equity ?? 4855, env, playbook, allowBounce: config.bounceEnabled }));
+      const both = [1, -1].map((s) => evaluatePlan({ pack, side: s as 1 | -1, horizonHours: hours, equity: this.deps.equity ?? 4855, env, playbook, allowBounce: config.bounceEnabled, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates }));
       result = both.find((item) => item.valid) ?? both.sort((a, b) => b.corePass - a.corePass)[0]!;
     }
     if (!result.valid || !result.plan) {
@@ -89,12 +89,15 @@ export class ExecuteService {
       const review = await this.deps.aiReview(pack, result);
       aiVerdict = review.decision.verdict;
       if (review.decision.verdict !== 'ENTER') {
-        return {
-          ok: false,
-          code: 'AI_NOT_APPROVED',
-          reply: `AI ${review.decision.verdict}: ${review.decision.reasons.slice(0, 3).join('; ')}`,
-          data: { tier: result.tier, gates: result.gates, reasons: review.decision.reasons, ai: review.decision }
-        };
+        if (!config.relaxedTrades) {
+          return {
+            ok: false,
+            code: 'AI_NOT_APPROVED',
+            reply: `AI ${review.decision.verdict}: ${review.decision.reasons.slice(0, 3).join('; ')}`,
+            data: { tier: result.tier, gates: result.gates, reasons: review.decision.reasons, ai: review.decision }
+          };
+        }
+        aiVerdict = `${review.decision.verdict}+ADVISORY`;
       }
     }
     const stored = this.deps.plans.create(result.plan, 5 * 60_000, true);
