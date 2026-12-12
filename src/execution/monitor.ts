@@ -862,6 +862,9 @@ export class Monitor {
         try { await this.deps.client.cancelAlgo(stored.plan.symbol, algo.algoId); } catch { /* ignore */ }
       }
     } catch { /* best effort; next tick's orphan sweep will retry */ }
+    await this.deps.plans.cancel(stored.id, reason).catch((error: unknown) => {
+      logger.warn('plan_cancel_persist_failed', { planId: stored.id, error });
+    });
     stored.status = 'CANCELLED';
     stored.result = reason;
     await recordTradeClosed({
