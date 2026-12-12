@@ -108,7 +108,7 @@ export function createHttpProvider(options: HttpProviderOptions): AiProvider {
             body: JSON.stringify({
               model: request.model,
               temperature: 0.1,
-              max_tokens: 900,
+              max_tokens: config.ai.maxTokens,
               messages: [
                 { role: 'system', content: request.system },
                 { role: 'user', content: request.user }

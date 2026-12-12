@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { AgentService } from '../src/chat/agent.js';
+import type { AiProvider, AiResponse } from '../src/ai/provider.js';
+
+const provider = (text: string): AiProvider => ({
+  name: 'test',
+  async complete(): Promise<AiResponse> {
+    return { text, model: 'test', latencyMs: 0, tokensIn: 0, tokensOut: 0 };
+  }
+});
+
+const run = (text: string) => new AgentService({
+  provider: provider(text),
+  model: 'test',
+  askTools: [],
+  executeTools: [],
+  timeoutMs: 1_000,
+  maxSteps: 1
+}).run({ mode: 'ask', message: 'test', history: [] });
+
+test('valid JSON answer is unwrapped', async () => {
+  const text = JSON.stringify({ thought: 'x', answer: '## Kèo\n\n| Entry | SL |\n|---|---|\n| 1 | 2 |' });
+  const result = await run(text);
+  assert.match(result.answer, /^## Kèo/);
+  assert.match(result.answer, /\| Entry \| SL \|/);
+  assert.equal(result.answer.includes('{"thought"'), false);
+});
+
+test('plain Markdown final answer is passed through', async () => {
+  const text = '## Kèo\n\n**MUUSDT LONG**\n\n- Entry: 1\n- SL: 2';
+  const result = await run(text);
+  assert.match(result.answer, /^## Kèo/);
+  assert.match(result.answer, /\*\*MUUSDT LONG\*\*/);
+});
+
+test('truncated JSON answer is salvaged instead of showing the raw object', async () => {
+  const text = '{"thought":"x","answer":"**Kèo tốt nhất 4h: MUUSDT LONG**\\n\\n## Ticket\\n| Entry | SL |\\n|---|---|\\n| 1 | 2 |\\n\\n## Vì sao\\n- lý do';
+  const result = await run(text);
+  assert.match(result.answer, /Kèo tốt nhất 4h/);
+  assert.match(result.answer, /## Ticket/);
+  assert.equal(result.answer.startsWith('{"thought"'), false);
+  assert.ok(result.answer.includes('\n'));
+});
+
+test('literal newlines inside a JSON string are repaired', async () => {
+  const text = '{"thought":"x","answer":"line1\nline2"}';
+  const result = await run(text);
+  assert.equal(result.answer, 'line1\nline2');
+});

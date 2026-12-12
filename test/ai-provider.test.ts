@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHttpProvider, describeFetchError } from '../src/ai/provider.js';
+import { config } from '../src/config.js';
 
 test('AI connection failure keeps the undici cause instead of a bare "fetch failed"', async () => {
   const provider = createHttpProvider({
@@ -94,4 +95,24 @@ test('connection refused is deterministic and not retried', async () => {
     /ECONNREFUSED/
   );
   assert.equal(calls, 1);
+});
+
+test('provider sends enough max_tokens for a full ticket (not 900)', async () => {
+  let body: Record<string, unknown> = {};
+  const provider = createHttpProvider({
+    baseUrl: 'http://ai.local/v1',
+    apiKey: 'test',
+    model: 'test-model',
+    fetchImpl: async (_url, init) => {
+      body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: 'ok' } }],
+        usage: { prompt_tokens: 1, completion_tokens: 1 }
+      }), { status: 200 });
+    }
+  });
+
+  await provider.complete({ system: 's', user: 'u', model: 'm', timeoutMs: 1_000 });
+  assert.equal(body.max_tokens, config.ai.maxTokens);
+  assert.ok(Number(body.max_tokens) >= 2_000);
 });

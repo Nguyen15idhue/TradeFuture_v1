@@ -62,10 +62,10 @@ interface Decision {
   citations?: string[];
 }
 
-const JSON_INSTRUCTION = `Mỗi lượt, trả về DUY NHẤT một object JSON hợp lệ, không markdown, theo một trong hai dạng:
-1) Gọi tool: {"thought":"lý do ngắn","tool":"<tên tool>","args":{...}}
-2) Trả lời cuối: {"thought":"lý do ngắn","answer":"câu trả lời đầy đủ","citations":["..."]}
-Không được trộn cả hai. Không được bịa tên tool hoặc tham số ngoài schema.`;
+const JSON_INSTRUCTION = `Mỗi lượt:
+- Nếu cần gọi tool: trả DUY NHẤT một object JSON hợp lệ, không markdown: {"thought":"lý do ngắn","tool":"<tên tool>","args":{...}}.
+- Nếu trả lời cuối: trả Markdown TRỰC TIẾP, KHÔNG bọc trong JSON, KHÔNG dùng code fence; bắt đầu ngay bằng nội dung.
+Không được trộn tool và câu trả lời cuối. Không được bịa tên tool hoặc tham số ngoài schema.`;
 
 const SYSTEM_BASE = `Bạn là agent của Market Copilot — hệ thống hỗ trợ quyết định giao dịch futures USD-M.
 Bạn suy luận bằng dữ liệu thật lấy từ tool, không dựa vào trí nhớ hay kiến thức chung về giá.
@@ -79,7 +79,11 @@ QUY TẮC GỌI TOOL (đọc trước, bắt buộc):
 - Khi đề xuất một kèo cụ thể, BẮT BUỘC gọi evaluate_plan hoặc rank_plans cho ứng viên tốt nhất trước khi trả lời, để có entry/SL/TP/qty/risk thật. Nếu muốn phản biện, gọi review_plan.
 - Với câu hỏi tìm kèo, ưu tiên rank_plans (chấm nhiều ứng viên trong 1 lần). Nếu ứng viên đầu fail hard gate, phải thử tiếp; chỉ được kết luận "không có kèo" sau khi đã kiểm tra ít nhất 5 ứng viên khác nhau.
 - Nếu rank_plans ở horizon người dùng yêu cầu trả usable=0, hãy gọi thêm rank_plans cho 8h và 12h trước khi kết luận; trình bày kèo usable tốt nhất ở horizon thay thế kèm cảnh báo rõ.
-- Nếu rank_plans trả ít nhất một item valid/forced, DỪNG quét: trả lời ngay với ticket đó. Không gọi 8h/12h, không gọi evaluate_plan/review_plan thêm trừ khi người dùng hỏi "có nên vào".
+- Nếu rank_plans ở horizon yêu cầu trả ticket >=6/7: DỪNG quét, trả lời ngay.
+- Nếu ticket tốt nhất ở horizon yêu cầu chỉ 5/7 (forced): được gọi thêm rank_plans horizon 8h MỘT lần để so sánh; trình bày cả hai, nói rõ horizon và vì sao chọn. Không được nói "duy nhất usable" mà bỏ qua các lệnh 6/7 người dùng đang thấy.
+- Trang Quét mặc định 8h. Câu hỏi 4h không được so sánh trực tiếp pass 8h với ticket 4h; phải nêu rõ "trang Quét đang 8h, câu hỏi 4h".
+- Phân biệt pass quét (x/7) và gate plan (x/9); nêu cả hai, không gọi 6/9 là 6/7.
+- TradFi ngoài giờ: ưu tiên crypto; nếu chọn TradFi phải nói rõ không vào được ngay và đưa alternative crypto.
 
 CHẾ ĐỘ TRADER LINH HOẠT (RELAXED):
 - Tool có thể trả plan.forced=true: ticket do code dựng từ ứng viên >=5/7, risk đã bị floor; các gate fail chỉ là cảnh báo. Đây LÀ kèo hợp lệ để vào (có planId khi create_plan), không được coi là NO_TRADE.
@@ -158,17 +162,74 @@ const renderToolResults = (results: Array<{ name: string; args: Record<string, u
   ].filter(Boolean).join('\n')).join('\n\n');
 };
 
-function extractJson(text: string): unknown {
-  try {
-    return parseJson(text);
-  } catch {
-    const start = text.indexOf('{');
-    const end = text.lastIndexOf('}');
-    if (start >= 0 && end > start) {
-      try { return JSON.parse(text.slice(start, end + 1)); } catch { return null; }
+function repairJson(text: string): string {
+  let out = '';
+  let inString = false;
+  let escaped = false;
+  for (const char of text) {
+    if (inString) {
+      if (escaped) { out += char; escaped = false; continue; }
+      if (char === '\\') { out += char; escaped = true; continue; }
+      if (char === '"') { out += char; inString = false; continue; }
+      // A literal control character inside a JSON string makes the whole
+      // object invalid. Escape it instead of losing the answer.
+      if (char === '\n') { out += '\\n'; continue; }
+      if (char === '\r') { out += '\\r'; continue; }
+      if (char === '\t') { out += '\\t'; continue; }
+      out += char;
+      continue;
     }
-    return null;
+    if (char === '"') inString = true;
+    out += char;
   }
+  return out.replace(/,\s*([}\]])/g, '$1');
+}
+
+function extractJson(text: string): unknown {
+  const trimmed = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/i, '').trim();
+  const candidates = [trimmed];
+  const start = trimmed.indexOf('{');
+  const end = trimmed.lastIndexOf('}');
+  if (start >= 0 && end > start) candidates.push(trimmed.slice(start, end + 1));
+  for (const candidate of candidates) {
+    try { return parseJson(candidate); } catch { /* try repaired */ }
+    try { return JSON.parse(repairJson(candidate)); } catch { /* next candidate */ }
+  }
+  return null;
+}
+
+/**
+ * The model sometimes wraps a long Markdown answer in JSON and hits max_tokens,
+ * leaving an unterminated string. Extract the answer body so the UI shows the
+ * ticket instead of the raw `{"thought":...}` object.
+ */
+function extractAnswerFallback(text: string): string | null {
+  const marker = text.indexOf('"answer"');
+  if (marker < 0) return null;
+  const colon = text.indexOf(':', marker);
+  if (colon < 0) return null;
+  let rest = text.slice(colon + 1).trimStart();
+  if (!rest.startsWith('"')) return null;
+  rest = rest.slice(1);
+  let out = '';
+  let escaped = false;
+  for (let index = 0; index < rest.length; index += 1) {
+    const char = rest[index]!;
+    if (escaped) {
+      if (char === 'n') out += '\n';
+      else if (char === 'r') out += '\r';
+      else if (char === 't') out += '\t';
+      else if (char === '"') out += '"';
+      else if (char === '\\') out += '\\';
+      else out += char;
+      escaped = false;
+      continue;
+    }
+    if (char === '\\') { escaped = true; continue; }
+    if (char === '"') break;
+    out += char;
+  }
+  return out.trim() || null;
 }
 
 function toDecision(value: unknown): Decision | null {
@@ -248,8 +309,9 @@ export class AgentService {
 
       const decision = toDecision(extractJson(raw));
       if (!decision) {
-        // Model ignored the protocol: treat its text as the answer rather than looping forever.
-        const answer = raw.trim();
+        // Model ignored the protocol: treat its text as the answer rather than
+        // looping forever. If it wrapped the answer in broken JSON, salvage it.
+        const answer = (extractAnswerFallback(raw) ?? raw).trim();
         if (!answer) throw new Error('AI_EMPTY');
         input.emit?.({ type: 'answer', text: answer, citations: [], ts: Date.now() });
         return { answer, citations: [], toolCalls: usedTools.length, usedTools, draft, planId, data: lastData };
