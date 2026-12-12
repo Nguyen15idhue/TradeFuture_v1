@@ -38,7 +38,8 @@
     "test:coverage": "node --import tsx --test --experimental-test-coverage \"test/**/*.test.ts\"",
     "test:web": "npm --workspace web run test",
     "test:chat100": "node scripts/chat-100.mjs",
-    "ai:shim": "node scripts/ai-shim.mjs"
+    "ai:shim": "node scripts/ai-shim.mjs",
+    "test:horizon": "tsx scripts/horizon-matrix.mjs"
   },
   "dependencies": {
     "@fastify/compress": "^9.3.1",

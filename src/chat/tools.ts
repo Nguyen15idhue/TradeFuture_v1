@@ -218,6 +218,9 @@ function summarizePlan(result: PlanResult): ToolResult {
     tier: result.tier,
     valid: result.valid,
     forced: result.forced,
+    horizonAdjustedFrom: plan?.horizonAdjustedFrom ?? null,
+    horizonHours: plan?.horizonHours ?? null,
+    timeStopHours: plan ? Math.max(0, (plan.timeStop - Date.now()) / 3_600_000) : null,
     forcedLabel,
     ticketMarkdown,
     entry: round(plan?.entry, 6),
@@ -243,8 +246,9 @@ function summarizePlan(result: PlanResult): ToolResult {
     reasons: result.reasons.slice(0, 8),
     warnings
   };
+  const adjustedLabel = plan?.horizonAdjustedFrom ? `ADJUSTED ${plan.horizonAdjustedFrom}h→${plan.horizonHours}h | ` : '';
   const head = plan
-    ? `${result.forced ? 'FORCED ' : ''}${plan.symbol} ${plan.side === 1 ? 'LONG' : 'SHORT'} ${plan.horizonHours}h | tier ${result.tier} | entry ${plan.entry} SL ${plan.sl} TP1 ${plan.tp1} TP2 ${plan.tp2} | qty ${plan.qty} risk ${plan.riskPct.toFixed(2)}% (${plan.riskUsdt.toFixed(2)} USDT) | stop ${plan.stopPct.toFixed(2)}% | feeR ${plan.feeR.toFixed(3)}`
+    ? `${result.forced ? 'FORCED ' : ''}${adjustedLabel}${plan.symbol} ${plan.side === 1 ? 'LONG' : 'SHORT'} ${plan.horizonHours}h | tier ${result.tier} | entry ${plan.entry} SL ${plan.sl} TP1 ${plan.tp1} TP2 ${plan.tp2} | qty ${plan.qty} risk ${plan.riskPct.toFixed(2)}% (${plan.riskUsdt.toFixed(2)} USDT) | stop ${plan.stopPct.toFixed(2)}% | feeR ${plan.feeR.toFixed(3)}`
     : `${data.symbol ?? ''} ${data.hours ?? ''}h | tier ${result.tier} | NO TRADE: ${result.reasons.slice(0, 4).join('; ')}`;
   return {
     ok: result.valid,
@@ -592,6 +596,9 @@ export function createAgentTools(deps: ToolDeps): AgentTool[] {
             tier: result.tier,
             valid: result.valid,
             forced: result.forced,
+            requestedHours: hours,
+            planHours: result.plan?.horizonHours ?? null,
+            horizonAdjustedFrom: result.plan?.horizonAdjustedFrom ?? null,
             forcedLabel: result.forced ? `FORCED_TICKET ${result.corePass}/${result.gates.length}` : `STRICT_TICKET ${result.corePass}/${result.gates.length}`,
             plan: result.plan
               ? { entry: round(result.plan.entry, 6), sl: round(result.plan.sl, 6), tp1: round(result.plan.tp1, 6), tp2: round(result.plan.tp2, 6), qty: round(result.plan.qty, 8), riskPct: round(result.plan.riskPct, 4), riskUsdt: round(result.plan.riskUsdt, 2), stopPct: round(result.plan.stopPct, 4), rrTp1: 1, rrTp2: 2 }

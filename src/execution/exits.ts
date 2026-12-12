@@ -38,9 +38,12 @@ export function isBetterSl(plan: TradePlan, currentSl: number, nextSl: number, a
   return plan.side === 1 ? nextSl > currentSl + epsilon : nextSl < currentSl - epsilon;
 }
 
-/** P-04: bounce checkpoint = ~25% horizon (4h→1h, 8h→2h, 12h→3h); trend stays 3h. */
+/** P-04: checkpoint = ~25% horizon, minimum 3h for TREND; never past the time stop. */
 export function checkpointHours(plan: TradePlan): number {
-  return plan.playbook === 'BOUNCE_RECLAIM' ? Math.max(1, plan.horizonHours * 0.25) : 3;
+  const base = plan.playbook === 'BOUNCE_RECLAIM'
+    ? Math.max(1, plan.horizonHours * 0.25)
+    : Math.max(3, plan.horizonHours * 0.25);
+  return Math.min(plan.horizonHours, base);
 }
 
 /** P-04: only take half when R >= 0 and no closed-bar confirmation. */

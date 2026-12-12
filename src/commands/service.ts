@@ -70,7 +70,8 @@ const sideFrom = (value: string | undefined): 1 | -1 | 0 => {
 const planLine = (result: PlanResult): string => {
   if (!result.valid || !result.plan) return `NO_TRADE: ${result.reasons.slice(0, 4).join('; ')}`;
   const p = result.plan;
-  return `${p.symbol} ${p.side === 1 ? 'LONG' : 'SHORT'} ${p.bucket} | entry ${p.entry} SL ${p.sl} TP1 ${p.tp1} TP2 ${p.tp2} | risk ${p.riskPct.toFixed(2)}% feeR ${p.feeR.toFixed(3)} funding ${p.fundingCostR.toFixed(3)}R | tier ${p.tier}`;
+  const adjusted = p.horizonAdjustedFrom ? ` | ADJUSTED ${p.horizonAdjustedFrom}h→${p.horizonHours}h` : '';
+  return `${p.symbol} ${p.side === 1 ? 'LONG' : 'SHORT'} ${p.bucket} | entry ${p.entry} SL ${p.sl} TP1 ${p.tp1} TP2 ${p.tp2} | risk ${p.riskPct.toFixed(2)}% feeR ${p.feeR.toFixed(3)} funding ${p.fundingCostR.toFixed(3)}R | tier ${p.tier}${adjusted}`;
 };
 
 export class CommandService {

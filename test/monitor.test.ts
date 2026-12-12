@@ -348,6 +348,28 @@ test('A-04: negative rAt3h closes the position and journals r_at_decision', asyn
   assert.equal(closed[0]?.payload.action, 'EXIT');
 });
 
+test('A-04: a 24h plan checkpoints at 6h, not 3h', async () => {
+  let now = NOW;
+  const { monitor, created, journal } = setup({
+    now: () => now,
+    enteredAt: NOW,
+    plan: { horizonHours: 24, timeStop: NOW + 30 * 3_600_000 },
+    position: { markPrice: '99', liquidationPrice: '90' },
+    price: () => ({ last: 99.5, closed15m: { closeTime: NOW, close: 99.5 } })
+  });
+
+  now = NOW + 3 * 3_600_000 + 1;
+  await monitor.tick();
+  assert.equal(created.status, 'ENTERED_LIVE', '3h is before the 6h checkpoint');
+
+  now = NOW + 6 * 3_600_000 + 1;
+  await monitor.tick();
+  assert.equal(created.status, 'CANCELLED');
+  const closed = await journal.list({ kind: 'trade_closed' });
+  assert.equal(closed.length, 1);
+  assert.equal(closed[0]?.payload.reason, 'CHECKPOINT_6H');
+});
+
 test('A-04: trade_closed export includes the new fields', async () => {
   const { monitor, journal } = setup({
     now: NOW + 4 * 3_600_000,

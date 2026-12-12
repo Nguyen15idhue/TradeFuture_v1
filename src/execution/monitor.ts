@@ -86,7 +86,7 @@ export class Monitor {
   private readonly stateMachines = new Map<string, PlanStateMachine>();
   private readonly now: () => number;
   private readonly intervalMs: number;
-  private readonly checkpointMs: number;
+  private readonly checkpointOverrideMs: number | null;
   private readonly detectEveryMs: number;
   private readonly lastDetectAt = new Map<string, number>();
   private readonly deferredCheckpoints = new Set<string>();
@@ -101,7 +101,7 @@ export class Monitor {
   constructor(private readonly deps: MonitorDeps) {
     this.now = deps.now ?? Date.now;
     this.intervalMs = deps.intervalMs ?? 15_000;
-    this.checkpointMs = deps.checkpointMs ?? 3 * 3_600_000;
+    this.checkpointOverrideMs = deps.checkpointMs ?? null;
     this.detectEveryMs = Math.max(0, deps.detectEveryMs ?? 60_000);
     this.checkpointMinR = Math.max(0, deps.checkpointMinR ?? 0);
   }
@@ -427,7 +427,9 @@ export class Monitor {
         }
 
         // A-04: record r@3h once, then decide from that value — never from a later tick.
-        const checkpointMs = stored.plan.playbook === 'BOUNCE_RECLAIM' ? checkpointHours(stored.plan) * 3_600_000 : this.checkpointMs;
+        const checkpointMsForPlan = checkpointHours(stored.plan);
+        const checkpointMs = this.checkpointOverrideMs ?? checkpointMsForPlan * 3_600_000;
+        const checkpointLabel = `CHECKPOINT_${checkpointMsForPlan}H`;
         const checkpointDue = now - enteredAt >= checkpointMs;
         // A-03: mark is never a decision price. If the last/closed bar is
         // unavailable (IP ban, API outage), say so instead of silently skipping
@@ -465,8 +467,8 @@ export class Monitor {
             // CHECKPOINT_MIN_R lets ops ignore fee-sized noise while still
             // cutting a trade that has genuinely failed.
             if (rAt3h < -this.checkpointMinR) {
-              await this.closePlan(stored, position, planAlgos, 'CHECKPOINT_3H', price, basis, rAt3h);
-              actions.push(`CHECKPOINT_3H ${stored.plan.symbol} R=${rAt3h.toFixed(2)}`);
+              await this.closePlan(stored, position, planAlgos, checkpointLabel, price, basis, rAt3h);
+              actions.push(`${checkpointLabel} ${stored.plan.symbol} R=${rAt3h.toFixed(2)}`);
               alerts++;
             }
           }

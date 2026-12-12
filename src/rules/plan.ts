@@ -68,6 +68,8 @@ export interface PlanRequest {
    */
   relaxed?: boolean;
   relaxedMinGates?: number;
+  /** Internal: false on the adjusted evaluation so it cannot loop. */
+  allowHorizonAdjust?: boolean;
 }
 
 export interface TradePlan {
@@ -102,6 +104,8 @@ export interface TradePlan {
   fundingCostR: number;
   /** Relaxed mode ticket: entry/SL/TP are usable, but the failed gates are advisory. */
   forced?: boolean;
+  /** The ticket was moved to a wider horizon because stop/TP did not fit the requested one. */
+  horizonAdjustedFrom?: number;
 }
 
 export interface PlanResult {
@@ -308,6 +312,59 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     openPositions: request.openPositions
   });
 
+  // Direction A: relaxed mode may ignore soft gates, but reach/rr are the
+  // horizon geometry and stay hard. If the structural stop/TP do not fit the
+  // requested horizon, move to the earliest wider horizon that fits (one pass).
+  const reachGate = gates.find((gate) => gate.id === 'reach');
+  const rrGate = gates.find((gate) => gate.id === 'rr');
+  const horizonFit = (reachGate?.pass ?? true) && (rrGate?.pass ?? true);
+  if (request.relaxed && !horizonFit && request.allowHorizonAdjust !== false) {
+    const suggestion = suggestHorizon(pack.class, stopPct, request.horizonHours);
+    if (!suggestion) {
+      const fitReasons = [
+        `HORIZON_FIT: stop ${stopPct.toFixed(2)}% không fit reach/rr của bất kỳ horizon ≤48h`,
+        ...gates.filter((gate) => !gate.pass).map((gate) => `${gate.id}: ${gate.reason ?? 'fail'}`)
+      ];
+      return {
+        valid: false,
+        plan: null,
+        gates,
+        corePass,
+        scenario,
+        risk,
+        reasons: fitReasons,
+        probe: false,
+        env,
+        tier: 'NO_TRADE',
+        softFails,
+        hardFails,
+        horizonSuggestion: null,
+        forced: false
+      };
+    }
+    const adjusted = evaluatePlan({
+      ...request,
+      horizonHours: suggestion.hours,
+      allowHorizonAdjust: false
+    });
+    if (!adjusted.valid || !adjusted.plan) {
+      return {
+        ...adjusted,
+        horizonSuggestion: suggestion,
+        reasons: [
+          `HORIZON_FIT: ${request.horizonHours}h fail; ${suggestion.hours}h cũng chưa dựng được ticket`,
+          ...adjusted.reasons
+        ]
+      };
+    }
+    adjusted.plan.horizonAdjustedFrom = request.horizonHours;
+    adjusted.horizonSuggestion = suggestion;
+    adjusted.reasons.unshift(
+      `HORIZON_FIT: ${request.horizonHours}h → ${suggestion.hours}h (stop ${stopPct.toFixed(2)}% không fit reach/rr ${request.horizonHours}h)`
+    );
+    return adjusted;
+  }
+
   // `probe` is the ticket flag and must match the tier (a PROBE plan is a probe).
   // The 2h probe cap stays separate: H-03 already caps PROBE at 0.5%, so applying
   // the 0.25% 2h cap to every PROBE would shrink size twice.
@@ -348,7 +405,7 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
   const notionalCap = (equity * RULES.risk.notionalCapPct) / 100;
   const marginCap = (equity * RULES.risk.marginCapPct) / 100;
   const relaxedMin = Math.max(1, Math.min(7, request.relaxedMinGates ?? 5));
-  const relaxedEligible = Boolean(request.relaxed) && corePass >= relaxedMin && pack.contract !== null;
+  const relaxedEligible = Boolean(request.relaxed) && corePass >= relaxedMin && pack.contract !== null && horizonFit;
 
   // Relaxed trader mode: a >=5/7 candidate always gets a ticket. The risk floor
   // and minimum order size are code-owned; every failed gate stays visible.
