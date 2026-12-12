@@ -166,10 +166,26 @@ async function refreshStatusCache(): Promise<void> {
   if (statusCache.refreshing) return;
   statusCache.refreshing = true;
   try {
-    const [positions, algos] = await Promise.all([
-      privateClient.getPositions(),
-      privateClient.getOpenAlgos()
-    ]);
+    const positions = await privateClient.getPositions();
+    // The demo all-symbol /openAlgoOrders can return [] while per-symbol orders
+    // exist; fall back to per-symbol before showing "0 algo bảo vệ".
+    let algos: AlgoRow[] = [];
+    try {
+      algos = await privateClient.getOpenAlgos();
+    } catch {
+      algos = [];
+    }
+    if (!algos.length) {
+      const live = plans.list().filter((plan) => plan.status === 'ENTERED_LIVE' || plan.status === 'ENTERED_PAPER');
+      const symbols = new Set<string>([
+        ...positions.map((row) => row.symbol),
+        ...live.map((plan) => plan.plan.symbol)
+      ]);
+      const lists = await Promise.all([...symbols].map((symbol) =>
+        privateClient.getOpenAlgos(symbol).catch(() => [] as AlgoRow[])
+      ));
+      algos = lists.flat();
+    }
     statusCache = { at: Date.now(), positions, algos, refreshing: false };
   } catch (error) {
     statusCache.refreshing = false;

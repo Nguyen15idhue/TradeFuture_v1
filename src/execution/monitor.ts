@@ -151,12 +151,8 @@ export class Monitor {
     }
     this.lastTickAt = now;
     let positions: PositionRow[];
-    let algos: AlgoRow[];
     try {
-      [positions, algos] = await Promise.all([
-        this.deps.client.getPositions(),
-        this.deps.client.getOpenAlgos()
-      ]);
+      positions = await this.deps.client.getPositions();
     } catch (error) {
       // Demo REST is flaky from the VPS (IP ban / timeouts). Back off instead of
       // firing a doomed request every 15s; exchange-side SL/TP still protects.
@@ -177,6 +173,31 @@ export class Monitor {
     const cancelledOrphans = new Set<number>();
 
     const livePlans = this.deps.plans.list().filter((plan) => plan.status === 'ENTERED_LIVE');
+    // The demo API's all-symbol /openAlgoOrders endpoint intermittently returns
+    // [] even though per-symbol orders exist. Fetch per symbol when the all-list
+    // is empty; null means "unknown", not "no protection".
+    let algos: AlgoRow[] = [];
+    let algoMap: Map<string, AlgoRow[] | null> | null = null;
+    try {
+      algos = await this.deps.client.getOpenAlgos();
+    } catch {
+      algos = [];
+    }
+    if (!algos.length) {
+      const symbols = new Set<string>([
+        ...positions.map((row) => row.symbol),
+        ...livePlans.map((plan) => plan.plan.symbol)
+      ]);
+      algoMap = new Map();
+      await Promise.all([...symbols].map(async (symbol) => {
+        try {
+          algoMap!.set(symbol, await this.deps.client.getOpenAlgos(symbol));
+        } catch {
+          algoMap!.set(symbol, null);
+        }
+      }));
+      algos = [...algoMap.values()].flatMap((value) => value ?? []);
+    }
     for (const stored of livePlans) {
       const position = positions.find((row) => row.symbol === stored.plan.symbol);
       if (!position) {
@@ -225,7 +246,9 @@ export class Monitor {
         }
         continue;
       }
-      const symbolAlgos = algos.filter((algo) => algo.symbol === stored.plan.symbol);
+      const mapped = algoMap ? algoMap.get(stored.plan.symbol) : undefined;
+      const algoKnown = algoMap ? mapped !== undefined && mapped !== null : true;
+      const symbolAlgos = algoMap ? (mapped ?? []) : algos.filter((algo) => algo.symbol === stored.plan.symbol);
       const priceInfo = mode === 'full'
         ? await this.priceFor(stored.plan.symbol, position)
         : { price: 0, basis: 'mark' as const, closed15m: null };
@@ -243,36 +266,38 @@ export class Monitor {
       const tp1Hit = this.tp1Hits.has(stored.id);
       const expectedSuffixes = tp1Hit ? ['sl', 'tp2'] : ['sl', 'tp1', 'tp2'];
       const expectedIds = expectedSuffixes.map((suffix) => `${stored.id}-${suffix}`.slice(0, 32));
-      const hasAlgoIds = symbolAlgos.some((algo) => Boolean(algo.clientAlgoId));
+      const hasAlgoIds = algoKnown && symbolAlgos.some((algo) => Boolean(algo.clientAlgoId));
       const identified = symbolAlgos.filter((algo) => algo.clientAlgoId && expectedIds.includes(algo.clientAlgoId));
       // Older API/mocks may not expose clientAlgoId — fall back to symbol count.
       const planAlgos = hasAlgoIds ? identified : symbolAlgos;
-      const missing = hasAlgoIds
-        ? expectedIds.filter((id) => !planAlgos.some((algo) => algo.clientAlgoId === id))
-        : expectedIds.slice(planAlgos.length);
-      if (missing.length > 0) {
-        const present = expectedIds.length - missing.length;
-        await this.deps.alerts.raise({
-          severity: 'critical',
-          kind: 'SLTP_MISSING',
-          symbol: stored.plan.symbol,
-          message: `chỉ còn ${present}/${expectedIds.length} algo (thiếu ${missing.map((id) => id.split('-').pop()).join(',')})`,
-          payload: { planId: stored.id, missing }
-        });
-        this.sltpHealthy.delete(stored.id);
-        alerts++;
-      } else if (!this.sltpHealthy.has(stored.id)) {
-        // Protection is complete for the current stage (3 before TP1, 2 after).
-        // Clear stale SLTP_MISSING alerts instead of leaving them unacked.
-        await this.deps.alerts.ack?.('SLTP_MISSING', stored.plan.symbol);
-        this.sltpHealthy.add(stored.id);
+      if (algoKnown) {
+        const missing = hasAlgoIds
+          ? expectedIds.filter((id) => !planAlgos.some((algo) => algo.clientAlgoId === id))
+          : expectedIds.slice(planAlgos.length);
+        if (missing.length > 0) {
+          const present = expectedIds.length - missing.length;
+          await this.deps.alerts.raise({
+            severity: 'critical',
+            kind: 'SLTP_MISSING',
+            symbol: stored.plan.symbol,
+            message: `chỉ còn ${present}/${expectedIds.length} algo (thiếu ${missing.map((id) => id.split('-').pop()).join(',')})`,
+            payload: { planId: stored.id, missing }
+          });
+          this.sltpHealthy.delete(stored.id);
+          alerts++;
+        } else if (!this.sltpHealthy.has(stored.id)) {
+          // Protection is complete for the current stage (3 before TP1, 2 after).
+          // Clear stale SLTP_MISSING alerts instead of leaving them unacked.
+          await this.deps.alerts.ack?.('SLTP_MISSING', stored.plan.symbol);
+          this.sltpHealthy.add(stored.id);
+        }
       }
 
       // D-02: a filled TP1 is the confirmation; arm BE on the next tick from
       // last price. Waiting for a closed 15m bar beyond TP1 is what let the
       // SUI runner give back its TP1 gain (intrabar touch, bar closed back).
       // Then trail only in the profitable direction.
-      if (mode === 'full' && this.tp1Hits.has(stored.id)) {
+      if (algoKnown && mode === 'full' && this.tp1Hits.has(stored.id)) {
         const atr = stored.plan.atrPct ? (stored.plan.atrPct / 100) * stored.plan.entry : Math.abs(stored.plan.entry - stored.plan.sl);
         const currentSl = stored.managedSl ?? stored.plan.sl;
         if (!stored.beMoved) {
