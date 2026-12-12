@@ -351,12 +351,7 @@ export class AgentService {
 
       let raw: string;
       try {
-        const response = await withTimeout(
-          this.options.provider.complete({ system, user, model: this.options.model, timeoutMs: this.timeoutMs }),
-          this.timeoutMs,
-          'agent'
-        );
-        raw = response.text;
+        raw = await this.completeWithRetry(system, user);
       } catch (error) {
         const message = error instanceof Error ? error.message : 'AI error';
         const code = error instanceof AiError ? `${error.code}: ` : '';
@@ -462,6 +457,30 @@ export class AgentService {
     const fallback = `Tôi đã dùng ${usedTools.length} bước tool nhưng chưa chốt được câu trả lời. Kết quả gần nhất:\n${toolResults.at(-1)?.result.summary ?? 'không có'}`;
     input.emit?.({ type: 'answer', text: fallback, citations: [], ts: Date.now() });
     return { answer: fallback, citations: [], toolCalls: usedTools.length, usedTools, draft, planId, data: lastData };
+  }
+
+  /**
+   * OpenRouter occasionally returns an empty completion (observed on the VPS).
+   * One retry saves the turn; a real timeout/HTTP error still fails fast.
+   */
+  private async completeWithRetry(system: string, user: string): Promise<string> {
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const response = await withTimeout(
+          this.options.provider.complete({ system, user, model: this.options.model, timeoutMs: this.timeoutMs }),
+          this.timeoutMs,
+          'agent'
+        );
+        if (response.text.trim()) return response.text;
+        lastError = new AiError('AI_EMPTY', 'model trả nội dung rỗng');
+      } catch (error) {
+        lastError = error;
+        if (!(error instanceof AiError) || error.code !== 'AI_EMPTY') throw error;
+      }
+      if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+    throw lastError instanceof Error ? lastError : new Error('AI_EMPTY');
   }
 
   /** Long-term memory: compress older turns into a short summary. */

@@ -50,6 +50,29 @@ test('literal newlines inside a JSON string are repaired', async () => {
   assert.equal(result.answer, 'line1\nline2');
 });
 
+test('an empty model response is retried once', async () => {
+  let calls = 0;
+  const emptyThenAnswer: AiProvider = {
+    name: 'test',
+    async complete(): Promise<AiResponse> {
+      calls += 1;
+      const text = calls === 1 ? '' : '## Kèo\n\n**X**';
+      return { text, model: 'test', latencyMs: 0, tokensIn: 0, tokensOut: 0 };
+    }
+  };
+  const service = new AgentService({
+    provider: emptyThenAnswer,
+    model: 'test',
+    askTools: [],
+    executeTools: [],
+    timeoutMs: 1_000,
+    maxSteps: 1
+  });
+  const result = await service.run({ mode: 'ask', message: 'test', history: [] });
+  assert.equal(calls, 2);
+  assert.match(result.answer, /## Kèo/);
+});
+
 test('two tool calls in one model turn are executed one per step', async () => {
   const calls: string[] = [];
   const tool: AgentTool = {
