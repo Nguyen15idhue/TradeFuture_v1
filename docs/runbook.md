@@ -62,6 +62,10 @@ npm run test:chat100            # ghi out/chat-100.json; CHAT100_IDS=... để c
   - Mặc định bind `127.0.0.1:8791`.
   - App chạy Docker trên Linux: `SHIM_HOST=0.0.0.0 SHIM_PORT=8791 node scripts/ai-shim.mjs` + firewall chỉ mở cho docker bridge, hoặc bind IP bridge (ví dụ `SHIM_HOST=172.17.0.1`).
   - `AI_BASE_URL=http://host.docker.internal:8791/v1`, `AI_API_KEY=local-shim` (giá trị bất kỳ; shim bỏ qua key trừ khi đặt `SHIM_TOKEN`).
+- Provider thật (khuyến nghị cho VPS, không cần cài `opencode`): OpenRouter
+  `AI_BASE_URL=https://openrouter.ai/api/v1`, `AI_API_KEY=<OPENROUTER_API_KEY>`;
+  model OpenRouter, ví dụ `AI_MODEL_AGENT`/`AI_MODEL_ANALYST` = `deepseek/deepseek-v4.1-flash`, `AI_MODEL_CRITIC` = `tencent/hy4-flash`.
+  Đổi model phải đặt trong `.env` vì `docker-compose.yml` nội suy các biến `AI_*`.
 - Kiểm tra theo thứ tự:
 
 ```bash
