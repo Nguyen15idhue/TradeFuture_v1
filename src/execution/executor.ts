@@ -1,7 +1,7 @@
 ﻿import type { PrivateClient, OrderRow } from '../exchange/private.js';
 import type { TradePlan } from '../rules/plan.js';
 import type { AlertBus } from '../alerts.js';
-import { splitQty, validatePlanOrder, type ContractFilters } from './filters.js';
+import { splitQty, validatePlanOrder, roundPrice, type ContractFilters } from './filters.js';
 import { SLIPPAGE_LIMIT_PCT, slippagePct } from './slippage.js';
 import type { Journal } from '../journal.js';
 
@@ -67,6 +67,7 @@ export class ExecutionService {
 
   private async run(input: ExecutionInput): Promise<ExecutionResult> {
     const { plan, planId, filters } = input;
+    const startedAt = this.now();
     const validated = validatePlanOrder(plan, filters);
     if (!validated.ok) {
       return { ok: false, code: validated.code, filledQty: 0, avgPrice: 0, slippagePct: 0, algos: 0, reasons: validated.reasons };
@@ -201,15 +202,50 @@ export class ExecutionService {
     }
     if (!(avgPrice > 0)) avgPrice = validated.entry;
 
-    const protection = await this.placeProtection(plan, planId, filters, filled, validated);
-    if (!protection.ok) {
-      await this.failSafeClose(plan, filled, protection.reasons);
-      return { ok: false, code: protection.code, filledQty: filled, avgPrice, slippagePct: slippagePct(plan.side, plan.entry, avgPrice), algos: protection.algos, reasons: protection.reasons };
+    // The demo order response can report the plan price while the actual fill
+    // is different. Use userTrades as the source of truth and shift SL/TP by
+    // the same delta so the intended 1R/2R geometry is preserved.
+    const originalEntry = plan.entry;
+    if (typeof this.deps.client.getUserTrades === 'function') {
+      try {
+        const trades = await this.deps.client.getUserTrades(plan.symbol, { limit: 50 });
+        const entrySide = plan.side === 1 ? 'BUY' : 'SELL';
+        const recent = trades.filter((trade) => trade.side === entrySide && trade.time >= startedAt - 5_000);
+        const byOrder = recent.filter((trade) => trade.orderId === orderId);
+        const list = byOrder.length > 0 ? byOrder : recent;
+        const actualQty = list.reduce((sum, trade) => sum + Number(trade.qty), 0);
+        if (actualQty > 0) {
+          const actualAvg = list.reduce((sum, trade) => sum + Number(trade.price) * Number(trade.qty), 0) / actualQty;
+          if (Number.isFinite(actualAvg) && actualAvg > 0 && Math.abs(actualAvg - plan.entry) > filters.tickSize / 2) {
+            const delta = actualAvg - plan.entry;
+            plan.entry = roundPrice(actualAvg, filters.tickSize);
+            plan.sl = roundPrice(plan.sl + delta, filters.tickSize);
+            plan.tp1 = roundPrice(plan.tp1 + delta, filters.tickSize);
+            plan.tp2 = roundPrice(plan.tp2 + delta, filters.tickSize);
+            plan.stopPct = Math.abs(plan.entry - plan.sl) / plan.entry * 100;
+            filled = Math.min(actualQty, validated.qty);
+            avgPrice = actualAvg;
+            await this.deps.alerts.raise({
+              severity: 'warn',
+              kind: 'ENTRY_FILL_RECONCILED',
+              symbol: plan.symbol,
+              message: `entry thực ${actualAvg} khác plan ${originalEntry}; đã dời SL/TP theo fill`,
+              payload: { planId, originalEntry, actualAvg, delta, stopPct: plan.stopPct }
+            });
+          }
+        }
+      } catch { /* keep the exchange response fallback */ }
     }
 
-    const slip = slippagePct(plan.side, plan.entry, avgPrice);
+    const protection = await this.placeProtection(plan, planId, filters, filled);
+    if (!protection.ok) {
+      await this.failSafeClose(plan, filled, protection.reasons);
+      return { ok: false, code: protection.code, filledQty: filled, avgPrice, slippagePct: slippagePct(plan.side, originalEntry, avgPrice), algos: protection.algos, reasons: protection.reasons };
+    }
+
+    const slip = slippagePct(plan.side, originalEntry, avgPrice);
     if (slip > SLIPPAGE_LIMIT_PCT) {
-      await this.deps.alerts.raise({ severity: 'warn', kind: 'SLIPPAGE_HIGH', symbol: plan.symbol, message: `slippage ${slip.toFixed(3)}% > ${SLIPPAGE_LIMIT_PCT}%`, payload: { planId, planEntry: plan.entry, avgPrice, slip } });
+      await this.deps.alerts.raise({ severity: 'warn', kind: 'SLIPPAGE_HIGH', symbol: plan.symbol, message: `slippage ${slip.toFixed(3)}% > ${SLIPPAGE_LIMIT_PCT}%`, payload: { planId, planEntry: originalEntry, avgPrice, slip } });
     }
 
     const result: ExecutionResult = {
@@ -236,8 +272,7 @@ export class ExecutionService {
     plan: TradePlan,
     planId: string,
     filters: ContractFilters,
-    filledQty: number,
-    validated: { sl: number; tp1: number; tp2: number }
+    filledQty: number
   ): Promise<{ ok: boolean; code?: string; algos: number; reasons: string[] }> {
     const closeSide: 'BUY' | 'SELL' = plan.side === 1 ? 'SELL' : 'BUY';
     let sl: Awaited<ReturnType<PrivateClient['placeAlgoOrder']>>;
@@ -246,7 +281,7 @@ export class ExecutionService {
         symbol: plan.symbol,
         side: closeSide,
         type: 'STOP_MARKET',
-        triggerPrice: validated.sl,
+        triggerPrice: plan.sl,
         closePosition: true,
         clientAlgoId: `${planId}-sl`.slice(0, 32)
       });
@@ -264,11 +299,11 @@ export class ExecutionService {
     try {
       tp1 = await this.deps.client.placeAlgoOrder({
         symbol: plan.symbol, side: closeSide, type: 'TAKE_PROFIT_MARKET',
-        triggerPrice: validated.tp1, quantity: first, clientAlgoId: `${planId}-tp1`.slice(0, 32)
+        triggerPrice: plan.tp1, quantity: first, clientAlgoId: `${planId}-tp1`.slice(0, 32)
       });
       tp2 = await this.deps.client.placeAlgoOrder({
         symbol: plan.symbol, side: closeSide, type: 'TAKE_PROFIT_MARKET',
-        triggerPrice: validated.tp2, quantity: second, clientAlgoId: `${planId}-tp2`.slice(0, 32)
+        triggerPrice: plan.tp2, quantity: second, clientAlgoId: `${planId}-tp2`.slice(0, 32)
       });
     } catch (error) {
       return { ok: false, code: 'TP_REJECTED', algos: 1, reasons: [String(error)] };

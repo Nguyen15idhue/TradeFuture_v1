@@ -1,4 +1,4 @@
-import test from 'node:test';
+﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 import { basePack, validPlan, NOW } from './helpers/pack.js';
 import type { TradePlan } from '../src/rules/plan.js';
@@ -304,7 +304,7 @@ test('C-01: kill switch keeps SL/TP checks but never time-stops or checkpoints',
   const id = livePlan(store, target);
   const client = new FakeClient('full');
   client.positions = [position(target.entry, target.entry)];
-  client.algos = []; // no SL/TP → must alert even with kill switch on
+  client.algos = []; // no SL/TP â†’ must alert even with kill switch on
   const alerts = new AlertBus(() => NOW, 0, fakeDb);
   const seen: string[] = [];
   alerts.subscribe((alert) => seen.push(alert.kind));
@@ -327,3 +327,38 @@ test('alert bus dedupes the same kind+symbol', async () => {
   assert.notEqual(first.id, 'deduped');
   assert.equal(second.id, 'deduped');
 });
+
+test('entry fill is reconciled from userTrades and SL/TP shift with it', async () => {
+  const client = new FakeClient();
+  (client as unknown as { getUserTrades: () => Promise<unknown[]> }).getUserTrades = async () => [
+    { orderId: 1, side: 'BUY', price: '101', qty: '1', time: NOW, realizedPnl: '0', commission: '0' }
+  ];
+  const service = new ExecutionService({
+    client,
+    alerts: new AlertBus(() => NOW, 0, fakeDb),
+    journal: new Journal(null, () => NOW),
+    marketEntry: true,
+    now: () => NOW
+  });
+  const p = {
+    ...plan(),
+    symbol: 'BTCUSDT',
+    side: 1 as const,
+    entry: 100,
+    sl: 99,
+    tp1: 101,
+    tp2: 102,
+    qty: 1,
+    stopPct: 1,
+    feeR: 0.08
+  };
+  const result = await service.execute({ plan: p, planId: 'pln_fill', filters, marketPrice: 101 });
+  assert.equal(result.ok, true);
+  assert.ok(Math.abs(result.avgPrice - 101) < 1e-9);
+  assert.equal(p.entry, 101);
+  assert.equal(p.sl, 100);
+  assert.equal(p.tp1, 102);
+  assert.equal(p.tp2, 103);
+  assert.deepEqual(client.algoRequests.map((algo) => algo.triggerPrice), [100, 102, 103]);
+});
+
