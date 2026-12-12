@@ -6,8 +6,8 @@ export interface ObservationCheck {
   issues: string[];
 }
 
-const INSTRUMENT = ['price.', 'structure.', 'flow.', 'derivatives.', 'liquidity.', 'contract.', 'context.asOf.', 'context.recentJournal'];
-const MARKET = ['context.market.', 'context.btcChg', 'context.ethChg', 'context.beta'];
+const INSTRUMENT = ['price.', 'structure.', 'flow.', 'derivatives.', 'liquidity.', 'contract.', 'context.asOf', 'context.recentJournal'];
+const MARKET = ['context.market', 'context.btcChg', 'context.ethChg', 'context.beta'];
 const EXTERNAL = ['context.news', 'context.newsStatus', 'context.newsRisk', 'context.session'];
 
 /** B-04: the memo must cover all three blocks, not just the instrument. */

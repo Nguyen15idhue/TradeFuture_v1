@@ -220,6 +220,8 @@ test('B-04: memo must cover INSTRUMENT/MARKET/EXTERNAL', () => {
   assert.equal(checkObservations(analyst(), pack).ok, true);
   assert.equal(checkObservations(analyst({ citations: ['price.last', 'context.market.btcChg1h'] }), pack).ok, false);
   assert.equal(checkObservations(analyst({ citations: ['price.last', 'context.newsStatus'] }), pack).ok, false);
+  // Citing a block root is a valid observation of that block.
+  assert.equal(checkObservations(analyst({ citations: ['context.asOf', 'context.market', 'context.session'] }), pack).ok, true);
 });
 
 test('B-04: unknown news cannot be described as "no news"', () => {
