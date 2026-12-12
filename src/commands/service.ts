@@ -330,7 +330,24 @@ export class CommandService {
 
   private async status(): Promise<CommandResult> {
     if (!this.deps.privateClient) return { ok: false, code: 'EXCHANGE_UNAVAILABLE', reply: 'Thiếu API key để đọc vị thế.' };
-    const [positions, algos] = await Promise.all([this.deps.privateClient.getPositions(), this.deps.privateClient.getOpenAlgos()]);
+    const client = this.deps.privateClient;
+    const positions = await client.getPositions();
+    // The demo all-symbol /openAlgoOrders can hang or return [] while per-symbol
+    // orders exist; bound it and fall back so /status is not wrong or slow.
+    let algos: Awaited<ReturnType<PrivateClient['getOpenAlgos']>> = [];
+    try {
+      algos = await client.getOpenAlgos(undefined, { timeoutMs: 4_000, retries: 0 });
+    } catch {
+      algos = [];
+    }
+    if (!algos.length) {
+      const live = this.deps.plans.list().filter((plan) => plan.status === 'ENTERED_LIVE' || plan.status === 'ENTERED_PAPER');
+      const symbols = new Set<string>([...positions.map((row) => row.symbol), ...live.map((plan) => plan.plan.symbol)]);
+      const lists = await Promise.all([...symbols].map((symbol) =>
+        client.getOpenAlgos(symbol, { timeoutMs: 10_000, retries: 0 }).catch(() => [])
+      ));
+      algos = lists.flat();
+    }
     return {
       ok: true,
       reply: `Positions ${positions.length} | Algos ${algos.length} | Plans ${this.deps.plans.list().filter((plan) => plan.status === 'NEW').length} NEW`,

@@ -92,10 +92,17 @@ export interface OrderRow {
   clientOrderId?: string;
 }
 
+export interface PrivateCallOptions {
+  /** Per-request timeout. The default is 15s. */
+  timeoutMs?: number;
+  /** Retries after the first attempt (GET defaults to 1). */
+  retries?: number;
+}
+
 export interface PrivateClient {
   getBalance(): Promise<BalanceRow[]>;
   getPositions(): Promise<PositionRow[]>;
-  getOpenAlgos(symbol?: string): Promise<AlgoRow[]>;
+  getOpenAlgos(symbol?: string, options?: PrivateCallOptions): Promise<AlgoRow[]>;
   getOpenOrders(symbol?: string): Promise<unknown[]>;
   getOrder(symbol: string, orderId: number): Promise<OrderRow>;
   setLeverage(symbol: string, leverage: number): Promise<unknown>;
@@ -157,11 +164,16 @@ const privateWeight = (method: string, path: string, params: Record<string, Quer
 export function createPrivateClient(options: PrivateClientOptions): PrivateClient {
   const root = options.baseUrl.replace(/\/+$/, '');
   const now = options.now ?? Date.now;
-  const call = async <T>(method: 'GET' | 'POST' | 'DELETE', path: string, params: Record<string, QueryValue> = {}): Promise<T> => {
+  const call = async <T>(
+    method: 'GET' | 'POST' | 'DELETE',
+    path: string,
+    params: Record<string, QueryValue> = {},
+    callOptions: PrivateCallOptions = {}
+  ): Promise<T> => {
     // Signed URLs embed a timestamp. Retrying the same URL after a timeout can
     // fall outside recvWindow (-1021), so GET gets one retry with a fresh
     // signature. Writes are never retried: a duplicate order is worse.
-    const attempts = method === 'GET' ? 2 : 1;
+    const attempts = method === 'GET' ? (callOptions.retries ?? 1) + 1 : 1;
     let lastError: unknown;
     for (let attempt = 0; attempt < attempts; attempt++) {
       if (options.limiter) {
@@ -174,6 +186,7 @@ export function createPrivateClient(options: PrivateClientOptions): PrivateClien
           headers: { 'X-MBX-APIKEY': options.apiKey },
           fetchImpl: options.fetchImpl,
           limiter: options.limiter,
+          timeoutMs: callOptions.timeoutMs,
           retries: 0
         });
       } catch (error) {
@@ -186,7 +199,8 @@ export function createPrivateClient(options: PrivateClientOptions): PrivateClien
     throw lastError instanceof Error ? lastError : new Error('Binance request failed');
   };
 
-  const getOpenAlgos = (symbol?: string) => call<AlgoRow[]>('GET', '/fapi/v1/openAlgoOrders', { symbol });
+  const getOpenAlgos = (symbol?: string, callOptions?: PrivateCallOptions) =>
+    call<AlgoRow[]>('GET', '/fapi/v1/openAlgoOrders', { symbol }, callOptions);
 
   return {
     getBalance: () => call<BalanceRow[]>('GET', '/fapi/v2/balance'),

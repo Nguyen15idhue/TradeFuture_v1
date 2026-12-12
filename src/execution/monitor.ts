@@ -179,7 +179,7 @@ export class Monitor {
     let algos: AlgoRow[] = [];
     let algoMap: Map<string, AlgoRow[] | null> | null = null;
     try {
-      algos = await this.deps.client.getOpenAlgos();
+      algos = await this.deps.client.getOpenAlgos(undefined, { timeoutMs: 4_000, retries: 0 });
     } catch {
       algos = [];
     }

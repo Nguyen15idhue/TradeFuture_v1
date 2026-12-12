@@ -149,6 +149,30 @@ const scanService = new ScanService({
 const privateClient = privateClientFromEnv(limiters[config.execEnv]);
 
 /**
+ * The demo all-symbol `/openAlgoOrders` endpoint sometimes hangs for ~25s and
+ * sometimes returns [] while per-symbol orders exist. Give the all-symbol call a
+ * short budget and fall back to per-symbol so the monitor/status never stall.
+ */
+async function loadOpenAlgos(
+  client: NonNullable<typeof privateClient>,
+  positions: PositionRow[],
+  extraSymbols: string[] = []
+): Promise<AlgoRow[]> {
+  let algos: AlgoRow[] = [];
+  try {
+    algos = await client.getOpenAlgos(undefined, { timeoutMs: 4_000, retries: 0 });
+  } catch {
+    algos = [];
+  }
+  if (algos.length) return algos;
+  const symbols = new Set<string>([...positions.map((row) => row.symbol), ...extraSymbols]);
+  const lists = await Promise.all([...symbols].map((symbol) =>
+    client.getOpenAlgos(symbol, { timeoutMs: 10_000, retries: 0 }).catch(() => [] as AlgoRow[])
+  ));
+  return lists.flat();
+}
+
+/**
  * Binance demo from the VPS occasionally times out for 10–15s. The UI must not
  * wait on that: keep the last good snapshot and refresh it in the background.
  */
@@ -167,25 +191,10 @@ async function refreshStatusCache(): Promise<void> {
   statusCache.refreshing = true;
   try {
     const positions = await privateClient.getPositions();
-    // The demo all-symbol /openAlgoOrders can return [] while per-symbol orders
-    // exist; fall back to per-symbol before showing "0 algo bảo vệ".
-    let algos: AlgoRow[] = [];
-    try {
-      algos = await privateClient.getOpenAlgos();
-    } catch {
-      algos = [];
-    }
-    if (!algos.length) {
-      const live = plans.list().filter((plan) => plan.status === 'ENTERED_LIVE' || plan.status === 'ENTERED_PAPER');
-      const symbols = new Set<string>([
-        ...positions.map((row) => row.symbol),
-        ...live.map((plan) => plan.plan.symbol)
-      ]);
-      const lists = await Promise.all([...symbols].map((symbol) =>
-        privateClient.getOpenAlgos(symbol).catch(() => [] as AlgoRow[])
-      ));
-      algos = lists.flat();
-    }
+    // The demo all-symbol /openAlgoOrders can return [] or hang while per-symbol
+    // orders exist; loadOpenAlgos bounds it and falls back before showing "0 algo".
+    const live = plans.list().filter((plan) => plan.status === 'ENTERED_LIVE' || plan.status === 'ENTERED_PAPER');
+    const algos = await loadOpenAlgos(privateClient, positions, live.map((plan) => plan.plan.symbol));
     statusCache = { at: Date.now(), positions, algos, refreshing: false };
   } catch (error) {
     statusCache.refreshing = false;
@@ -360,7 +369,9 @@ const commandService = new CommandService({
 });
 const readPositions = privateClient
   ? async () => {
-      const [positions, algos] = await Promise.all([privateClient.getPositions(), privateClient.getOpenAlgos()]);
+      const positions = await privateClient.getPositions();
+      const live = plans.list().filter((plan) => plan.status === 'ENTERED_LIVE' || plan.status === 'ENTERED_PAPER');
+      const algos = await loadOpenAlgos(privateClient, positions, live.map((plan) => plan.plan.symbol));
       return { positions, algos };
     }
   : undefined;
