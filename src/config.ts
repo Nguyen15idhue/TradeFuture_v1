@@ -132,8 +132,12 @@ export const config = {
     fastModel: text('OPENCODE_MODEL_FAST', 'opencode-go/hy4-flash'),
     timeoutMs: integer('AI_TIMEOUT_MS', 25_000),
     totalDeadlineMs: integer('AI_TOTAL_DEADLINE_MS', 45_000),
-    /** A ticket + risks needs more than 900 tokens; truncation breaks JSON answers. */
-    maxTokens: integer('AI_MAX_TOKENS', 3_000),
+    /**
+     * A ticket + risks needs more than 900 tokens; reasoning models also spend
+     * output tokens on hidden reasoning, so 3000 left the critic with empty
+     * content. 6000 keeps JSON answers whole without changing cost materially.
+     */
+    maxTokens: integer('AI_MAX_TOKENS', 6_000),
     dailyBudgetUsd: decimal('AI_DAILY_BUDGET_USD', 5),
     /** Chat agent loop: model chooses tools, code executes them. */
     agentModel: text('AI_MODEL_AGENT', 'opencode-go/deepseek-v4.1-flash'),
