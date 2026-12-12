@@ -185,18 +185,51 @@ function repairJson(text: string): string {
   return out.replace(/,\s*([}\]])/g, '$1');
 }
 
-function extractJson(text: string): unknown {
+function extractJsonObjects(text: string): unknown[] {
   const trimmed = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/i, '').trim();
-  const candidates = [trimmed];
-  const start = trimmed.indexOf('{');
-  const end = trimmed.lastIndexOf('}');
-  if (start >= 0 && end > start) candidates.push(trimmed.slice(start, end + 1));
-  for (const candidate of candidates) {
-    try { return parseJson(candidate); } catch { /* try repaired */ }
-    try { return JSON.parse(repairJson(candidate)); } catch { /* next candidate */ }
+  const objects: unknown[] = [];
+  let cursor = 0;
+  while (cursor < trimmed.length) {
+    const start = trimmed.indexOf('{', cursor);
+    if (start < 0) break;
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    let end = -1;
+    for (let index = start; index < trimmed.length; index += 1) {
+      const char = trimmed[index]!;
+      if (inString) {
+        if (escaped) { escaped = false; continue; }
+        if (char === '\\') { escaped = true; continue; }
+        if (char === '"') inString = false;
+        continue;
+      }
+      if (char === '"') { inString = true; continue; }
+      if (char === '{') depth += 1;
+      else if (char === '}') {
+        depth -= 1;
+        if (depth === 0) { end = index; break; }
+      }
+    }
+    if (end < 0) break; // truncated object: leave it to the answer fallback
+    const candidate = trimmed.slice(start, end + 1);
+    try { objects.push(parseJson(candidate)); }
+    catch { try { objects.push(JSON.parse(repairJson(candidate))); } catch { /* skip */ } }
+    cursor = end + 1;
   }
-  return null;
+  return objects;
 }
+
+const stableKey = (value: unknown): string => {
+  if (Array.isArray(value)) return `[${value.map(stableKey).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${stableKey(record[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+};
+
+const callKey = (decision: Decision): string => `${decision.tool ?? ''}:${stableKey(decision.args ?? {})}`;
 
 /**
  * The model sometimes wraps a long Markdown answer in JSON and hits max_tokens,
@@ -274,6 +307,7 @@ export class AgentService {
     let draft: AgentDraft | undefined;
     let planId: string | undefined;
     let lastData: unknown;
+    const seenCalls = new Set<string>();
 
     const system = [
       SYSTEM_BASE,
@@ -288,8 +322,8 @@ export class AgentService {
         `CÂU HỎI HIỆN TẠI: ${input.message}`,
         renderToolResults(toolResults),
         step === 1
-          ? 'Hãy quyết định: gọi tool nào (nếu cần) hoặc trả lời cuối. Trả JSON.'
-          : 'Tiếp tục: gọi thêm tool nếu cần, hoặc trả lời cuối bằng JSON.'
+          ? 'Hãy quyết định: gọi tool bằng JSON, hoặc trả lời cuối bằng Markdown.'
+          : 'Tiếp tục: gọi thêm tool bằng JSON nếu cần, hoặc trả lời cuối bằng Markdown.'
       ].filter(Boolean).join('\n\n');
 
       let raw: string;
@@ -307,11 +341,36 @@ export class AgentService {
         throw new Error(`AI_UNAVAILABLE: ${code}${message}`);
       }
 
-      const decision = toDecision(extractJson(raw));
+      const decisions = extractJsonObjects(raw)
+        .map(toDecision)
+        .filter((value): value is Decision => Boolean(value));
+      // A model may emit two tool calls in one turn. Execute the first unseen
+      // one now; the next turn can execute the second.
+      const decision = decisions.find((value) => value.tool && !seenCalls.has(callKey(value)))
+        ?? decisions.find((value) => value.answer)
+        ?? null;
+
       if (!decision) {
-        // Model ignored the protocol: treat its text as the answer rather than
-        // looping forever. If it wrapped the answer in broken JSON, salvage it.
-        const answer = (extractAnswerFallback(raw) ?? raw).trim();
+        const fallback = extractAnswerFallback(raw);
+        if (fallback) {
+          input.emit?.({ type: 'answer', text: fallback, citations: [], ts: Date.now() });
+          return { answer: fallback, citations: [], toolCalls: usedTools.length, usedTools, draft, planId, data: lastData };
+        }
+        if (decisions.length > 0 || /"tool"\s*:/.test(raw)) {
+          // Never dump a raw tool-call object into the chat. Ask for the final
+          // answer; maxSteps ends with a readable summary if the model repeats.
+          toolResults.push({
+            name: 'protocol',
+            args: {},
+            result: {
+              ok: false,
+              summary: 'Tool call này đã thực thi hoặc không hợp lệ; hãy trả lời cuối bằng Markdown, không gửi lại tool call.',
+              warnings: ['DUPLICATE_TOOL_CALL']
+            }
+          });
+          continue;
+        }
+        const answer = raw.trim();
         if (!answer) throw new Error('AI_EMPTY');
         input.emit?.({ type: 'answer', text: answer, citations: [], ts: Date.now() });
         return { answer, citations: [], toolCalls: usedTools.length, usedTools, draft, planId, data: lastData };
@@ -334,6 +393,7 @@ export class AgentService {
 
       const tool = decision.tool ? byName.get(decision.tool) : undefined;
       if (!tool) {
+        if (decision.tool) seenCalls.add(callKey(decision));
         toolResults.push({
           name: decision.tool ?? 'unknown',
           args: decision.args ?? {},
@@ -346,6 +406,7 @@ export class AgentService {
         continue;
       }
 
+      if (decision.tool) seenCalls.add(callKey(decision));
       const args = decision.args ?? {};
       input.emit?.({ type: 'tool_call', name: tool.name, args, ts: Date.now() });
       const started = Date.now();

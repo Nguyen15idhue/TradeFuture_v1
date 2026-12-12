@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AgentService } from '../src/chat/agent.js';
 import type { AiProvider, AiResponse } from '../src/ai/provider.js';
+import type { AgentTool } from '../src/chat/tools.js';
 
 const provider = (text: string): AiProvider => ({
   name: 'test',
@@ -47,4 +48,39 @@ test('literal newlines inside a JSON string are repaired', async () => {
   const text = '{"thought":"x","answer":"line1\nline2"}';
   const result = await run(text);
   assert.equal(result.answer, 'line1\nline2');
+});
+
+test('two tool calls in one model turn are executed one per step', async () => {
+  const calls: string[] = [];
+  const tool: AgentTool = {
+    name: 'rank_plans',
+    description: 'test',
+    parameters: {},
+    async run(args) {
+      calls.push(JSON.stringify(args));
+      return { ok: true, summary: 'ok' };
+    }
+  };
+  let turn = 0;
+  const multiProvider: AiProvider = {
+    name: 'test',
+    async complete(): Promise<AiResponse> {
+      turn += 1;
+      const text = turn <= 2
+        ? '{"tool":"rank_plans","args":{"hours":8}}\n{"tool":"rank_plans","args":{"hours":12}}'
+        : '## Kèo\n\n**X**';
+      return { text, model: 'test', latencyMs: 0, tokensIn: 0, tokensOut: 0 };
+    }
+  };
+  const service = new AgentService({
+    provider: multiProvider,
+    model: 'test',
+    askTools: [tool],
+    executeTools: [tool],
+    timeoutMs: 1_000,
+    maxSteps: 4
+  });
+  const result = await service.run({ mode: 'ask', message: 'test', history: [] });
+  assert.deepEqual(calls, ['{"hours":8}', '{"hours":12}']);
+  assert.match(result.answer, /^## Kèo/);
 });
