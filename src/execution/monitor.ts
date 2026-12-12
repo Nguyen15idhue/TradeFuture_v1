@@ -7,7 +7,7 @@ import type { Journal } from '../journal.js';
 import type { ClassifiedEvent } from './classifier.js';
 import { PlanStateMachine } from './stateMachine.js';
 import type { MonitorAction } from './stateMachine.js';
-import { beSl, trailSl, isBetterSl, checkpointHours, shouldPartial, type TrailMarket } from './exits.js';
+import { beSl, trailSl, isBetterSl, checkpointHours, checkpointStructureAt, shouldPartial, type TrailMarket } from './exits.js';
 import { canExtendPlan } from './extension.js';
 import { recordTradeClosed } from './tradeRecord.js';
 import { roundPrice } from './filters.js';
@@ -73,8 +73,9 @@ export interface MonitorDeps {
   market?: (symbol: string) => Promise<TrailMarket | null>;
   /** EXEC_ENV price tick: moved SL triggers must sit on the symbol grid. */
   tickSize?: (symbol: string) => Promise<number | null>;
-  /** 3h checkpoint: cut only when R < -threshold, so a fee-sized noise move is not a loss. */
-  checkpointMinR?: number;
+  /** D2-only checkpoint: cut when structure breaks (closed 15m) or R < -hardR. */
+  checkpointStructure?: boolean;
+  checkpointHardR?: number;
   /** D-04: AI on-event; informational, code still owns the action. */
   aiOnEvent?: (plan: TradePlan, event: ClassifiedEvent) => Promise<{ action: MonitorAction; reason: string; fallback: boolean }>;
 }
@@ -125,7 +126,10 @@ export class Monitor {
   private readonly orphanAcked = new Set<string>();
   /** After a failed SL move, do not cancel/restore protection again until this time. */
   private readonly slRetryAt = new Map<string, number>();
-  private readonly checkpointMinR: number;
+  private readonly checkpointStructureEnabled: boolean;
+  private readonly checkpointHardR: number;
+  /** One-shot warning when the checkpoint cannot read a fresh structure bar. */
+  private readonly structureDeferred = new Set<string>();
   /** Exchange poll backoff: a banned/flaky REST endpoint must not be hammered. */
   private consecutiveFailures = 0;
   private backoffUntil = 0;
@@ -138,7 +142,8 @@ export class Monitor {
     this.intervalMs = deps.intervalMs ?? 15_000;
     this.checkpointOverrideMs = deps.checkpointMs ?? null;
     this.detectEveryMs = Math.max(0, deps.detectEveryMs ?? 60_000);
-    this.checkpointMinR = Math.max(0, deps.checkpointMinR ?? 0);
+    this.checkpointStructureEnabled = deps.checkpointStructure ?? true;
+    this.checkpointHardR = Math.max(0, deps.checkpointHardR ?? 0.5);
   }
 
   start(): void {
@@ -268,6 +273,7 @@ export class Monitor {
         this.sltpHealthy.delete(stored.id);
         this.lastDetectAt.delete(stored.id);
         this.deferredCheckpoints.delete(stored.id);
+        this.structureDeferred.delete(stored.id);
         this.stateMachines.delete(stored.id);
         this.slRetryAt.delete(stored.id);
         await this.deps.alerts.ack?.('SLTP_MISSING', stored.plan.symbol);
@@ -573,16 +579,45 @@ export class Monitor {
                 }
               }
             }
-          } else {
-            if (stored.rAt3h === null) this.deps.plans.recordRAt3h(stored.id, r);
-            const rAt3h = stored.rAt3h ?? r;
-            // Fees are already paid; exiting at -0.005R locks a ~-0.08R loss.
-            // CHECKPOINT_MIN_R lets ops ignore fee-sized noise while still
-            // cutting a trade that has genuinely failed.
-            if (rAt3h < -this.checkpointMinR) {
-              await this.closePlan(stored, position, planAlgos, checkpointLabel, price, basis, rAt3h);
-              actions.push(`${checkpointLabel} ${stored.plan.symbol} R=${rAt3h.toFixed(2)}`);
+          } else if (stored.rAt3h === null) {
+            const structure = this.checkpointStructureEnabled
+              ? checkpointStructureAt(stored.plan, closed15m, now)
+              : null;
+            const hardFail = r < -this.checkpointHardR;
+            if (structure?.broken === true || hardFail) {
+              if (stored.rAt3h === null) this.deps.plans.recordRAt3h(stored.id, r);
+              const rAt3h = stored.rAt3h ?? r;
+              const trigger = structure?.broken ? 'structure' : 'hardR';
+              await this.closePlan(stored, position, planAlgos, checkpointLabel, price, basis, rAt3h, {
+                checkpoint: {
+                  r: rAt3h,
+                  broken: structure?.broken ?? null,
+                  level: structure?.level ?? null,
+                  buffer: structure?.buffer ?? null,
+                  hardR: this.checkpointHardR,
+                  trigger
+                }
+              });
+              actions.push(`${checkpointLabel} ${stored.plan.symbol} ${trigger} R=${rAt3h.toFixed(2)}`);
               alerts++;
+            } else if (!structure) {
+              // No trustworthy closed bar / ATR: do not cut on R alone. Warn once
+              // and retry on the next tick; SL/time-stop still protect.
+              if (!this.structureDeferred.has(stored.id)) {
+                this.structureDeferred.add(stored.id);
+                await this.deps.alerts.raise({
+                  severity: 'warn',
+                  kind: 'CHECKPOINT_STRUCTURE_UNAVAILABLE',
+                  symbol: stored.plan.symbol,
+                  message: `checkpoint ${stored.plan.symbol} thiếu nến 15m/ATR; giữ lệnh, không cắt vì R`,
+                  payload: { planId: stored.id, r, hardR: this.checkpointHardR }
+                });
+                actions.push(`CHECKPOINT_DEFERRED ${stored.plan.symbol}`);
+                alerts++;
+              }
+            } else {
+              if (stored.rAt3h === null) this.deps.plans.recordRAt3h(stored.id, r);
+              this.structureDeferred.delete(stored.id);
             }
           }
         }
@@ -800,7 +835,8 @@ export class Monitor {
     reason: string,
     price: number,
     basis: PriceBasis,
-    rAtDecision: number
+    rAtDecision: number,
+    extra?: { checkpoint?: Record<string, unknown> }
   ): Promise<void> {
     const amount = Number(position.positionAmt);
     let closed = false;
@@ -838,10 +874,12 @@ export class Monitor {
       exitPrice: price,
       priceBasis: basis,
       rAtDecision,
-      tp1Hit: this.tp1Hits.has(stored.id)
+      tp1Hit: this.tp1Hits.has(stored.id),
+      checkpoint: extra?.checkpoint
     }).catch((error: unknown) => logger.warn('trade_record_failed', { planId: stored.id, error }));
     this.tp1Hits.delete(stored.id);
     this.sltpHealthy.delete(stored.id);
+    this.structureDeferred.delete(stored.id);
     await this.deps.alerts.ack?.('SLTP_MISSING', stored.plan.symbol);
     await this.deps.alerts.raise({
       severity: 'warn',

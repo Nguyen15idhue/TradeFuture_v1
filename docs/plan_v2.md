@@ -517,10 +517,10 @@ Ví dụ sizing:
 ## 12. Monitor
 
 Chu kỳ 15s:
-- Kiểm tra SL/TP còn tồn tại.
+- Kiểm tra SL/TP còn tồn tại (theo role `sl`/`tp1`/`tp2`, chấp nhận `-sl-v2`/`-sl-vN`).
 - Position = 0 → cancel algo còn lại + alert.
 - Time stop theo horizon.
-- Checkpoint 3h: nếu lệnh âm và chưa đạt 1R → đóng.
+- Checkpoint D2-only: 25% horizon (min 3h) — đóng khi nến 15m đóng vượt swing ± buffer, hoặc `R < -0.5`; thiếu bar/ATR → defer.
 - Funding sắp tới <10 phút → alert.
 - Tin lớn trong ±15 phút → alert, chặn entry mới.
 - Drift giá >0.5% so với plan → alert.

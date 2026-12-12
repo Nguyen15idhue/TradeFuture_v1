@@ -84,8 +84,9 @@ export const config = {
   /** Max live positions on one side; correlated crypto shorts are one BTC-beta bet. 0 = off. */
   maxSameSidePositions: whole('MAX_SAME_SIDE_POSITIONS', 2),
   monitorIntervalMs: integer('MONITOR_INTERVAL_MS', 15_000),
-  /** 3h checkpoint: cut only when R < -threshold. 0 keeps the old "any negative R" rule. */
-  checkpointMinR: decimal('CHECKPOINT_MIN_R', 0),
+  /** D2-only checkpoint: cut when structure breaks (closed 15m) or R < -hardR. */
+  checkpointStructure: boolean('CHECKPOINT_STRUCTURE', true),
+  checkpointHardR: decimal('CHECKPOINT_HARD_R', 0.5),
   /** Detector reads closed bars; sampling it every 15s only burns API weight. */
   monitorDetectEveryMs: whole('MONITOR_DETECT_EVERY_MS', 60_000),
   streamTickMs: integer('STREAM_TICK_MS', 1_000),

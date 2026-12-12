@@ -38,6 +38,8 @@ export interface RecordCloseInput {
   attempts?: number;
   /** Append even when a record for this plan already exists (backfill). */
   force?: boolean;
+  /** D2 checkpoint decision: r, broken, level, buffer, hardR, trigger. */
+  checkpoint?: Record<string, unknown>;
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -234,6 +236,7 @@ export async function recordTradeClosed(input: RecordCloseInput): Promise<Record
     rAt3h: stored.rAt3h,
     r_at_decision: input.rAtDecision ?? null,
     r_after_4h: null,
+    ...(input.checkpoint ? { checkpoint: input.checkpoint } : {}),
     tp1Hit,
     reason,
     source: input.source,

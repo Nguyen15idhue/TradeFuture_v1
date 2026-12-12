@@ -278,7 +278,7 @@ test('A-03: checkpoint uses last R even when mark shows a profit', async () => {
     enteredAt: NOW,
     plan: { timeStop: NOW + 10 * 3_600_000 },
     position: { markPrice: '100.5', liquidationPrice: '90' },
-    price: { last: 99.5, closed15m: { closeTime: NOW, close: 99.5 } }
+    price: { last: 99.4, closed15m: { closeTime: NOW, close: 99.4 } }
   });
   const result = await monitor.tick();
   assert.ok(result.actions.some((action) => action.startsWith('CHECKPOINT_3H')));
@@ -286,8 +286,8 @@ test('A-03: checkpoint uses last R even when mark shows a profit', async () => {
   const closed = await journal.list({ kind: 'trade_closed' });
   assert.equal(closed.length, 1);
   assert.equal(closed[0]?.payload.priceBasis, 'last');
-  assert.equal(closed[0]?.payload.exit, 99.5);
-  assert.ok(Math.abs(Number(closed[0]?.payload.r) + 0.5) < 1e-9);
+  assert.equal(closed[0]?.payload.exit, 99.4);
+  assert.ok(Math.abs(Number(closed[0]?.payload.r) + 0.6) < 1e-9);
   assert.equal(now, NOW + 4 * 3_600_000);
 });
 
@@ -323,7 +323,7 @@ test('A-04: rAt3h is recorded once and later losing ticks do not overwrite it', 
     now: () => now,
     enteredAt: NOW,
     position: { markPrice: '99', liquidationPrice: '90' },
-    price: () => ({ last, closed15m: { closeTime: NOW, close: last } })
+    price: () => ({ last, closed15m: { closeTime: now - 60_000, close: last } })
   });
 
   await monitor.tick();
@@ -337,19 +337,19 @@ test('A-04: rAt3h is recorded once and later losing ticks do not overwrite it', 
   assert.equal(created.status, 'ENTERED_LIVE');
 });
 
-test('A-04: negative rAt3h closes the position and journals r_at_decision', async () => {
+test('A-04: a hard-R checkpoint closes the position and journals r_at_decision', async () => {
   const { monitor, created, journal } = setup({
     now: NOW + 4 * 3_600_000,
     enteredAt: NOW,
     position: { markPrice: '100.5', liquidationPrice: '90' },
-    price: { last: 99.5, closed15m: { closeTime: NOW, close: 99.5 } }
+    price: { last: 99.4, closed15m: { closeTime: NOW, close: 99.4 } }
   });
   await monitor.tick();
-  assert.equal(created.rAt3h, -0.5);
+  assert.ok(Math.abs(Number(created.rAt3h) + 0.6) < 1e-9);
   assert.equal(created.status, 'CANCELLED');
   const closed = await journal.list({ kind: 'trade_closed' });
   assert.equal(closed.length, 1);
-  assert.equal(closed[0]?.payload.r_at_decision, -0.5);
+  assert.ok(Math.abs(Number(closed[0]?.payload.r_at_decision) + 0.6) < 1e-9);
   assert.equal(closed[0]?.payload.action, 'EXIT');
 });
 
@@ -360,7 +360,7 @@ test('A-04: a 24h plan checkpoints at 6h, not 3h', async () => {
     enteredAt: NOW,
     plan: { horizonHours: 24, timeStop: NOW + 30 * 3_600_000 },
     position: { markPrice: '99', liquidationPrice: '90' },
-    price: () => ({ last: 99.5, closed15m: { closeTime: NOW, close: 99.5 } })
+    price: () => ({ last: 99.4, closed15m: { closeTime: now, close: 99.4 } })
   });
 
   now = NOW + 3 * 3_600_000 + 1;
@@ -379,7 +379,7 @@ test('A-04: trade_closed export includes the new fields', async () => {
   const { monitor, journal } = setup({
     now: NOW + 4 * 3_600_000,
     enteredAt: NOW,
-    price: { last: 99.5, closed15m: { closeTime: NOW, close: 99.5 } }
+    price: { last: 99.4, closed15m: { closeTime: NOW, close: 99.4 } }
   });
   await monitor.tick();
   const closed = await journal.list({ kind: 'trade_closed' });

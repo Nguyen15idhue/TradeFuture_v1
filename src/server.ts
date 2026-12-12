@@ -289,7 +289,8 @@ const monitor = privateClient
       journal,
       actionsEnabled: config.monitorActionsEnabled,
       tickSize: tickSizeFor,
-      checkpointMinR: config.checkpointMinR,
+      checkpointStructure: config.checkpointStructure,
+      checkpointHardR: config.checkpointHardR,
       detect: (plan) => detector.detect(plan),
       aiOnEvent: async (plan, event) => {
         try {

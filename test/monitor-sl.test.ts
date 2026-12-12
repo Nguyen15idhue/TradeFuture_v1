@@ -71,7 +71,6 @@ interface SetupOptions {
   closed15m?: number;
   dropTp1?: boolean;
   tick?: number | null;
-  checkpointMinR?: number;
   /** Throw for the new stop? (restore still succeeds unless also true). */
   failMove?: boolean;
   failAll?: boolean;
@@ -136,10 +135,9 @@ const setup = (options: SetupOptions = {}) => {
     journal: new Journal(null, nowFn),
     now: nowFn,
     tickSize: options.tick === null ? undefined : async () => options.tick ?? 0.01,
-    checkpointMinR: options.checkpointMinR,
     price: async () => ({
       last: options.last ?? target.entry,
-      closed15m: { closeTime: NOW, close: options.closed15m ?? options.last ?? target.entry }
+      closed15m: { closeTime: nowFn() - 60_000, close: options.closed15m ?? options.last ?? target.entry }
     })
   });
 
@@ -208,13 +206,12 @@ test('BE is armed right after TP1 fill even without a closed 15m bar beyond TP1 
   assert.equal(created.beMoved, true);
 });
 
-test('3h checkpoint ignores fee-sized noise when CHECKPOINT_MIN_R is set', async () => {
+test('D2 checkpoint keeps fee-sized noise and cuts a real hard-R failure', async () => {
   const hold = setup({
     plan: { symbol: 'BTCUSDT', side: 1, entry: 100, sl: 99, tp1: 101, tp2: 102, feeR: 0.08 },
     enteredAt: NOW,
     now: () => NOW + 3 * 3_600_000 + 1,
-    last: 99.98,
-    checkpointMinR: 0.05
+    last: 99.98
   });
   await hold.monitor.tick();
   assert.equal(hold.created.status, 'ENTERED_LIVE', '-0.02R must not pay the round trip');
@@ -224,11 +221,23 @@ test('3h checkpoint ignores fee-sized noise when CHECKPOINT_MIN_R is set', async
     plan: { symbol: 'BTCUSDT', side: 1, entry: 100, sl: 99, tp1: 101, tp2: 102, feeR: 0.08 },
     enteredAt: NOW,
     now: () => NOW + 3 * 3_600_000 + 1,
-    last: 99.6,
-    checkpointMinR: 0.05
+    last: 99.4
   });
   await cut.monitor.tick();
-  assert.equal(cut.created.status, 'CANCELLED', '-0.4R is a real failure');
+  assert.equal(cut.created.status, 'CANCELLED', '-0.6R is a real failure even with structure intact');
+});
+
+test('D2 checkpoint cuts a closed-15m structure break before the hard-R floor', async () => {
+  const cut = setup({
+    plan: { symbol: 'BTCUSDT', side: 1, entry: 100, sl: 99, tp1: 101, tp2: 102 },
+    enteredAt: NOW,
+    now: () => NOW + 3 * 3_600_000 + 1,
+    last: 99.1,
+    closed15m: 99.1
+  });
+  await cut.monitor.tick();
+  assert.equal(cut.created.status, 'CANCELLED');
+  assert.equal(cut.created.result, 'CHECKPOINT_3H');
 });
 
 test('restore failure is reported separately: the position may be unprotected', async () => {

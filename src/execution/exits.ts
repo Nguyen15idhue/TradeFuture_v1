@@ -46,6 +46,47 @@ export function checkpointHours(plan: TradePlan): number {
   return Math.min(plan.horizonHours, base);
 }
 
+export interface CheckpointBar {
+  closeTime: number;
+  close: number;
+}
+
+export interface CheckpointStructure {
+  broken: boolean;
+  level: number;
+  buffer: number;
+  atr: number;
+}
+
+/**
+ * D2-only: the checkpoint cut is driven by the thesis, not by a small negative
+ * R. The SL was built as swing ± 0.3 ATR, so the swing level is recoverable
+ * from the original SL; a closed 15m bar beyond it (plus a buffer) invalidates
+ * the structure. Returns null when the data is not trustworthy (BOUNCE, stale
+ * bar, missing ATR, or a swing too close to entry); the caller must then defer
+ * instead of cutting on R alone.
+ */
+export function checkpointStructureAt(
+  plan: TradePlan,
+  closed15m: CheckpointBar | null | undefined,
+  now: number
+): CheckpointStructure | null {
+  if (plan.playbook !== 'TREND') return null;
+  if (!closed15m) return null;
+  if (now - closed15m.closeTime > 20 * 60_000) return null;
+  const atr = plan.atrPct
+    ? (plan.atrPct / 100) * plan.entry
+    : Math.abs(plan.entry - plan.sl);
+  if (!(atr > 0)) return null;
+  const level = plan.side === 1 ? plan.sl + 0.3 * atr : plan.sl - 0.3 * atr;
+  if (Math.abs(level - plan.entry) < 0.5 * Math.abs(plan.entry - plan.sl)) return null;
+  const buffer = Math.max(plan.entry * 0.0005, 0.1 * atr);
+  const broken = plan.side === 1
+    ? closed15m.close < level - buffer
+    : closed15m.close > level + buffer;
+  return { broken, level, buffer, atr };
+}
+
 /** P-04: only take half when R >= 0 and no closed-bar confirmation. */
 export function shouldPartial(plan: TradePlan, r: number, confirmed: boolean): boolean {
   return plan.playbook === 'BOUNCE_RECLAIM' && r >= 0 && !confirmed;
