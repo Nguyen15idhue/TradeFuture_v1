@@ -28,6 +28,12 @@ export interface AlgoRow {
   quantity: string;
   algoStatus: string;
   clientAlgoId?: string;
+  closePosition?: boolean;
+  createTime?: number;
+  updateTime?: number;
+  triggerTime?: number;
+  actualOrderId?: string;
+  actualQty?: string;
 }
 
 /** A fill from `/fapi/v1/userTrades`; realizedPnl/commission are USDT for USDT-M. */

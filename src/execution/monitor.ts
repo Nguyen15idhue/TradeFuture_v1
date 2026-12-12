@@ -21,6 +21,37 @@ export interface MonitorPrice {
   closed15m?: { closeTime: number; close: number } | null;
 }
 
+export type AlgoRole = 'sl' | 'tp1' | 'tp2';
+
+/**
+ * Protection is identified by role, not by an exact clientAlgoId. A BE/trail
+ * move replaces `planId-sl` with `planId-sl-v2`, `-sl-v3`, …; matching the
+ * literal `-sl` made the monitor report a missing SL while it was protecting.
+ */
+export const roleOfAlgo = (planId: string, plan: TradePlan, algo: AlgoRow): AlgoRole | null => {
+  const id = algo.clientAlgoId ?? '';
+  if (id === `${planId}-sl` || id.startsWith(`${planId}-sl-`)) return 'sl';
+  if (id === `${planId}-tp1`) return 'tp1';
+  if (id === `${planId}-tp2`) return 'tp2';
+  if (!id) {
+    if (algo.orderType === 'STOP_MARKET' && algo.closePosition) return 'sl';
+    if (algo.orderType === 'TAKE_PROFIT_MARKET') {
+      const trigger = Number(algo.triggerPrice);
+      if (Number.isFinite(trigger)) {
+        return Math.abs(trigger - plan.tp1) <= Math.abs(trigger - plan.tp2) ? 'tp1' : 'tp2';
+      }
+    }
+  }
+  return null;
+};
+
+/** A replacement SL needs a fresh clientAlgoId; `-sl-v2`, `-sl-v3`, … */
+export const nextSlAlgoId = (planId: string, currentId?: string): string => {
+  const match = currentId ? /-sl-v(\d+)$/.exec(currentId) : null;
+  const version = match ? Number(match[1]) + 1 : 2;
+  return `${planId}-sl-v${version}`.slice(0, 32);
+};
+
 export interface MonitorDeps {
   client: PrivateClient;
   plans: PlanStore;
@@ -274,29 +305,70 @@ export class Monitor {
       // 15m both reached it. Detect it before checking protection: after TP1 the
       // expected set is SL + TP2 (2 algos), not 3.
       if (mode === 'full') {
-        const tp1Id = `${stored.id}-tp1`.slice(0, 32);
         const hasAlgoIds = symbolAlgos.some((algo) => Boolean(algo.clientAlgoId));
-        const tp1Gone = hasAlgoIds && !symbolAlgos.some((algo) => algo.clientAlgoId === tp1Id);
+        const tp1Gone = hasAlgoIds && !symbolAlgos.some((algo) => roleOfAlgo(stored.id, stored.plan, algo) === 'tp1');
         if (tp1Gone || isTp1Hit(stored.plan, price, closed15m)) this.tp1Hits.add(stored.id);
       }
       const tp1Hit = this.tp1Hits.has(stored.id);
-      const expectedSuffixes = tp1Hit ? ['sl', 'tp2'] : ['sl', 'tp1', 'tp2'];
-      const expectedIds = expectedSuffixes.map((suffix) => `${stored.id}-${suffix}`.slice(0, 32));
+      const expectedRoles: AlgoRole[] = tp1Hit ? ['sl', 'tp2'] : ['sl', 'tp1', 'tp2'];
       const hasAlgoIds = algoKnown && symbolAlgos.some((algo) => Boolean(algo.clientAlgoId));
-      const identified = symbolAlgos.filter((algo) => algo.clientAlgoId && expectedIds.includes(algo.clientAlgoId));
+      // Map every algo to its role; a `-sl-v2` is the SL, not a missing SL.
+      const roleByAlgo = new Map<AlgoRow, AlgoRole>();
+      for (const algo of symbolAlgos) {
+        const role = roleOfAlgo(stored.id, stored.plan, algo);
+        if (role) roleByAlgo.set(algo, role);
+      }
+      // A failed cancel can leave two SLs; two closePosition stops can close the
+      // position twice. Keep the one closest to the current stop, cancel the rest.
+      const slAlgos = symbolAlgos.filter((algo) => roleByAlgo.get(algo) === 'sl');
+      let keptSl: AlgoRow | null = null;
+      if (slAlgos.length > 1) {
+        const target = stored.managedSl ?? stored.plan.sl;
+        keptSl = slAlgos.reduce((best, algo) => {
+          const bestDistance = Math.abs(Number(best.triggerPrice) - target);
+          const distance = Math.abs(Number(algo.triggerPrice) - target);
+          if (distance < bestDistance) return algo;
+          if (distance === bestDistance && Number(algo.updateTime ?? algo.createTime ?? 0) > Number(best.updateTime ?? best.createTime ?? 0)) return algo;
+          return best;
+        });
+        if (mode === 'full') {
+          for (const algo of slAlgos) {
+            if (algo.algoId === keptSl.algoId) continue;
+            try {
+              await this.deps.client.cancelAlgo(stored.plan.symbol, algo.algoId);
+              cancelledOrphans.add(algo.algoId);
+            } catch { /* the duplicate alert below retries */ }
+          }
+        }
+        await this.deps.alerts.raise({
+          severity: 'critical',
+          kind: 'SL_DUPLICATE',
+          symbol: stored.plan.symbol,
+          message: `${slAlgos.length} SL algo; giữ ${keptSl.triggerPrice}, hủy ${slAlgos.length - 1}`,
+          payload: { planId: stored.id, kept: keptSl.algoId, algoIds: slAlgos.map((algo) => algo.algoId) }
+        });
+        alerts++;
+      }
+      const identified = symbolAlgos.filter((algo) => {
+        const role = roleByAlgo.get(algo);
+        if (!role) return false;
+        if (role === 'sl' && keptSl) return algo.algoId === keptSl.algoId;
+        return true;
+      });
       // Older API/mocks may not expose clientAlgoId — fall back to symbol count.
       const planAlgos = hasAlgoIds ? identified : symbolAlgos;
       if (algoKnown) {
+        const presentRoles = new Set(identified.map((algo) => roleByAlgo.get(algo)).filter((role): role is AlgoRole => Boolean(role)));
         const missing = hasAlgoIds
-          ? expectedIds.filter((id) => !planAlgos.some((algo) => algo.clientAlgoId === id))
-          : expectedIds.slice(planAlgos.length);
+          ? expectedRoles.filter((role) => !presentRoles.has(role))
+          : expectedRoles.slice(planAlgos.length);
         if (missing.length > 0) {
-          const present = expectedIds.length - missing.length;
+          const present = expectedRoles.length - missing.length;
           await this.deps.alerts.raise({
             severity: 'critical',
             kind: 'SLTP_MISSING',
             symbol: stored.plan.symbol,
-            message: `chỉ còn ${present}/${expectedIds.length} algo (thiếu ${missing.map((id) => id.split('-').pop()).join(',')})`,
+            message: `chỉ còn ${present}/${expectedRoles.length} algo (thiếu ${missing.join(',')})`,
             payload: { planId: stored.id, missing }
           });
           this.sltpHealthy.delete(stored.id);
@@ -591,9 +663,10 @@ export class Monitor {
     }
     const target = roundPrice(newSl, tick);
     const closeSide: 'BUY' | 'SELL' = stored.plan.side === 1 ? 'SELL' : 'BUY';
-    const oldAlgo = planAlgos.find((algo) => algo.clientAlgoId === `${stored.id}-sl`.slice(0, 32) || algo.clientAlgoId === `${stored.id}-sl-v2`.slice(0, 32));
+    const oldAlgo = planAlgos.find((algo) => roleOfAlgo(stored.id, stored.plan, algo) === 'sl');
     const parsedOld = Number(oldAlgo?.triggerPrice);
     const oldSl = parsedOld > 0 ? parsedOld : (stored.managedSl ?? stored.plan.sl);
+    const nextId = nextSlAlgoId(stored.id, oldAlgo?.clientAlgoId);
 
     // A stop on the wrong side of the market would fire instantly at market.
     // Without a trustworthy last price we cannot prove the side, so keep the old stop.
@@ -623,16 +696,16 @@ export class Monitor {
         type: 'STOP_MARKET',
         triggerPrice: target,
         closePosition: true,
-        clientAlgoId: `${stored.id}-sl-v2`.slice(0, 32)
+        clientAlgoId: nextId
       });
       const open = await this.deps.client.getOpenAlgos(symbol);
-      const verified = open.some((algo) => algo.clientAlgoId && (algo.clientAlgoId === placed?.clientAlgoId || algo.clientAlgoId === `${stored.id}-sl-v2`.slice(0, 32)));
+      const verified = open.some((algo) => algo.clientAlgoId === nextId);
       if (!verified) throw new Error('SL verify failed');
       stored.managedSl = target;
       this.slRetryAt.delete(stored.id);
       // Keep the caller's snapshot current: a trail move later in the same tick
       // must see the new algo, not the one we just cancelled.
-      const nextAlgo: AlgoRow = { ...placed, clientAlgoId: placed.clientAlgoId ?? `${stored.id}-sl-v2`.slice(0, 32) };
+      const nextAlgo: AlgoRow = { ...placed, clientAlgoId: placed.clientAlgoId ?? nextId };
       const index = planAlgos.findIndex((algo) => algo.algoId === oldAlgo?.algoId);
       if (index >= 0) planAlgos[index] = nextAlgo;
       else planAlgos.push(nextAlgo);
@@ -641,7 +714,7 @@ export class Monitor {
         to: target,
         requested: newSl,
         tickSize: tick,
-        clientAlgoId: placed.clientAlgoId ?? `${stored.id}-sl-v2`.slice(0, 32),
+        clientAlgoId: placed.clientAlgoId ?? nextId,
         priceBasis: 'last'
       }, stored.id);
       await this.deps.alerts.raise({
