@@ -60,6 +60,11 @@ services:
       MONITOR_ACTIONS_ENABLED: "true"
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    # The host uses systemd-resolved (127.0.0.53); Docker's forwarder occasionally
+    # returns EAI_AGAIN. Point the container at public resolvers instead.
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     ports:
       - "${APP_BIND:-127.0.0.1}:8787:8787"
     healthcheck:

@@ -49,3 +49,49 @@ test('HTTP errors stay distinguishable from connection errors', async () => {
     }
   );
 });
+
+test('transient DNS failure is retried once (VPS EAI_AGAIN)', async () => {
+  let calls = 0;
+  const provider = createHttpProvider({
+    baseUrl: 'https://openrouter.ai/api/v1',
+    apiKey: 'test',
+    model: 'test-model',
+    fetchImpl: async () => {
+      calls += 1;
+      if (calls === 1) {
+        const error = new TypeError('fetch failed');
+        (error as Error & { cause?: unknown }).cause = { code: 'EAI_AGAIN' };
+        throw error;
+      }
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: '{"answer":"ok"}' } }],
+        usage: { prompt_tokens: 1, completion_tokens: 2 }
+      }), { status: 200 });
+    }
+  });
+
+  const result = await provider.complete({ system: 's', user: 'u', model: 'm', timeoutMs: 1_000 });
+  assert.equal(calls, 2);
+  assert.equal(result.text, '{"answer":"ok"}');
+});
+
+test('connection refused is deterministic and not retried', async () => {
+  let calls = 0;
+  const provider = createHttpProvider({
+    baseUrl: 'http://host.docker.internal:8791/v1',
+    apiKey: 'test',
+    model: 'test-model',
+    fetchImpl: async () => {
+      calls += 1;
+      const error = new TypeError('fetch failed');
+      (error as Error & { cause?: unknown }).cause = { code: 'ECONNREFUSED' };
+      throw error;
+    }
+  });
+
+  await assert.rejects(
+    provider.complete({ system: 's', user: 'u', model: 'm', timeoutMs: 1_000 }),
+    /ECONNREFUSED/
+  );
+  assert.equal(calls, 1);
+});

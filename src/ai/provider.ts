@@ -74,6 +74,17 @@ export function describeFetchError(error: unknown, host?: string): string {
   return host ? `${host}: ${detail}` : String(detail);
 }
 
+/** Connection errors worth a second attempt; a refused port or bad host is not. */
+const TRANSIENT_CODES = new Set(['EAI_AGAIN', 'ECONNRESET', 'ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET']);
+
+const causeCode = (error: unknown): string | undefined => {
+  const cause = (error as { cause?: { code?: string; errno?: string | number } } | null)?.cause;
+  if (cause?.code) return cause.code;
+  return cause?.errno !== undefined ? String(cause.errno) : undefined;
+};
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
 /** OpenAI-compatible chat-completions provider. */
 export function createHttpProvider(options: HttpProviderOptions): AiProvider {
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -84,28 +95,39 @@ export function createHttpProvider(options: HttpProviderOptions): AiProvider {
     name: options.name ?? 'http',
     async complete(request: AiRequest): Promise<AiResponse> {
       const started = Date.now();
-      let response: Response;
-      try {
-        response = await fetchImpl(`${root}/chat/completions`, {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            authorization: `Bearer ${options.apiKey}`
-          },
-          body: JSON.stringify({
-            model: request.model,
-            temperature: 0.1,
-            max_tokens: 900,
-            messages: [
-              { role: 'system', content: request.system },
-              { role: 'user', content: request.user }
-            ]
-          }),
-          signal: AbortSignal.timeout(request.timeoutMs)
-        });
-      } catch (error) {
+      let response: Response | null = null;
+      let lastError: unknown = null;
+      for (let attempt = 1; attempt <= 2; attempt += 1) {
+        try {
+          response = await fetchImpl(`${root}/chat/completions`, {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              authorization: `Bearer ${options.apiKey}`
+            },
+            body: JSON.stringify({
+              model: request.model,
+              temperature: 0.1,
+              max_tokens: 900,
+              messages: [
+                { role: 'system', content: request.system },
+                { role: 'user', content: request.user }
+              ]
+            }),
+            signal: AbortSignal.timeout(request.timeoutMs)
+          });
+          break;
+        } catch (error) {
+          lastError = error;
+          // VPS DNS occasionally returns EAI_AGAIN; one short retry saves the turn.
+          const transient = attempt < 2 && TRANSIENT_CODES.has(causeCode(error) ?? '');
+          if (!transient) break;
+          await sleep(400);
+        }
+      }
+      if (!response) {
         // Timeout has its own wrapper; this branch is DNS / refused / TLS.
-        throw new AiError('AI_UNREACHABLE', `không kết nối được AI tại ${describeFetchError(error, host)}`);
+        throw new AiError('AI_UNREACHABLE', `không kết nối được AI tại ${describeFetchError(lastError, host)}`);
       }
 
       const text = await response.text();
