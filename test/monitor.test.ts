@@ -79,10 +79,15 @@ const setup = (options: {
   if (options.enteredAt !== undefined) created.enteredAt = options.enteredAt;
 
   const alerts: AlertInput[] = [];
+  const acked: Array<{ kind: string; symbol?: string }> = [];
   const alertBus = {
     raise: async (input: AlertInput) => {
       alerts.push(input);
       return { ...input, id: 'a', ts: nowFn() };
+    },
+    ack: async (kind: string, symbol?: string) => {
+      acked.push({ kind, symbol });
+      return 1;
     }
   } as unknown as AlertBus;
   const killSwitch = { status: () => ({ enabled: false, reason: '' }) } as unknown as KillSwitch;
@@ -108,7 +113,7 @@ const setup = (options: {
     }
   });
 
-  return { monitor, plans, created, alerts, journal, now };
+  return { monitor, plans, created, alerts, acked, journal, now };
 };
 
 test('D-02: failed SL verification cancels the new algo before restoring the old one', async () => {
@@ -383,6 +388,16 @@ test('A-04: trade_closed export includes the new fields', async () => {
     assert.ok(json.includes(`"${key}"`), key);
   }
   assert.ok(journal.exportCsv(closed).includes('r_at_decision'));
+});
+
+test('A-06: a managed position clears its stale ORPHAN_POSITION alert once', async () => {
+  const { monitor, acked } = setup({
+    price: { last: 100, closed15m: { closeTime: NOW, close: 100 } }
+  });
+  await monitor.tick();
+  await monitor.tick();
+  const orphanAcks = acked.filter((entry) => entry.kind === 'ORPHAN_POSITION');
+  assert.deepEqual(orphanAcks, [{ kind: 'ORPHAN_POSITION', symbol: 'BTCUSDT' }]);
 });
 
 test('A-05: a slow tick is not overlapped by the next interval', async () => {

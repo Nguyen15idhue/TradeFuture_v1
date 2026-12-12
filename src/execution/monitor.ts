@@ -90,6 +90,8 @@ export class Monitor {
   private readonly detectEveryMs: number;
   private readonly lastDetectAt = new Map<string, number>();
   private readonly deferredCheckpoints = new Set<string>();
+  /** Symbols whose stale ORPHAN_POSITION warning was already cleared this process. */
+  private readonly orphanAcked = new Set<string>();
   /** After a failed SL move, do not cancel/restore protection again until this time. */
   private readonly slRetryAt = new Map<string, number>();
   private readonly checkpointMinR: number;
@@ -536,6 +538,11 @@ export class Monitor {
       if (!managed) {
         await this.deps.alerts.raise({ severity: 'info', kind: 'ORPHAN_POSITION', symbol: position.symbol, message: 'vị thế không do hệ thống mở', payload: { amt: position.positionAmt } });
         alerts++;
+      } else if (!this.orphanAcked.has(position.symbol)) {
+        // The position is managed again (plan hydrated/adopted): clear the stale
+        // ORPHAN_POSITION warning instead of leaving it in the UI forever.
+        this.orphanAcked.add(position.symbol);
+        await this.deps.alerts.ack?.('ORPHAN_POSITION', position.symbol);
       }
     }
 
