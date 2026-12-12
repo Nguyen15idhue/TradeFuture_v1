@@ -65,7 +65,21 @@ export class PlanStore {
   }
 
   list(): StoredPlan[] {
-    return [...this.plans.values()];
+    // A NEW plan past its TTL can never be entered. Expire it on read so the
+    // Positions page does not keep showing a dead "waiting" plan after a
+    // candidate was evaluated but not used.
+    const now = this.now();
+    const active: StoredPlan[] = [];
+    for (const stored of this.plans.values()) {
+      if (stored.status === 'NEW' && Number(stored.expiresAt) < now) {
+        stored.status = 'EXPIRED';
+        stored.result = 'TTL_EXPIRED';
+        if (this.persist) void this.save(stored);
+        continue;
+      }
+      active.push(stored);
+    }
+    return active;
   }
 
   /** Idempotent enter: repeated calls return the first result, never a duplicate order. */
