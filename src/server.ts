@@ -217,9 +217,12 @@ async function readStatusCache(waitMs = 2_500): Promise<{ positions: PositionRow
     statusCache = realtime.positions.length > 0
       ? { at: realtime.at, positions: realtime.positions, algos: [], refreshing: false }
       : { at: 0, positions: [], algos: [], refreshing: false };
+    // Cold start with no SSE snapshot: wait for the real exchange read instead
+    // of returning "0 positions / 0 algos" (the demo API takes ~15s here).
+    const budget = statusCache.at === 0 ? Math.max(waitMs, 20_000) : waitMs;
     await Promise.race([
       refreshStatusCache(),
-      new Promise<void>((resolve) => setTimeout(resolve, waitMs))
+      new Promise<void>((resolve) => setTimeout(resolve, budget))
     ]);
   } else if (Date.now() - statusCache.at > 5_000 && !statusCache.refreshing) {
     void refreshStatusCache();
