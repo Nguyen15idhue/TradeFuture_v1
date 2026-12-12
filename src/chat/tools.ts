@@ -572,6 +572,9 @@ export function createAgentTools(deps: ToolDeps): AgentTool[] {
       );
       const tiers: Record<string, number> = { FULL: 0, PROBE: 1, MICRO: 2, NO_TRADE: 3 };
       const items: Array<Record<string, unknown>> = [];
+      // Market-wide context is the same for every candidate; capture it once so
+      // the model can write Ngoại cảnh without an extra factpack round-trip.
+      let market: Record<string, unknown> | null = null;
       // Evaluate a small first page; in relaxed mode the first >=5/7 candidate
       // already produces a ticket, so a 24-item sweep only adds latency.
       const firstPass = Math.min(filtered.length, top);
@@ -581,6 +584,18 @@ export function createAgentTools(deps: ToolDeps): AgentTool[] {
         const row = filtered[index]!;
         try {
           const pack = await read.factPack.build(row.symbol);
+          if (!market) {
+            market = {
+              btcChg1h: round(pack.context.market.btcChg1h, 4),
+              ethChg1h: round(pack.context.market.ethChg1h, 4),
+              beta: round(pack.context.market.beta, 4),
+              breadth: pack.context.market.breadth ?? null,
+              newsRisk: pack.context.newsRisk,
+              newsStatus: pack.context.newsStatus,
+              session: pack.context.session.session,
+              tradfiOpen: pack.context.session.tradfiOpen
+            };
+          }
           const side = row.side === 'SHORT' ? -1 : 1;
           const env = await envFor(read, row.symbol);
           const result = evaluatePlan({ pack, side, horizonHours: hours, equity: read.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates });
@@ -603,6 +618,9 @@ export function createAgentTools(deps: ToolDeps): AgentTool[] {
             plan: result.plan
               ? { entry: round(result.plan.entry, 6), sl: round(result.plan.sl, 6), tp1: round(result.plan.tp1, 6), tp2: round(result.plan.tp2, 6), qty: round(result.plan.qty, 8), riskPct: round(result.plan.riskPct, 4), riskUsdt: round(result.plan.riskUsdt, 2), stopPct: round(result.plan.stopPct, 4), rrTp1: 1, rrTp2: 2 }
               : null,
+            fundingRate: round(pack.derivatives.funding?.fundingRate, 6),
+            spreadPct: round(pack.liquidity?.spreadPct ?? pack.price.spreadPct, 4),
+            thin: pack.liquidity?.thin ?? null,
             advisory,
             warnings: summary.warnings ?? [],
             softFails: result.softFails.map((gate) => gate.id),
@@ -630,12 +648,13 @@ export function createAgentTools(deps: ToolDeps): AgentTool[] {
           ranked: items.length,
           usable,
           held: [...held],
+          market,
           note: usable === 0
             ? 'Không ứng viên nào qua đủ hard gate; trình bày kèo gần nhất + lý do từng gate.'
             : 'Có ứng viên usable; trình bày ticket + cảnh báo.',
           items: ranked
         }),
-        data: { hours, scanned: rows.length, candidates: filtered.length, held: [...held], items: ranked },
+        data: { hours, scanned: rows.length, candidates: filtered.length, held: [...held], market, items: ranked },
         citations: ['rules/gates.ts', 'rules/plan.ts'],
         warnings: usable === 0 ? ['NO_USABLE_PLAN'] : []
       };

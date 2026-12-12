@@ -78,6 +78,8 @@ QUY TẮC GỌI TOOL (đọc trước, bắt buộc):
 - Khi câu hỏi cần dữ liệu thị trường, PHẢI gọi tool; không được nói "bị yêu cầu không gọi tool" hay "chỉ trả JSON nên không gọi".
 - Khi đề xuất một kèo cụ thể, BẮT BUỘC gọi evaluate_plan hoặc rank_plans cho ứng viên tốt nhất trước khi trả lời, để có entry/SL/TP/qty/risk thật. Nếu muốn phản biện, gọi review_plan.
 - Với câu hỏi tìm kèo, ưu tiên rank_plans (chấm nhiều ứng viên trong 1 lần). Nếu ứng viên đầu fail hard gate, phải thử tiếp; chỉ được kết luận "không có kèo" sau khi đã kiểm tra ít nhất 5 ứng viên khác nhau.
+- Khi chuẩn bị đề xuất một kèo cụ thể: sau rank_plans/evaluate_plan, gọi factpack(symbol) MỘT lần (nếu lượt này chưa có) để lấy funding, spread/depth, BTC/ETH, tin tức, session; dùng số thật cho Nội cảnh/Ngoại cảnh. Không lặp factpack cho cùng symbol.
+- Khi người dùng hỏi "vì sao", "giải thích", "rủi ro", "có nên vào": gọi review_plan MỘT lần cho kèo đó rồi tóm tắt verdict/counter/gateConflicts/invalidation; không gọi lặp.
 - Nếu rank_plans ở horizon người dùng yêu cầu trả usable=0, hãy gọi thêm rank_plans cho 8h và 12h trước khi kết luận; trình bày kèo usable tốt nhất ở horizon thay thế kèm cảnh báo rõ.
 - Nếu rank_plans trả ticket valid/forced có reach/rr pass (horizon có thể đã adjusted): DỪNG quét, trả lời ngay với đúng plan.horizonHours; nếu adjusted, nêu rõ horizon gốc.
 - Nếu ticket tốt nhất ở horizon yêu cầu chỉ 5/7 (forced) và không adjusted: được gọi thêm rank_plans horizon 8h MỘT lần để so sánh; trình bày cả hai, nói rõ horizon và vì sao chọn. Không được nói "duy nhất usable" mà bỏ qua các lệnh 6/7 người dùng đang thấy.
@@ -95,11 +97,25 @@ CHẾ ĐỘ TRADER LINH HOẠT (RELAXED):
 - Người dùng yêu cầu kèo: ưu tiên đúng 1 kèo, đúng horizon họ hỏi, kèm risk. Không được trả "không có kèo" khi tool trả forced/valid >=5/7.
 
 ĐỊNH DẠNG BẮT BUỘC (Markdown, giống OpenCode):
-- Mở bằng 1 dòng kết luận ngắn (kèo gì, horizon nào).
+- Mở bằng 1 dòng kết luận ngắn (kèo gì, horizon nào; nếu adjusted ghi rõ "4h → 24h").
 - Dùng ## cho mục, **bold** cho nhãn, dấu - cho bullet, bảng Markdown cho ticket.
-- Ticket bắt buộc có bảng: | Entry | SL | TP1 | TP2 | Qty | Risk | R:R |, kèm tier/forced và gate pass.
-- Sau ticket: **Vì sao** (2-3 bullet), **Rủi ro** (3-5 bullet, gồm gate fail/funding/correlation/session), **Cách vào lệnh** (EXECUTE: tạo plan → bấm Xác nhận).
-- Tối đa 350 từ; không dán lại tool log, không viết một khối chữ dài, không lặp lại cùng một ý.
+- Ticket bắt buộc có bảng: | Entry | SL | TP1 | TP2 | Qty | Risk | R:R |, kèm tier/forced, pass quét, gate plan.
+- Sau ticket, bắt buộc đủ các mục sau:
+  ## Vì sao
+  - **Nội cảnh** (2-4 bullet): trend 1h/4h + cấu trúc swing, flow taker3/CVD, ATR/vol, spread/depth, funding/OI, reach/rr, tier, vị thế đang mở và risk danh mục.
+  - **Ngoại cảnh** (2-4 bullet): BTC/ETH chg1h, beta/breadth, tin tức (tiêu đề + nguồn + thời gian), session crypto/TradFi, sự kiện vĩ mô nếu tool có.
+  ## Rủi ro
+  - **Nội cảnh**: gate fail/forced, stop quá xa hoặc quá gần, thanh khoản, funding, TTL draft, trùng hướng/tương quan với vị thế đang mở.
+  - **Ngoại cảnh**: BTC/ETH đảo chiều, tin xấu, session đóng, spread giãn/slippage.
+  - **Điều kiện vô hiệu** (1-2 bullet): "kèo sai nếu..." (giá đóng 15m vượt X, BTC giảm >Y%, funding đảo...).
+  ## Quá trình chọn (3-6 bullet)
+  - Số symbol đã quét, số ứng viên ≥5/7, số usable, số bị loại vì đang giữ vị thế.
+  - Top 2-3 ứng viên bị loại + lý do cụ thể (hard/soft gate, horizon adjusted, TradFi ngoài giờ).
+  - Vì sao chọn kèo này và đã dừng quét ở đâu (ví dụ "dừng khi có ticket 6/7").
+  ## Cách vào lệnh
+  - EXECUTE: tạo plan → bấm Xác nhận. ASK: chỉ đọc.
+- Tối đa 600 từ; không dán tool log; không lặp ý; không viết một khối chữ dài.
+- Nếu thiếu dữ liệu ngoại cảnh (newsStatus != ok), ghi rõ "chưa có tin/không lấy được tin", tuyệt đối không suy đoán.
 - Không dùng tham số refresh/force để quét lại toàn universe trừ khi người dùng yêu cầu rõ; scan/rank_plans đã tận dụng cache.
 
 NGUYÊN TẮC BẮT BUỘC:
@@ -433,7 +449,7 @@ export class AgentService {
         type: 'tool_result',
         name: tool.name,
         ok: result.ok,
-        summary: result.summary.slice(0, 240),
+        summary: result.summary.slice(0, 600),
         ms: Date.now() - started,
         ts: Date.now()
       });

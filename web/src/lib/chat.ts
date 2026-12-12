@@ -49,6 +49,34 @@ export interface ChatSessionSummary {
   messages: number;
 }
 
+export interface TraceStep {
+  kind: string;
+  text: string;
+  status?: string;
+}
+
+/**
+ * One-line summary for the collapsed agent trace (reasoning + tool calls).
+ * While streaming it shows the active step; afterwards it shows the step count
+ * and the tool chain, like OpenCode's collapsed "worked for ..." line.
+ */
+export function summarizeTrace(steps: TraceStep[] | undefined, tools: string[] | undefined, streaming: boolean): string {
+  const list = steps ?? [];
+  if (streaming) {
+    const active = [...list].reverse().find((step) => step.kind !== 'done');
+    if (active?.text) {
+      const text = active.text.replace(/\s+/g, ' ').trim();
+      return text.length > 96 ? `${text.slice(0, 96)}…` : text;
+    }
+    return 'Đang xử lý…';
+  }
+  if (list.some((step) => step.kind === 'error' || step.status === 'error')) {
+    return `Quá trình · ${list.length} bước · có lỗi`;
+  }
+  const toolText = tools?.length ? ` · ${tools.join(' → ')}` : '';
+  return `Quá trình · ${list.length} bước${toolText}`;
+}
+
 const authHeaders = (): Record<string, string> => {
   const token = getControlToken();
   return token ? { 'x-control-token': token } : {};

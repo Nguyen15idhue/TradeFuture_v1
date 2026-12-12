@@ -1649,6 +1649,65 @@ textarea:focus-visible,
   animation: chat-pulse 1.1s ease-in-out infinite;
 }
 
+/* Collapsible agent trace (reasoning + tools): collapsed by default. */
+.chat-trace {
+  margin: 8px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
+}
+
+.chat-trace > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--fs-small);
+  color: var(--ink-2);
+  user-select: none;
+}
+
+.chat-trace > summary::-webkit-details-marker {
+  display: none;
+}
+
+.chat-trace__icon {
+  width: 14px;
+  text-align: center;
+}
+
+.chat-trace--error .chat-trace__icon {
+  color: var(--pill-negative-ink, #b42318);
+}
+
+.chat-trace__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-trace__chevron {
+  margin-left: auto;
+  opacity: 0.7;
+  transition: transform 120ms ease;
+}
+
+.chat-trace[open] .chat-trace__chevron {
+  transform: rotate(90deg);
+}
+
+.chat-trace .chat-timeline {
+  margin: 0;
+  border-left: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 6px 6px;
+  max-height: 340px;
+  overflow: auto;
+}
+
 @keyframes chat-pulse {
   0%, 100% { opacity: 0.25; }
   50% { opacity: 1; }

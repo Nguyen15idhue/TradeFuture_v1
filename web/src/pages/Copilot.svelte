@@ -5,6 +5,7 @@
     fetchSessionMessages,
     fetchSessions,
     streamChat,
+    summarizeTrace,
     type ChatHistoryMessage,
     type ChatMode,
     type ChatResponse,
@@ -56,6 +57,10 @@
     steps?: Step[];
     tools?: string[];
     streaming?: boolean;
+    /** Trace (reasoning + tool calls) is expanded while streaming. */
+    traceOpen?: boolean;
+    /** The user toggled the trace; stop auto-collapsing it. */
+    tracePinned?: boolean;
   }
 
   const WELCOME = 'ASK chỉ đọc: kiến thức hệ thống, dữ liệu, tin tức có nguồn. EXECUTE được tạo plan/draft nhưng luôn cần bạn bấm Xác nhận.';
@@ -163,7 +168,7 @@
               status: event.ok ? 'done' : 'error',
               ok: event.ok,
               ms: event.ms,
-              text: summary ? `${step.name} · ${summary.slice(0, 180)}${summary.length > 180 ? '…' : ''}` : step.text
+              text: summary ? `${step.name} · ${summary.slice(0, 600)}${summary.length > 600 ? '…' : ''}` : step.text
             }
           : step
       ))
@@ -176,7 +181,7 @@
     draft = '';
     busy = true;
     messages = [...messages, { role: 'user', text: value }];
-    messages = [...messages, { role: 'assistant', mode, text: '', steps: [], streaming: true }];
+    messages = [...messages, { role: 'assistant', mode, text: '', steps: [], streaming: true, traceOpen: true }];
     controller = new AbortController();
     try {
       await streamChat({
@@ -217,7 +222,12 @@
           }
           if (event.type === 'error') {
             pushStep({ kind: 'error', text: event.message ?? 'lỗi', ts: event.ts });
-            updateLast((message) => ({ ...message, text: message.text || `Lỗi: ${event.message ?? 'unknown'}`, streaming: false }));
+            updateLast((message) => ({
+              ...message,
+              text: message.text || `Lỗi: ${event.message ?? 'unknown'}`,
+              streaming: false,
+              traceOpen: message.tracePinned ? message.traceOpen : false
+            }));
             return;
           }
           if (event.type === 'done' && event.response) {
@@ -233,8 +243,9 @@
                 action: response.action ?? 'execute',
                 preview: (response.preview ?? {}) as DraftPreview
               } : undefined,
-              steps: [...(message.steps ?? []), { kind: 'done', text: response.tools?.length ? `Xong · ${response.tools.join(' → ')}` : 'Xong', ts: event.ts }],
+              tools: response.tools ?? message.tools,
               streaming: false,
+              traceOpen: message.tracePinned ? message.traceOpen : false,
               text: message.text || response.answer || response.reply || '—'
             }));
           }
@@ -250,7 +261,9 @@
     } finally {
       busy = false;
       controller = null;
-      messages = messages.map((message) => (message.streaming ? { ...message, streaming: false } : message));
+      messages = messages.map((message) => (message.streaming
+        ? { ...message, streaming: false, traceOpen: message.tracePinned ? message.traceOpen : false }
+        : message));
       void refreshSessions();
     }
   }
@@ -288,6 +301,20 @@
     if (step.kind === 'done') return '✓';
     if (step.kind === 'answer') return '✎';
     return step.status === 'done' ? '✓' : step.status === 'error' ? '!' : '⚙';
+  }
+
+  function setTraceOpen(index: number, open: boolean): void {
+    messages = messages.map((message, position) => position === index ? { ...message, traceOpen: open } : message);
+  }
+
+  function pinTrace(index: number): void {
+    messages = messages.map((message, position) => position === index ? { ...message, tracePinned: true } : message);
+  }
+
+  function traceIcon(message: Message): string {
+    if (message.streaming) return '◌';
+    if (message.steps?.some((step) => step.kind === 'error' || step.status === 'error')) return '!';
+    return '✓';
   }
 </script>
 
@@ -333,7 +360,7 @@
 
 <div class="chat">
   <div class="chat__messages" bind:this={scroller}>
-    {#each messages as message}
+    {#each messages as message, messageIndex}
       <div class="msg" class:msg--assistant={message.role === 'assistant'} class:msg--user={message.role === 'user'}>
         <span class="msg__role">
           {message.role === 'assistant' ? 'Copilot' : 'Bạn'}
@@ -342,16 +369,28 @@
         </span>
 
         {#if message.steps && message.steps.length > 0}
-          <div class="chat-timeline">
-            {#each message.steps as step}
-              <div class="chat-step" class:chat-step--error={step.kind === 'error' || step.status === 'error'} class:chat-step--done={step.status === 'done' || step.kind === 'done'}>
-                <span class="chat-step__icon">{stepIcon(step)}</span>
-                <span class="chat-step__label">{step.text}</span>
-                {#if step.ms !== undefined}<span class="faint chat-step__ms">{step.ms}ms</span>{/if}
-                {#if step.status === 'start'}<span class="chat-step__pulse" aria-label="đang chạy"></span>{/if}
-              </div>
-            {/each}
-          </div>
+          <details
+            class="chat-trace"
+            class:chat-trace--error={message.steps.some((step) => step.kind === 'error' || step.status === 'error')}
+            open={message.traceOpen ?? false}
+            ontoggle={(event) => setTraceOpen(messageIndex, (event.currentTarget as HTMLDetailsElement).open)}
+          >
+            <summary class="chat-trace__summary" onclick={() => pinTrace(messageIndex)}>
+              <span class="chat-trace__icon">{traceIcon(message)}</span>
+              <span class="chat-trace__label">{summarizeTrace(message.steps, message.tools, Boolean(message.streaming))}</span>
+              <span class="chat-trace__chevron" aria-hidden="true">▸</span>
+            </summary>
+            <div class="chat-timeline">
+              {#each message.steps as step}
+                <div class="chat-step" class:chat-step--error={step.kind === 'error' || step.status === 'error'} class:chat-step--done={step.status === 'done' || step.kind === 'done'}>
+                  <span class="chat-step__icon">{stepIcon(step)}</span>
+                  <span class="chat-step__label">{step.text}</span>
+                  {#if step.ms !== undefined}<span class="faint chat-step__ms">{step.ms}ms</span>{/if}
+                  {#if step.status === 'start'}<span class="chat-step__pulse" aria-label="đang chạy"></span>{/if}
+                </div>
+              {/each}
+            </div>
+          </details>
         {/if}
 
         {#if message.text}
