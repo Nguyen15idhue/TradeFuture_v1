@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ScanService, type ScanEvent } from '../src/commands/scanService.js';
+import { ScanService, smallUniverseNote, type ScanEvent } from '../src/commands/scanService.js';
 import type { ScanRow, ScanOptions } from '../src/commands/scan.js';
 import type { UniverseEntry, UniverseService } from '../src/universe.js';
 
@@ -190,4 +190,14 @@ test('ScanService: a Binance ban surfaces as an error view, not a hang', async (
   const queried = service.query({ hours: 8 });
   assert.equal(queried.data.running, false);
   assert.match(queried.data.error ?? '', /banned/);
+});
+
+test('smallUniverseNote explains a narrow universe and stays quiet above 100', () => {
+  const note = smallUniverseNote(94, 30_000_000);
+  assert.ok(note);
+  assert.match(note!, /94 symbol/);
+  assert.match(note!, /30M/);
+  assert.match(note!, /20M/);
+  assert.equal(smallUniverseNote(118, 20_000_000), null);
+  assert.equal(smallUniverseNote(0, 30_000_000), null);
 });

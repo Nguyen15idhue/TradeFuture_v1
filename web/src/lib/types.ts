@@ -78,6 +78,9 @@ export interface ScanResponse {
     running?: boolean;
     progress?: ScanView;
     error?: string | null;
+    scanEnv?: string;
+    minQuoteVolume?: number;
+    note?: string | null;
   };
 }
 

@@ -20,7 +20,7 @@ import { runOnEvent } from './ai/onEvent.js';
 import { aiEndpoint, describeFetchError, modelFor, providerFromEnv } from './ai/provider.js';
 import { PlanStore } from './commands/planStore.js';
 import { UniverseScanner } from './commands/scan.js';
-import { ScanService } from './commands/scanService.js';
+import { ScanService, smallUniverseNote } from './commands/scanService.js';
 import { CandleService } from './store/candleService.js';
 import { BinanceLimiter } from './util/binanceLimiter.js';
 import { loadRateBan, saveRateBan } from './store/rateLimits.js';
@@ -842,7 +842,17 @@ app.get('/api/scan', async (request) => {
   const hours = Math.max(1, Math.min(48, Number(query.hours ?? 8) || 8));
   // Non-blocking: returns the last result immediately and refreshes in the
   // background, while progress streams over /api/stream as `scan` events.
-  return scanService.query({ hours, limit, refresh: query.refresh === '1', rowLimit: rows });
+  const result = scanService.query({ hours, limit, refresh: query.refresh === '1', rowLimit: rows });
+  const total = result.data.universe?.total ?? result.data.total;
+  return {
+    ...result,
+    data: {
+      ...result.data,
+      scanEnv: config.scanEnv,
+      minQuoteVolume: config.minQuoteVolume,
+      note: smallUniverseNote(total, config.minQuoteVolume)
+    }
+  };
 });
 
 app.get('/api/scan/status', async () => ({ at: Date.now(), ...scanService.view() }));

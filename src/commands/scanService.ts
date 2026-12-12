@@ -131,6 +131,17 @@ const banUntilOf = (message: string, now: number): number | null => {
 const round1 = (value: number): number => Math.round(value * 10) / 10;
 
 /**
+ * A volume floor that leaves fewer than ~100 symbols makes ranking noisy and
+ * hides the fact that the venue is liquid. Surface the threshold so the user
+ * can decide to lower it instead of wondering why only ~94 symbols exist.
+ */
+export function smallUniverseNote(total: number, minQuoteVolume: number): string | null {
+  if (!(total > 0) || total >= 100) return null;
+  const threshold = Math.round(minQuoteVolume / 1_000_000);
+  return `Universe chỉ ${total} symbol ở ngưỡng ≥${threshold}M; hạ MIN_QUOTE_VOLUME (20M → ~118, 10M → ~168) nếu muốn quét rộng hơn.`;
+}
+
+/**
  * One scanner for the whole process:
  * - single-flight: concurrent page loads / chat commands share one sweep;
  * - cache + background interval, so the UI always has a recent result;

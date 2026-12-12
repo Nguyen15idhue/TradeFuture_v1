@@ -53,7 +53,7 @@ npm run backtest:exit  # research/backtest/exit-test.mjs
 
 ## Trading rules that caused real losses when missed
 
-- **Never hardcode symbols.** Universe comes from `exchangeInfo` of the execution env: `TRADING`, USDT, age ≥30d, quoteVolume24h ≥30M. Demo and live differ (measured 2026-12-09 at ≥30M: demo 558 symbols / 30 TradFi, prod 755 / 233; raw lists are larger). Some symbols exist on only one side, e.g. BZUSDT is not on demo.
+- **Never hardcode symbols.** Universe comes from `exchangeInfo` of the scan/data env: `TRADING`, USDT, age ≥30d, `quoteVolume24h ≥ MIN_QUOTE_VOLUME` (default 30M). Total USDT perps: prod ~776, demo ~558; at ≥30M real prod is ~95–101, while demo shows ~477–528 because testnet volumes are inflated. `SCAN_ENV=prod` keeps signals on real data; the exec env is only for filters/orders. Some symbols exist on only one side, e.g. BZUSDT is not on demo.
 - **Separate data from execution.** `DATA_ENV=prod` for signals/backtest, `EXEC_ENV=demo` for orders. Trade only if the symbol is Tradeable in the exec env **and** Calibrated (present in both). Filters/leverage must be read from the exec env at order time.
 - **No fixed 1% risk.** Risk is dynamic: `clamp(min(1.0, 2.0×stopPct) × q × v × d, 0.15, 1.0)`. Reject unreachable targets: TP1 ≤0.7×P75(h), TP2 ≤P90(h), SL ≤1.5×P75(h). A 2h horizon has no default rule set (probe only).
 - **Rule sets differ by asset class × horizon** (crypto/tradfi × 1–4h/4–8h/8–24h/24–48h). Do not apply one rigid 8-gate checklist everywhere.

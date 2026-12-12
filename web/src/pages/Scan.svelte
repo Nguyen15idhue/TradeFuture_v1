@@ -33,6 +33,9 @@
   let visible = $state(80);
   let hours = $state(8);
   let progress = $state<ScanView | null>(null);
+  let scanEnv = $state('');
+  let minQuoteVolume = $state(0);
+  let universeNote = $state('');
 
   const running = $derived(progress?.phase === 'running');
   const scanPct = $derived(progress && progress.total > 0 ? Math.min(100, Math.round((progress.scanned / progress.total) * 100)) : 0);
@@ -86,6 +89,9 @@
       rows = result.data?.rows ?? [];
       scanned = result.data?.scanned ?? 0;
       universeTotal = result.data?.universe?.total ?? result.data?.total ?? scanned;
+      scanEnv = result.data?.scanEnv ?? '';
+      minQuoteVolume = result.data?.minQuoteVolume ?? 0;
+      universeNote = result.data?.note ?? '';
       at = result.data?.asOf ?? 0;
       if (result.data?.progress) progress = result.data.progress;
       if (result.data?.error) error = result.data.error;
@@ -110,7 +116,11 @@
   <div class="page-head__text">
     <h1>Quét thị trường</h1>
     <p class="subline">
-      Universe exec <span class="mono">{universeTotal}</span> symbol
+      Universe {scanEnv === 'prod' ? 'data (prod)' : scanEnv || 'data'} <span class="mono">{universeTotal}</span> symbol
+      {#if minQuoteVolume}
+        <span class="sep">·</span>
+        ngưỡng ≥<span class="mono">{Math.round(minQuoteVolume / 1_000_000)}M</span>
+      {/if}
       <span class="sep">·</span>
       quét <span class="mono">{scanned}</span>
       <span class="sep">·</span>
@@ -123,6 +133,9 @@
       {/if}
       {#if at}<span class="sep">·</span> <Freshness asOf={at} label="quét" />{/if}
     </p>
+    {#if universeNote}
+      <p class="faint" style="margin-top:4px;font-size:var(--fs-small)">{universeNote}</p>
+    {/if}
   </div>
   <div class="page-head__actions">
     <button class="btn btn--primary" onclick={() => void load(true)} disabled={loading || running}>

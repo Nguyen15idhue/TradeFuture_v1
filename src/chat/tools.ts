@@ -1,4 +1,5 @@
 import { config } from '../config.js';
+import { smallUniverseNote } from '../commands/scanService.js';
 import { evaluatePlan, type PlanResult } from '../rules/plan.js';
 import { answerKnowledge } from './knowledge.js';
 import { searchExternal } from './external.js';
@@ -639,6 +640,7 @@ export function createAgentTools(deps: ToolDeps): AgentTool[] {
       });
       const ranked = items.slice(0, top);
       const usable = items.filter((item) => item.valid).length;
+      const smallNote = smallUniverseNote(rows.length, config.minQuoteVolume);
       return {
         ok: items.length > 0,
         summary: compact({
@@ -648,15 +650,22 @@ export function createAgentTools(deps: ToolDeps): AgentTool[] {
           ranked: items.length,
           usable,
           held: [...held],
+          minQuoteVolume: config.minQuoteVolume,
           market,
-          note: usable === 0
-            ? 'Không ứng viên nào qua đủ hard gate; trình bày kèo gần nhất + lý do từng gate.'
-            : 'Có ứng viên usable; trình bày ticket + cảnh báo.',
+          note: [
+            usable === 0
+              ? 'Không ứng viên nào qua đủ hard gate; trình bày kèo gần nhất + lý do từng gate.'
+              : 'Có ứng viên usable; trình bày ticket + cảnh báo.',
+            smallNote
+          ].filter(Boolean).join(' '),
           items: ranked
         }),
-        data: { hours, scanned: rows.length, candidates: filtered.length, held: [...held], market, items: ranked },
+        data: { hours, scanned: rows.length, candidates: filtered.length, held: [...held], market, minQuoteVolume: config.minQuoteVolume, items: ranked },
         citations: ['rules/gates.ts', 'rules/plan.ts'],
-        warnings: usable === 0 ? ['NO_USABLE_PLAN'] : []
+        warnings: [
+          ...(usable === 0 ? ['NO_USABLE_PLAN'] : []),
+          ...(smallNote ? ['SMALL_UNIVERSE'] : [])
+        ]
       };
     }
   });
