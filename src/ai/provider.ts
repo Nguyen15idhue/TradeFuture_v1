@@ -95,9 +95,9 @@ export function createHttpProvider(options: HttpProviderOptions): AiProvider {
     name: options.name ?? 'http',
     async complete(request: AiRequest): Promise<AiResponse> {
       const started = Date.now();
-      let response: Response | null = null;
       let lastError: unknown = null;
       for (let attempt = 1; attempt <= 2; attempt += 1) {
+        let response: Response;
         try {
           response = await fetchImpl(`${root}/chat/completions`, {
             method: 'POST',
@@ -116,44 +116,46 @@ export function createHttpProvider(options: HttpProviderOptions): AiProvider {
             }),
             signal: AbortSignal.timeout(request.timeoutMs)
           });
-          break;
         } catch (error) {
           lastError = error;
           // VPS DNS occasionally returns EAI_AGAIN; one short retry saves the turn.
           const transient = attempt < 2 && TRANSIENT_CODES.has(causeCode(error) ?? '');
-          if (!transient) break;
+          if (!transient) {
+            throw new AiError('AI_UNREACHABLE', `không kết nối được AI tại ${describeFetchError(lastError, host)}`);
+          }
           await sleep(400);
+          continue;
         }
-      }
-      if (!response) {
-        // Timeout has its own wrapper; this branch is DNS / refused / TLS.
-        throw new AiError('AI_UNREACHABLE', `không kết nối được AI tại ${describeFetchError(lastError, host)}`);
-      }
 
-      const text = await response.text();
-      if (!response.ok) {
-        throw new AiError('AI_HTTP', `HTTP ${response.status}: ${text.slice(0, 200)}`);
+        const text = await response.text();
+        if (!response.ok) {
+          throw new AiError('AI_HTTP', `HTTP ${response.status}: ${text.slice(0, 200)}`);
+        }
+        let parsed: {
+          choices?: Array<{ message?: { content?: string } }>;
+          usage?: { prompt_tokens?: number; completion_tokens?: number };
+        };
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          throw new AiError('AI_BAD_RESPONSE', 'response không phải JSON');
+        }
+        const content = parsed.choices?.[0]?.message?.content;
+        if (typeof content === 'string' && content.trim()) {
+          return {
+            text: content,
+            model: request.model,
+            latencyMs: Date.now() - started,
+            tokensIn: Number(parsed.usage?.prompt_tokens ?? 0),
+            tokensOut: Number(parsed.usage?.completion_tokens ?? 0)
+          };
+        }
+        // OpenRouter sometimes returns an empty completion; retry once so the
+        // analyst/critic fail-safe does not turn a hiccup into a VETO.
+        lastError = new AiError('AI_EMPTY', 'model trả nội dung rỗng');
+        if (attempt < 2) await sleep(400);
       }
-      let parsed: {
-        choices?: Array<{ message?: { content?: string } }>;
-        usage?: { prompt_tokens?: number; completion_tokens?: number };
-      };
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        throw new AiError('AI_BAD_RESPONSE', 'response không phải JSON');
-      }
-      const content = parsed.choices?.[0]?.message?.content;
-      if (typeof content !== 'string' || !content.trim()) {
-        throw new AiError('AI_EMPTY', 'model trả nội dung rỗng');
-      }
-      return {
-        text: content,
-        model: request.model,
-        latencyMs: Date.now() - started,
-        tokensIn: Number(parsed.usage?.prompt_tokens ?? 0),
-        tokensOut: Number(parsed.usage?.completion_tokens ?? 0)
-      };
+      throw lastError instanceof Error ? lastError : new AiError('AI_EMPTY', 'model trả nội dung rỗng');
     }
   };
 }

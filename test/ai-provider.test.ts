@@ -76,6 +76,26 @@ test('transient DNS failure is retried once (VPS EAI_AGAIN)', async () => {
   assert.equal(result.text, '{"answer":"ok"}');
 });
 
+test('an empty completion is retried once', async () => {
+  let calls = 0;
+  const provider = createHttpProvider({
+    baseUrl: 'http://ai.local/v1',
+    apiKey: 'test',
+    model: 'test-model',
+    fetchImpl: async () => {
+      calls += 1;
+      const content = calls === 1 ? '' : '{"answer":"ok"}';
+      return new Response(JSON.stringify({
+        choices: [{ message: { content } }],
+        usage: { prompt_tokens: 1, completion_tokens: 2 }
+      }), { status: 200 });
+    }
+  });
+  const result = await provider.complete({ system: 's', user: 'u', model: 'm', timeoutMs: 1_000 });
+  assert.equal(calls, 2);
+  assert.equal(result.text, '{"answer":"ok"}');
+});
+
 test('connection refused is deterministic and not retried', async () => {
   let calls = 0;
   const provider = createHttpProvider({
