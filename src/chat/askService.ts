@@ -112,8 +112,8 @@ export class AskService {
         }
       };
     }
-    const snapshot = await this.deps.universe.get(config.execEnv);
-    const key = `${config.execEnv}:${limitArg ?? 'all'}:${hours}`;
+    const snapshot = await this.deps.universe.get(config.scanEnv);
+    const key = `${config.scanEnv}:${limitArg ?? 'all'}:${hours}`;
     const now = Date.now();
     if (!force && this.scanCache && this.scanCache.key === key && now - this.scanCache.at < 60_000) {
       const cached = this.scanCache;

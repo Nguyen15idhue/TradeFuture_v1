@@ -6,6 +6,7 @@ import type { CommandResult } from '../commands/service.js';
 import type { ExecuteDeps } from './types.js';
 import type { AskService } from './askService.js';
 import { recordTradeClosed } from '../execution/tradeRecord.js';
+import { sameSideExposure, sideLabel } from '../execution/exposure.js';
 
 const sideFrom = (value: string | undefined): 1 | -1 | 0 => {
   const v = (value ?? '').toLowerCase();
@@ -103,12 +104,13 @@ export class ExecuteService {
       plan: stored.plan,
       gates: result.gates,
       reasons: result.reasons,
-      aiVerdict
+      aiVerdict,
+      aiReviewEnabled: config.ai.reviewEnabled
     }, stored.id);
     return {
       ok: true,
-      reply: `${planLine(result)}\nplanId ${stored.id} (TTL 5 phút)${aiVerdict ? ` | AI ${aiVerdict}` : ''}`,
-      data: { planId: stored.id, plan: stored.plan, tier: result.tier, softFails: result.softFails, expiresAt: stored.expiresAt, aiVerdict }
+      reply: `${planLine(result)}\nplanId ${stored.id} (TTL 5 phút)${aiVerdict ? ` | AI ${aiVerdict}` : config.ai.reviewEnabled ? '' : ' | GATE-ONLY (AI review tắt)'}`,
+      data: { planId: stored.id, plan: stored.plan, tier: result.tier, softFails: result.softFails, expiresAt: stored.expiresAt, aiVerdict, aiReviewEnabled: config.ai.reviewEnabled }
     };
   }
 
@@ -122,6 +124,14 @@ export class ExecuteService {
     const used = entered.reduce((sum, plan) => sum + plan.plan.riskPct, 0);
     if (entered.length >= 4 || used + stored.plan.riskPct > 3) {
       return { ok: false, code: 'RISK_BUDGET', reply: `risk đã dùng ${used.toFixed(2)}% / 3%, ${entered.length} lệnh` };
+    }
+    const exposure = sameSideExposure(entered, stored.plan.side, this.deps.maxSameSidePositions ?? config.maxSameSidePositions);
+    if (!exposure.ok) {
+      return {
+        ok: false,
+        code: 'SAME_SIDE_LIMIT',
+        reply: `đã có ${exposure.openSameSide}/${exposure.limit} lệnh ${sideLabel(stored.plan.side)} LIVE — cùng một bet BTC-beta; đóng bớt hoặc chờ lệnh khác đóng.`
+      };
     }
     let pack: FactPack;
     try {

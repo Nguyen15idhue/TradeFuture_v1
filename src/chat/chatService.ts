@@ -1,4 +1,5 @@
 import { audit } from '../audit.js';
+import { logger } from '../util/logger.js';
 import type { CommandResult } from '../commands/service.js';
 import type { ExecuteService } from './executeService.js';
 import { DraftStore, type DraftPreview } from './drafts.js';
@@ -94,6 +95,7 @@ export class ChatService {
       });
     } catch (error) {
       const code = error instanceof Error && error.message.startsWith('AI_UNAVAILABLE') ? 'AI_UNAVAILABLE' : 'AGENT_ERROR';
+      logger.warn('chat_turn_failed', { mode, code, error });
       return {
         mode,
         intent: 'agent',
@@ -145,6 +147,7 @@ export class ChatService {
       });
     } catch (error) {
       const text = error instanceof Error ? error.message : 'agent error';
+      logger.warn('chat_turn_failed', { mode, code: 'AGENT_ERROR', stream: true, error });
       emit({ type: 'error', message: text, ts: Date.now() });
       const response: ChatResponse = { mode, intent: 'agent', ok: false, code: 'AGENT_ERROR', answer: text, reply: text, sessionId };
       await this.persist(sessionId, message, response, null);

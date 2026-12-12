@@ -17,7 +17,7 @@ import { saveFactPack } from './store/factpacks.js';
 import { aiMetrics } from './ai/metrics.js';
 import { runAiReview } from './ai/index.js';
 import { runOnEvent } from './ai/onEvent.js';
-import { modelFor, providerFromEnv } from './ai/provider.js';
+import { aiEndpoint, describeFetchError, modelFor, providerFromEnv } from './ai/provider.js';
 import { PlanStore } from './commands/planStore.js';
 import { UniverseScanner } from './commands/scan.js';
 import { ScanService } from './commands/scanService.js';
@@ -106,13 +106,35 @@ const factPackService = new FactPackService({
   journal
 });
 
+/**
+ * EXEC_ENV price tick for moved stop orders. Universe metadata is cached, so a
+ * move does not pay a fact-pack rebuild; the fact pack is only a fallback.
+ */
+const tickCache = new Map<string, number>();
+const tickSizeFor = async (symbol: string): Promise<number | null> => {
+  const cached = tickCache.get(symbol);
+  if (cached && cached > 0) return cached;
+  let tick: number | null = null;
+  try {
+    const snapshot = await universeService.get(config.execEnv);
+    tick = snapshot.entries.find((entry) => entry.symbol === symbol)?.filters.tickSize ?? null;
+  } catch (error) {
+    logger.warn('tick_size_universe_failed', { symbol, error });
+  }
+  if (!tick) {
+    try { tick = (await factPackService.build(symbol)).contract?.tickSize ?? null; } catch { /* keep null */ }
+  }
+  if (tick && tick > 0) tickCache.set(symbol, tick);
+  return tick;
+};
+
 const plans = new PlanStore(true);
 const candleService = new CandleService({ client: clients[config.dataEnv], env: config.dataEnv });
 const scanner = new UniverseScanner(clients[config.dataEnv], Date.now, candleService);
 const scanService = new ScanService({
   universe: universeService,
   scanner,
-  execEnv: config.execEnv,
+  scanEnv: config.scanEnv,
   intervalMs: config.scan.enabled ? config.scan.intervalMs : 0,
   cacheTtlMs: config.scan.cacheMs,
   limit: config.scan.limit,
@@ -232,6 +254,8 @@ const monitor = privateClient
       detectEveryMs: config.monitorDetectEveryMs,
       journal,
       actionsEnabled: config.monitorActionsEnabled,
+      tickSize: tickSizeFor,
+      checkpointMinR: config.checkpointMinR,
       detect: (plan) => detector.detect(plan),
       aiOnEvent: async (plan, event) => {
         try {
@@ -518,6 +542,10 @@ app.get('/api/health', async (_request, reply) => {
     env: config.env,
     dataEnv: config.dataEnv,
     execEnv: config.execEnv,
+    ai: {
+      reviewEnabled: config.ai.reviewEnabled,
+      configured: Boolean(aiEndpoint())
+    },
     ts: Date.now()
   };
 });
@@ -646,6 +674,37 @@ app.get('/api/ops/ai-metrics', async () => {
     overBudget: summary.dailyCostUsd > config.ai.dailyBudgetUsd,
     samples: aiMetrics.snapshot().slice(-20)
   };
+});
+
+/** Reachability probe: a chat can only work when this returns ok:true. */
+app.get('/api/ops/ai-health', async () => {
+  const endpoint = aiEndpoint();
+  if (!endpoint) {
+    return { at: Date.now(), ok: false, code: 'AI_NOT_CONFIGURED', reply: 'thiếu AI_BASE_URL/AI_API_KEY' };
+  }
+  const started = Date.now();
+  try {
+    const response = await fetch(`${endpoint.baseUrl}/models`, {
+      headers: { authorization: `Bearer ${endpoint.apiKey}` },
+      signal: AbortSignal.timeout(3_000)
+    });
+    return {
+      at: Date.now(),
+      ok: response.ok,
+      status: response.status,
+      ms: Date.now() - started,
+      host: endpoint.host
+    };
+  } catch (error) {
+    return {
+      at: Date.now(),
+      ok: false,
+      code: 'AI_UNREACHABLE',
+      ms: Date.now() - started,
+      host: endpoint.host,
+      error: describeFetchError(error)
+    };
+  }
 });
 
 const cleanSymbol = (value: unknown): string => String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');

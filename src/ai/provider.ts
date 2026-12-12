@@ -45,31 +45,68 @@ export interface HttpProviderOptions {
   name?: string;
 }
 
+/** Base URL + key actually configured, without ever exposing the key in a response. */
+export interface AiEndpoint {
+  baseUrl: string;
+  apiKey: string;
+  host: string;
+}
+
+export function aiEndpoint(): AiEndpoint | null {
+  const baseUrl = process.env.AI_BASE_URL?.trim();
+  const apiKey = process.env.AI_API_KEY?.trim();
+  if (!baseUrl || !apiKey) return null;
+  const root = baseUrl.replace(/\/+$/, '');
+  let host = root;
+  try { host = new URL(root).host; } catch { /* keep the raw string */ }
+  return { baseUrl: root, apiKey, host };
+}
+
+/**
+ * Node fetch reports connection failures as a bare "fetch failed"; the useful
+ * part (ENOTFOUND / ECONNREFUSED / ETIMEDOUT / self-signed cert) is in `cause`.
+ * Keep it in the error so the UI says "bridge down" instead of nothing.
+ */
+export function describeFetchError(error: unknown, host?: string): string {
+  const cause = (error as { cause?: { code?: string; errno?: string | number; message?: string } } | null)?.cause;
+  const code = cause?.code ?? (cause?.errno !== undefined ? String(cause.errno) : undefined);
+  const detail = code ?? cause?.message ?? (error instanceof Error ? error.message : 'unknown');
+  return host ? `${host}: ${detail}` : String(detail);
+}
+
 /** OpenAI-compatible chat-completions provider. */
 export function createHttpProvider(options: HttpProviderOptions): AiProvider {
   const fetchImpl = options.fetchImpl ?? fetch;
   const root = options.baseUrl.replace(/\/+$/, '');
+  let host = root;
+  try { host = new URL(root).host; } catch { /* keep the raw string */ }
   return {
     name: options.name ?? 'http',
     async complete(request: AiRequest): Promise<AiResponse> {
       const started = Date.now();
-      const response = await fetchImpl(`${root}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          authorization: `Bearer ${options.apiKey}`
-        },
-        body: JSON.stringify({
-          model: request.model,
-          temperature: 0.1,
-          max_tokens: 900,
-          messages: [
-            { role: 'system', content: request.system },
-            { role: 'user', content: request.user }
-          ]
-        }),
-        signal: AbortSignal.timeout(request.timeoutMs)
-      });
+      let response: Response;
+      try {
+        response = await fetchImpl(`${root}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            authorization: `Bearer ${options.apiKey}`
+          },
+          body: JSON.stringify({
+            model: request.model,
+            temperature: 0.1,
+            max_tokens: 900,
+            messages: [
+              { role: 'system', content: request.system },
+              { role: 'user', content: request.user }
+            ]
+          }),
+          signal: AbortSignal.timeout(request.timeoutMs)
+        });
+      } catch (error) {
+        // Timeout has its own wrapper; this branch is DNS / refused / TLS.
+        throw new AiError('AI_UNREACHABLE', `không kết nối được AI tại ${describeFetchError(error, host)}`);
+      }
 
       const text = await response.text();
       if (!response.ok) {
@@ -102,13 +139,12 @@ export function createHttpProvider(options: HttpProviderOptions): AiProvider {
 export type AiRole = 'analyst' | 'critic';
 
 export function providerFromEnv(role: AiRole): AiProvider {
-  const baseUrl = process.env.AI_BASE_URL?.trim();
-  const apiKey = process.env.AI_API_KEY?.trim();
-  if (!baseUrl || !apiKey) return new UnavailableProvider(`thiếu AI_BASE_URL/AI_API_KEY cho ${role}`);
+  const endpoint = aiEndpoint();
+  if (!endpoint) return new UnavailableProvider(`thiếu AI_BASE_URL/AI_API_KEY cho ${role}`);
   const model = role === 'analyst'
     ? (process.env.AI_MODEL_ANALYST?.trim() || config.ai.briefModel)
     : (process.env.AI_MODEL_CRITIC?.trim() || config.ai.fastModel);
-  return createHttpProvider({ baseUrl, apiKey, model, name: `http-${role}` });
+  return createHttpProvider({ baseUrl: endpoint.baseUrl, apiKey: endpoint.apiKey, model, name: `http-${role}` });
 }
 
 export function modelFor(role: AiRole): string {

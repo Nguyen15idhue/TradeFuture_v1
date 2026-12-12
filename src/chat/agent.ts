@@ -1,4 +1,5 @@
 import type { AiProvider } from '../ai/provider.js';
+import { AiError } from '../ai/provider.js';
 import { withTimeout } from '../ai/router.js';
 import { parseJson } from '../ai/schema.js';
 import { logger } from '../util/logger.js';
@@ -225,7 +226,9 @@ export class AgentService {
         raw = response.text;
       } catch (error) {
         const message = error instanceof Error ? error.message : 'AI error';
-        throw new Error(`AI_UNAVAILABLE: ${message}`);
+        const code = error instanceof AiError ? `${error.code}: ` : '';
+        logger.warn('agent_ai_failed', { model: this.options.model, error });
+        throw new Error(`AI_UNAVAILABLE: ${code}${message}`);
       }
 
       const decision = toDecision(extractJson(raw));

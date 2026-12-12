@@ -57,6 +57,8 @@ export const config = {
 
   dataEnv: oneOf<EnvName>('DATA_ENV', ['demo', 'prod'], 'prod'),
   execEnv: oneOf<EnvName>('EXEC_ENV', ['demo', 'prod'], 'demo'),
+  /** Universe source for the market scan. Signals belong to DATA_ENV, not the order venue. */
+  scanEnv: oneOf<EnvName>('SCAN_ENV', ['demo', 'prod'], 'prod'),
   universeMode: oneOf<UniverseMode>('UNIVERSE_MODE', ['exec', 'intersection', 'data'], 'exec'),
   minQuoteVolume: decimal('MIN_QUOTE_VOLUME', 30_000_000),
   universeMinAgeDays: integer('UNIVERSE_MIN_AGE_DAYS', 30),
@@ -67,7 +69,11 @@ export const config = {
   monitorEnabled: boolean('MONITOR_ENABLED', false),
   /** D-01: when false, monitor classifies/alert only; time-stop and checkpoints still run. */
   monitorActionsEnabled: boolean('MONITOR_ACTIONS_ENABLED', false),
+  /** Max live positions on one side; correlated crypto shorts are one BTC-beta bet. 0 = off. */
+  maxSameSidePositions: whole('MAX_SAME_SIDE_POSITIONS', 2),
   monitorIntervalMs: integer('MONITOR_INTERVAL_MS', 15_000),
+  /** 3h checkpoint: cut only when R < -threshold. 0 keeps the old "any negative R" rule. */
+  checkpointMinR: decimal('CHECKPOINT_MIN_R', 0),
   /** Detector reads closed bars; sampling it every 15s only burns API weight. */
   monitorDetectEveryMs: whole('MONITOR_DETECT_EVERY_MS', 60_000),
   streamTickMs: integer('STREAM_TICK_MS', 1_000),

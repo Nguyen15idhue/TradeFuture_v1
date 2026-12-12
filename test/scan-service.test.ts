@@ -63,7 +63,7 @@ test('ScanService: concurrent callers share a single sweep', async () => {
   const service = new ScanService({
     universe: universe(['BTCUSDT', 'ETHUSDT', 'SOLUSDT']),
     scanner,
-    execEnv: 'demo',
+    scanEnv: 'demo',
     intervalMs: 0,
     requestGapMs: 0,
     now: () => 1_000_000
@@ -95,7 +95,7 @@ test('ScanService: progress events drive a live view', async () => {
   const service = new ScanService({
     universe: universe(['BTCUSDT', 'ETHUSDT']),
     scanner,
-    execEnv: 'demo',
+    scanEnv: 'demo',
     intervalMs: 0,
     requestGapMs: 0,
     now: () => now
@@ -121,7 +121,7 @@ test('ScanService: query returns immediately while the sweep runs', async () => 
   const service = new ScanService({
     universe: universe(['BTCUSDT', 'ETHUSDT']),
     scanner,
-    execEnv: 'demo',
+    scanEnv: 'demo',
     intervalMs: 0,
     requestGapMs: 0,
     now: () => 1_000_000
@@ -149,7 +149,7 @@ test('ScanService: cache is reused inside the TTL and refreshed after it', async
   const service = new ScanService({
     universe: universe(['BTCUSDT']),
     scanner,
-    execEnv: 'demo',
+    scanEnv: 'demo',
     intervalMs: 0,
     cacheTtlMs: 60_000,
     requestGapMs: 0,
@@ -176,7 +176,7 @@ test('ScanService: a Binance ban surfaces as an error view, not a hang', async (
         throw new Error('Way too many requests; IP banned until 1796961657319');
       }
     },
-    execEnv: 'demo',
+    scanEnv: 'demo',
     intervalMs: 0,
     requestGapMs: 0,
     now: () => 1_000_000

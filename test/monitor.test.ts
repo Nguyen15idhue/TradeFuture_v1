@@ -143,6 +143,7 @@ test('D-02: failed SL verification cancels the new algo before restoring the old
     killSwitch: { status: () => ({ enabled: false, reason: '' }) } as unknown as KillSwitch,
     journal: new Journal(null, () => NOW),
     now: () => NOW,
+    tickSize: async () => 0.01,
     price: async () => ({ last: 102, closed15m: { closeTime: NOW, close: 102 } })
   });
 

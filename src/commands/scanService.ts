@@ -91,7 +91,8 @@ export interface ScanQueryResult {
 export interface ScanServiceDeps {
   universe: Pick<UniverseService, 'get'>;
   scanner: Pick<UniverseScanner, 'scan'>;
-  execEnv: EnvName;
+  /** Universe source: signals come from DATA_ENV, not the order venue. */
+  scanEnv: EnvName;
   /** Background refresh interval; <= 0 disables the scheduler. */
   intervalMs?: number;
   cacheTtlMs?: number;
@@ -161,7 +162,7 @@ export class ScanService {
     return {
       phase: 'idle',
       key: null,
-      env: this.deps.execEnv,
+      env: this.deps.scanEnv,
       hours: this.deps.defaultHours ?? 8,
       total: 0,
       universeTotal: 0,
@@ -270,7 +271,7 @@ export class ScanService {
     // The UI asks for 1000 to mean "whole universe"; share that cache key with
     // the background scheduler instead of starting a duplicate sweep.
     const limit = raw >= 1_000 ? 0 : raw;
-    return `${this.deps.execEnv}:${request.hours}:${limit || 'all'}`;
+    return `${this.deps.scanEnv}:${request.hours}:${limit || 'all'}`;
   }
 
   private ensure(request: ScanRequest): Promise<ScanOutcome> {
@@ -357,7 +358,7 @@ export class ScanService {
   private async execute(request: ScanRequest, key: string): Promise<ScanOutcome> {
     const startedAt = this.state.startedAt ?? this.now();
     try {
-      const snapshot = await this.deps.universe.get(this.deps.execEnv);
+      const snapshot = await this.deps.universe.get(this.deps.scanEnv);
       const requested = request.limit && request.limit > 0
         ? request.limit
         : this.deps.limit && this.deps.limit > 0

@@ -9,7 +9,7 @@
 | `DATA_ENV=prod`, `EXEC_ENV=demo` | `GET /api/health` → `dataEnv/execEnv` |
 | Fact pack tươi | `GET /api/fact/BTCUSDT` → `valid:true`, `missing:[]` |
 | Có nguồn tin | `NEWS_RSS_URL` trỏ feed thật; `context.newsStatus='ok'` và `newsRisk=false` |
-| AI chạy được | `GET /api/ops/ai-metrics` có `count>0`; analyst và critic là **hai model khác nhau**, chỉ dùng model rẻ |
+| AI chạy được | `GET /api/ops/ai-health` → `ok:true` (và `GET /api/ops/ai-metrics` có `count>0` khi có review); analyst và critic là **hai model khác nhau**, chỉ dùng model rẻ |
 | Chế độ ghi | `EXEC_MODE=live` (vẫn gửi vào `EXEC_ENV=demo`) |
 | Monitor bảo vệ | `MONITOR_ENABLED=true` (D-01 shadow: alert, chưa tự đóng) |
 
@@ -32,6 +32,11 @@ Lưu ý vận hành:
 - Vị thế đóng thủ công (UI Binance hoặc tab Vị thế): tick monitor kế tiếp thấy `positionAmt=0` → hủy algo còn lại, đặt plan `CANCELLED`/`POSITION_CLOSED` và giải phóng risk. Đóng qua `/api/close` hoặc chat `đóng lệnh X` cũng đánh dấu plan ngay; không còn plan mồ côi.
 - Mọi đường đóng đều ghi `trade_closed` với fill thật từ `/fapi/v1/userTrades` và funding từ `/fapi/v1/income`: `entry/exit/qty/r/pnlUsdt/feesUsdt/fundingUsdt/netPnlUsdt`, `source` (`monitor|manual|external|backfill`) và tối đa 50 `fills`. Nếu Binance chưa trả fill, record dùng giá mark và có thể backfill lại.
 - Sau TP1, bộ bảo vệ đúng là **SL + TP2 (2 algo)**, không phải 3. Monitor chỉ báo `SLTP_MISSING` khi thiếu trong bộ hiện tại; alert cũ của symbol đã đóng được tự ack khi khởi động. Nút **Ack tất cả** ở trang Vị thế xoá alert chờ còn lại.
+- **BE sau TP1**: TP1 khớp là xác nhận; monitor dời SL về hoà ngay ở tick kế tiếp (không chờ nến 15m đóng vượt TP1 — đó là lỗi làm SUI 12/12 mất phần lãi TP1). Sau đó trailing mới dùng closed bar/Donchian.
+- **Dời SL an toàn**: trigger được round theo `tickSize` của **EXEC_ENV**; nếu giá mới đã ở phía kích hoạt, hoặc không đọc được tickSize, monitor **giữ SL cũ** và báo `SL_MOVE_SKIPPED` / `SL_MOVE_NO_FILTERS`. Sau một lần dời lỗi, nghỉ 5 phút trước khi thử lại (trước đây thử mỗi tick, cancel/restore liên tục và có lúc không còn SL). Nếu không đặt lại được SL cũ: alert `critical` `SL_RESTORE_FAILED`.
+- **Checkpoint 3h**: cắt khi `R < -CHECKPOINT_MIN_R` (mặc định 0 = luật cũ). Đặt `0.05` để bỏ qua nhiễu phí (~0.05–0.08R) mà vẫn cắt lệnh đã hỏng.
+- **Cap exposure cùng phía**: `MAX_SAME_SIDE_POSITIONS` (mặc định 2; 0 = tắt). Chỉ đếm vị thế **LIVE**; lệnh LIVE thứ 3 cùng phía bị từ chối `SAME_SIDE_LIMIT`. Paper không tính. Lý do: 3 short mở trong 3 phút là **một** bet BTC-beta, không phải 3 lệnh độc lập.
+- **Monitor backoff**: khi `getPositions`/`getOpenAlgos` lỗi (ban/timeout demo), monitor nghỉ 15s → 30s → 60s → 120s thay vì gọi mỗi 15s; SL/TP đặt trên sàn vẫn bảo vệ vị thế. Log `monitor_tick_failed` có `attempt` + `retryInMs`.
 - Backfill lịch sử (7 ngày, bỏ qua symbol đang mở, chỉ ghi khi chưa có record đầy đủ): `npm run backfill:trades` (hoặc `npx tsx scripts/backfill-trades.mjs`). Analytics và export tự chọn record đầy đủ nhất theo `planId` nên không đếm trùng bản ghi tối thiểu cũ.
 - `MONITOR_ENABLED=true` nhưng `actionsEnabled=false`: monitor cảnh báo, **không** tự đóng. SL/TP algo trên sàn vẫn bảo vệ vị thế.
 
@@ -50,6 +55,49 @@ $env:CONTROL_TOKEN = ...       # token của app đang chạy
 npm run test:chat100            # ghi out/chat-100.json; CHAT100_IDS=... để chạy lại case fail
 ```
 
+### 0b.1 AI backend (chat + analyst/critic)
+
+- App chỉ gọi `POST {AI_BASE_URL}/chat/completions`. Không có AI backend thì chat trả `AI_UNAVAILABLE`; plan bị chặn (`AI_NOT_APPROVED`) hoặc chỉ còn gate khi `AI_REVIEW_ENABLED=false`.
+- Bridge dev/test có sẵn trong repo: `npm run ai:shim` (spawn `opencode run`, cần `opencode` trong PATH và đã `opencode auth login`).
+  - Mặc định bind `127.0.0.1:8791`.
+  - App chạy Docker trên Linux: `SHIM_HOST=0.0.0.0 SHIM_PORT=8791 node scripts/ai-shim.mjs` + firewall chỉ mở cho docker bridge, hoặc bind IP bridge (ví dụ `SHIM_HOST=172.17.0.1`).
+  - `AI_BASE_URL=http://host.docker.internal:8791/v1`, `AI_API_KEY=local-shim` (giá trị bất kỳ; shim bỏ qua key trừ khi đặt `SHIM_TOKEN`).
+- Kiểm tra theo thứ tự:
+
+```bash
+# 1. bridge sống?
+curl -sS http://127.0.0.1:8791/v1/models
+# 2. container thấy bridge?
+docker compose exec app node -e "fetch('http://host.docker.internal:8791/v1/models').then(r=>r.text()).then(console.log).catch(e=>console.error(e.cause||e))"
+# 3. app thấy bridge?
+curl -sS -H "x-control-token: $CONTROL_TOKEN" http://127.0.0.1:8787/api/ops/ai-health
+# 4. health công khai có ai.configured
+curl -sS http://127.0.0.1:8787/api/health
+```
+
+- Mã lỗi AI: `AI_UNREACHABLE` (DNS/refused/TLS — bridge chết hoặc sai địa chỉ), `AI_HTTP` (sai key/model; message kèm HTTP status), `AI_TIMEOUT`, `AI_EMPTY`, `AI_BAD_RESPONSE`. `AI_UNAVAILABLE` ở chat là lớp bọc cuối và giữ nguyên message gốc.
+- `AI_REVIEW_ENABLED=false`: plan tạo không có `aiVerdict`, journal ghi `aiReviewEnabled:false`, reply chat có `GATE-ONLY (AI review tắt)`. Chỉ dùng khi không có AI; bật lại ngay khi `/api/ops/ai-health` ok.
+- systemd (VPS, ví dụ):
+
+```ini
+[Unit]
+Description=Market Copilot AI shim
+After=network-online.target
+
+[Service]
+WorkingDirectory=/root/market-copilot
+Environment=SHIM_HOST=0.0.0.0
+Environment=SHIM_PORT=8791
+Environment=OPENCODE_BIN=/usr/local/bin/opencode
+ExecStart=/usr/bin/node scripts/ai-shim.mjs
+Restart=always
+RestartSec=5
+User=root
+
+[Install]
+WantedBy=multi-user.target
+```
+
 ## 0c. UI vị thế / log / báo cáo
 
 - Trang `/journal` đã bỏ; dữ liệu trade vẫn nằm trong journal và API `/api/trades`, `/api/reports`.
@@ -57,6 +105,7 @@ npm run test:chat100            # ghi out/chat-100.json; CHAT100_IDS=... để c
 - `/logs`: log ứng dụng trong bộ nhớ (2.000 dòng), lọc level/từ khoá, tự làm mới 3s.
 - `/api/status` và `/api/orders` dùng cache stale-while-revalidate: trả snapshot cũ ngay, refresh Binance ở nền. Binance demo từ VPS thỉnh thoảng timeout 10–15s nhưng không còn chặn UI; cache bị xoá sau enter/close/confirm.
 - `/reports`: cửa sổ 24h/7 ngày/30 ngày/3 tháng/6 tháng/1 năm; net PnL, ROI, win/loss, profit factor, Sharpe, MDD, TP1/SL rate, equity curve và PnL theo ngày.
+- Quét thị trường lấy universe từ `SCAN_ENV` (mặc định `prod`/DATA_ENV), **không** dùng `EXEC_ENV`: tín hiệu không nên đốt rate-limit của demo. Env guard vẫn chặn symbol không tradeable ở exec env khi tạo plan/enter.
 
 ## 0d. Đăng nhập (một tài khoản)
 

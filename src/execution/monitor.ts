@@ -7,9 +7,10 @@ import type { Journal } from '../journal.js';
 import type { ClassifiedEvent } from './classifier.js';
 import { PlanStateMachine } from './stateMachine.js';
 import type { MonitorAction } from './stateMachine.js';
-import { beSl, trailSl, isBetterSl, isBarAboveTp1, checkpointHours, shouldPartial, type TrailMarket } from './exits.js';
+import { beSl, trailSl, isBetterSl, checkpointHours, shouldPartial, type TrailMarket } from './exits.js';
 import { canExtendPlan } from './extension.js';
 import { recordTradeClosed } from './tradeRecord.js';
+import { roundPrice } from './filters.js';
 import { logger } from '../util/logger.js';
 
 /** A-03: decisions use last/closed bar; mark is only for liquidation distance. */
@@ -39,6 +40,10 @@ export interface MonitorDeps {
   actionsEnabled?: boolean;
   /** D-02: Donchian20/ATR1h for trailing after TP1. */
   market?: (symbol: string) => Promise<TrailMarket | null>;
+  /** EXEC_ENV price tick: moved SL triggers must sit on the symbol grid. */
+  tickSize?: (symbol: string) => Promise<number | null>;
+  /** 3h checkpoint: cut only when R < -threshold, so a fee-sized noise move is not a loss. */
+  checkpointMinR?: number;
   /** D-04: AI on-event; informational, code still owns the action. */
   aiOnEvent?: (plan: TradePlan, event: ClassifiedEvent) => Promise<{ action: MonitorAction; reason: string; fallback: boolean }>;
 }
@@ -49,6 +54,8 @@ export interface MonitorTickResult {
   checked: number;
   actions: string[];
   alerts: number;
+  /** Set when the exchange poll failed; the next attempt is backed off. */
+  error?: string;
 }
 
 export function rFromPrice(plan: TradePlan, price: number): number {
@@ -83,12 +90,20 @@ export class Monitor {
   private readonly detectEveryMs: number;
   private readonly lastDetectAt = new Map<string, number>();
   private readonly deferredCheckpoints = new Set<string>();
+  /** After a failed SL move, do not cancel/restore protection again until this time. */
+  private readonly slRetryAt = new Map<string, number>();
+  private readonly checkpointMinR: number;
+  /** Exchange poll backoff: a banned/flaky REST endpoint must not be hammered. */
+  private consecutiveFailures = 0;
+  private backoffUntil = 0;
+  private lastError: string | null = null;
 
   constructor(private readonly deps: MonitorDeps) {
     this.now = deps.now ?? Date.now;
     this.intervalMs = deps.intervalMs ?? 15_000;
     this.checkpointMs = deps.checkpointMs ?? 3 * 3_600_000;
     this.detectEveryMs = Math.max(0, deps.detectEveryMs ?? 60_000);
+    this.checkpointMinR = Math.max(0, deps.checkpointMinR ?? 0);
   }
 
   start(): void {
@@ -130,11 +145,31 @@ export class Monitor {
   async tick(): Promise<MonitorTickResult> {
     // C-01: kill switch stops new entries, not protection. It never disables SL/TP checks.
     const mode: 'full' | 'protection_only' = this.deps.killSwitch.status().enabled ? 'protection_only' : 'full';
-    this.lastTickAt = this.now();
-    const [positions, algos] = await Promise.all([
-      this.deps.client.getPositions(),
-      this.deps.client.getOpenAlgos()
-    ]);
+    const now = this.now();
+    if (now < this.backoffUntil) {
+      return { skipped: true, mode, checked: 0, actions: [], alerts: 0, error: this.lastError ?? undefined };
+    }
+    this.lastTickAt = now;
+    let positions: PositionRow[];
+    let algos: AlgoRow[];
+    try {
+      [positions, algos] = await Promise.all([
+        this.deps.client.getPositions(),
+        this.deps.client.getOpenAlgos()
+      ]);
+    } catch (error) {
+      // Demo REST is flaky from the VPS (IP ban / timeouts). Back off instead of
+      // firing a doomed request every 15s; exchange-side SL/TP still protects.
+      this.consecutiveFailures += 1;
+      const retryInMs = Math.min(120_000, 15_000 * 2 ** Math.min(this.consecutiveFailures - 1, 3));
+      this.backoffUntil = now + retryInMs;
+      this.lastError = error instanceof Error ? error.message : String(error);
+      logger.warn('monitor_tick_failed', { error, attempt: this.consecutiveFailures, retryInMs });
+      return { skipped: true, mode, checked: 0, actions: [], alerts: 0, error: this.lastError };
+    }
+    this.consecutiveFailures = 0;
+    this.backoffUntil = 0;
+    this.lastError = null;
     const actions: string[] = [];
     let alerts = 0;
     // Algos already cancelled while reconciling a closed plan; the orphan sweep
@@ -166,6 +201,7 @@ export class Monitor {
         this.lastDetectAt.delete(stored.id);
         this.deferredCheckpoints.delete(stored.id);
         this.stateMachines.delete(stored.id);
+        this.slRetryAt.delete(stored.id);
         await this.deps.alerts.ack?.('SLTP_MISSING', stored.plan.symbol);
         if (closed) {
           await recordTradeClosed({
@@ -232,14 +268,17 @@ export class Monitor {
         this.sltpHealthy.add(stored.id);
       }
 
-      // D-02: after TP1, a closed 15m bar above TP1 moves SL to BE; then trail only upward.
+      // D-02: a filled TP1 is the confirmation; arm BE on the next tick from
+      // last price. Waiting for a closed 15m bar beyond TP1 is what let the
+      // SUI runner give back its TP1 gain (intrabar touch, bar closed back).
+      // Then trail only in the profitable direction.
       if (mode === 'full' && this.tp1Hits.has(stored.id)) {
         const atr = stored.plan.atrPct ? (stored.plan.atrPct / 100) * stored.plan.entry : Math.abs(stored.plan.entry - stored.plan.sl);
         const currentSl = stored.managedSl ?? stored.plan.sl;
-        if (!stored.beMoved && closed15m && isBarAboveTp1(stored.plan, closed15m)) {
+        if (!stored.beMoved) {
           const next = beSl(stored.plan);
           if (isBetterSl(stored.plan, currentSl, next, atr)) {
-            const moved = await this.moveSl(stored, planAlgos, next);
+            const moved = await this.moveSl(stored, planAlgos, next, price);
             if (moved) stored.beMoved = true;
           }
         }
@@ -249,7 +288,7 @@ export class Monitor {
             const sl = stored.managedSl ?? stored.plan.sl;
             const next = trailSl(stored.plan, sl, market);
             if (isBetterSl(stored.plan, sl, next, market.atr1h)) {
-              await this.moveSl(stored, planAlgos, next);
+              await this.moveSl(stored, planAlgos, next, price);
             }
           }
         }
@@ -422,7 +461,10 @@ export class Monitor {
           } else {
             if (stored.rAt3h === null) this.deps.plans.recordRAt3h(stored.id, r);
             const rAt3h = stored.rAt3h ?? r;
-            if (rAt3h < 0) {
+            // Fees are already paid; exiting at -0.005R locks a ~-0.08R loss.
+            // CHECKPOINT_MIN_R lets ops ignore fee-sized noise while still
+            // cutting a trade that has genuinely failed.
+            if (rAt3h < -this.checkpointMinR) {
               await this.closePlan(stored, position, planAlgos, 'CHECKPOINT_3H', price, basis, rAt3h);
               actions.push(`CHECKPOINT_3H ${stored.plan.symbol} R=${rAt3h.toFixed(2)}`);
               alerts++;
@@ -475,11 +517,53 @@ export class Monitor {
     return { price: Number.isFinite(mark) && mark > 0 ? mark : 0, basis: 'mark', closed15m: null };
   }
 
-  private async moveSl(stored: StoredPlan, planAlgos: AlgoRow[], newSl: number): Promise<boolean> {
+  /**
+   * Move the protective stop. The trigger must be on the symbol's price grid
+   * and on the safe side of the last price: sending a raw float (e.g. 56.898
+   * for SOL, tick 0.01) makes Binance reject it with -1111 and, worse, the
+   * cancel-then-place sequence leaves the position unprotected on every retry.
+   */
+  private async moveSl(stored: StoredPlan, planAlgos: AlgoRow[], newSl: number, price = 0): Promise<boolean> {
     const symbol = stored.plan.symbol;
+    // A failed move waits before touching protection again; retrying every
+    // 15s cannot fix a deterministic error and adds unprotected windows.
+    if (this.now() < (this.slRetryAt.get(stored.id) ?? 0)) return false;
+    if (!this.deps.tickSize) return false; // monitoring without exchange filters: never guess a price
+    const tick = await this.deps.tickSize(symbol).catch(() => null);
+    if (!tick || !(tick > 0)) {
+      await this.deps.alerts.raise({
+        severity: 'warn',
+        kind: 'SL_MOVE_NO_FILTERS',
+        symbol,
+        message: `không đọc được tickSize ${symbol}; giữ SL cũ thay vì gửi giá sai precision`,
+        payload: { planId: stored.id, attempted: newSl }
+      });
+      this.slRetryAt.set(stored.id, this.now() + 15 * 60_000);
+      return false;
+    }
+    const target = roundPrice(newSl, tick);
     const closeSide: 'BUY' | 'SELL' = stored.plan.side === 1 ? 'SELL' : 'BUY';
     const oldAlgo = planAlgos.find((algo) => algo.clientAlgoId === `${stored.id}-sl`.slice(0, 32) || algo.clientAlgoId === `${stored.id}-sl-v2`.slice(0, 32));
-    const oldSl = oldAlgo ? Number(oldAlgo.triggerPrice) : (stored.managedSl ?? stored.plan.sl);
+    const parsedOld = Number(oldAlgo?.triggerPrice);
+    const oldSl = parsedOld > 0 ? parsedOld : (stored.managedSl ?? stored.plan.sl);
+
+    // A stop on the wrong side of the market would fire instantly at market.
+    // Without a trustworthy last price we cannot prove the side, so keep the old stop.
+    if (!(price > 0)) return false;
+    if (stored.plan.side === 1 ? target >= price : target <= price) {
+      this.slRetryAt.set(stored.id, this.now() + 5 * 60_000);
+      await this.deps.alerts.raise({
+        severity: 'warn',
+        kind: 'SL_MOVE_SKIPPED',
+        symbol,
+        message: `bỏ dời SL ${symbol} ${oldSl} → ${target}: đã ở phía kích hoạt (last ${price})`,
+        payload: { planId: stored.id, from: oldSl, to: target, price }
+      });
+      return false;
+    }
+    // Rounding can collapse the improvement (or the price is already there).
+    if (oldSl > 0 && Math.abs(target - oldSl) < tick / 2) return false;
+
     if (oldAlgo) {
       try { await this.deps.client.cancelAlgo(symbol, oldAlgo.algoId); } catch { /* ignore */ }
     }
@@ -489,24 +573,33 @@ export class Monitor {
         symbol,
         side: closeSide,
         type: 'STOP_MARKET',
-        triggerPrice: newSl,
+        triggerPrice: target,
         closePosition: true,
         clientAlgoId: `${stored.id}-sl-v2`.slice(0, 32)
       });
       const open = await this.deps.client.getOpenAlgos(symbol);
       const verified = open.some((algo) => algo.clientAlgoId && (algo.clientAlgoId === placed?.clientAlgoId || algo.clientAlgoId === `${stored.id}-sl-v2`.slice(0, 32)));
       if (!verified) throw new Error('SL verify failed');
-      stored.managedSl = newSl;
+      stored.managedSl = target;
+      this.slRetryAt.delete(stored.id);
+      // Keep the caller's snapshot current: a trail move later in the same tick
+      // must see the new algo, not the one we just cancelled.
+      const nextAlgo: AlgoRow = { ...placed, clientAlgoId: placed.clientAlgoId ?? `${stored.id}-sl-v2`.slice(0, 32) };
+      const index = planAlgos.findIndex((algo) => algo.algoId === oldAlgo?.algoId);
+      if (index >= 0) planAlgos[index] = nextAlgo;
+      else planAlgos.push(nextAlgo);
       void this.deps.journal?.append('sl_moved', {
         from: oldSl,
-        to: newSl,
+        to: target,
+        requested: newSl,
+        tickSize: tick,
         clientAlgoId: placed.clientAlgoId ?? `${stored.id}-sl-v2`.slice(0, 32),
         priceBasis: 'last'
       }, stored.id);
       await this.deps.alerts.raise({
         severity: 'info', kind: 'SL_MOVED', symbol,
-        message: `dời SL ${symbol} ${oldSl} → ${newSl}`,
-        payload: { planId: stored.id, from: oldSl, to: newSl }
+        message: `dời SL ${symbol} ${oldSl} → ${target}`,
+        payload: { planId: stored.id, from: oldSl, to: target }
       });
       return true;
     } catch (error) {
@@ -516,21 +609,31 @@ export class Monitor {
         try { await this.deps.client.cancelAlgo(symbol, placed.algoId); } catch { /* alert below */ }
       }
       // Never leave the position unprotected: restore the old stop.
+      let restored = false;
       try {
         await this.deps.client.placeAlgoOrder({
           symbol,
           side: closeSide,
           type: 'STOP_MARKET',
-          triggerPrice: oldSl,
+          triggerPrice: roundPrice(oldSl, tick),
           closePosition: true,
           clientAlgoId: `${stored.id}-sl`.slice(0, 32)
         });
+        restored = true;
       } catch { /* alert below */ }
+      this.slRetryAt.set(stored.id, this.now() + 5 * 60_000);
       await this.deps.alerts.raise({
         severity: 'critical', kind: 'SL_MOVE_FAILED', symbol,
-        message: `dời SL ${symbol} thất bại; đã cố khôi phục SL ${oldSl}`,
-        payload: { planId: stored.id, from: oldSl, to: newSl, error: error instanceof Error ? error.message : 'unknown' }
+        message: `dời SL ${symbol} thất bại; ${restored ? `đã khôi phục SL ${oldSl}` : 'CHƯA khôi phục được SL'}`,
+        payload: { planId: stored.id, from: oldSl, to: target, requested: newSl, error: error instanceof Error ? error.message : 'unknown' }
       });
+      if (!restored) {
+        await this.deps.alerts.raise({
+          severity: 'critical', kind: 'SL_RESTORE_FAILED', symbol,
+          message: `KHÔNG đặt lại được SL ${oldSl} cho ${symbol} — vị thế đang không được bảo vệ`,
+          payload: { planId: stored.id, oldSl }
+        });
+      }
       return false;
     }
   }
