@@ -156,7 +156,8 @@ const privateClient = privateClientFromEnv(limiters[config.execEnv]);
 async function loadOpenAlgos(
   client: NonNullable<typeof privateClient>,
   positions: PositionRow[],
-  extraSymbols: string[] = []
+  extraSymbols: string[] = [],
+  previous: AlgoRow[] = []
 ): Promise<AlgoRow[]> {
   let algos: AlgoRow[] = [];
   try {
@@ -166,10 +167,15 @@ async function loadOpenAlgos(
   }
   if (algos.length) return algos;
   const symbols = new Set<string>([...positions.map((row) => row.symbol), ...extraSymbols]);
-  const lists = await Promise.all([...symbols].map((symbol) =>
-    client.getOpenAlgos(symbol, { timeoutMs: 15_000, retries: 0 }).catch(() => [] as AlgoRow[])
-  ));
-  return lists.flat();
+  const results = await Promise.all([...symbols].map(async (symbol) => {
+    try {
+      return [symbol, await client.getOpenAlgos(symbol, { timeoutMs: 15_000, retries: 0 })] as const;
+    } catch {
+      // Unknown, not "no protection": keep the last known list for this symbol.
+      return [symbol, null] as const;
+    }
+  }));
+  return results.flatMap(([symbol, list]) => list ?? previous.filter((algo) => algo.symbol === symbol));
 }
 
 /**
@@ -194,7 +200,7 @@ async function refreshStatusCache(): Promise<void> {
     // The demo all-symbol /openAlgoOrders can return [] or hang while per-symbol
     // orders exist; loadOpenAlgos bounds it and falls back before showing "0 algo".
     const live = plans.list().filter((plan) => plan.status === 'ENTERED_LIVE' || plan.status === 'ENTERED_PAPER');
-    const algos = await loadOpenAlgos(privateClient, positions, live.map((plan) => plan.plan.symbol));
+    const algos = await loadOpenAlgos(privateClient, positions, live.map((plan) => plan.plan.symbol), statusCache?.algos ?? []);
     statusCache = { at: Date.now(), positions, algos, refreshing: false };
   } catch (error) {
     statusCache.refreshing = false;
