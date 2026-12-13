@@ -33,6 +33,7 @@ async function main(): Promise<void> {
   ]);
   const result = evaluatePlan({
     pack, side, horizonHours: hours, equity: 4855,
+    disabledBuckets: config.disabledBuckets,
     env: {
       symbol,
       execEnv: config.execEnv,

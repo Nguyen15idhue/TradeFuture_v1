@@ -55,6 +55,20 @@ export const nextSlAlgoId = (planId: string, currentId?: string): string => {
   return `${planId}-sl-v${version}`.slice(0, 32);
 };
 
+/** Binance rejects a trigger off its price grid with -1111 / "Precision is over…". */
+export const isPrecisionError = (error: unknown): boolean =>
+  /-1111|precision/i.test(error instanceof Error ? error.message : String(error));
+
+/**
+ * Round to a coarser grid *away from the market*: a long stop floors (wider),
+ * a short stop ceils (wider). Rounding must never tighten a stop by accident.
+ */
+export const coarsen = (value: number, step: number, side: number): number => {
+  if (!(step > 0)) return value;
+  const factor = side === 1 ? Math.floor(value / step) : Math.ceil(value / step);
+  return Number((factor * step).toFixed(10));
+};
+
 export interface MonitorDeps {
   client: PrivateClient;
   plans: PlanStore;
@@ -121,6 +135,8 @@ export class Monitor {
   private readonly tp1Filled = new Set<string>();
   /** Last TP1 fill probe per plan; userTrades is heavier than openAlgos. */
   private readonly tp1ProbeAt = new Map<string, number>();
+  /** Consecutive ticks a plan looked unprotected; one bad snapshot is not proof. */
+  private readonly missingTicks = new Map<string, number>();
   /** Plans whose current protection set is complete; used to clear stale alerts once. */
   private readonly sltpHealthy = new Set<string>();
   private readonly eventSeen = new Set<string>();
@@ -280,6 +296,7 @@ export class Monitor {
         const closed = await this.deps.plans.cancel(stored.id, 'POSITION_CLOSED');
         this.tp1Filled.delete(stored.id);
         this.tp1ProbeAt.delete(stored.id);
+        this.missingTicks.delete(stored.id);
         this.sltpHealthy.delete(stored.id);
         this.lastDetectAt.delete(stored.id);
         this.deferredCheckpoints.delete(stored.id);
@@ -389,16 +406,23 @@ export class Monitor {
           : expectedRoles.slice(planAlgos.length);
         if (missing.length > 0) {
           const present = expectedRoles.length - missing.length;
-          await this.deps.alerts.raise({
-            severity: 'critical',
-            kind: 'SLTP_MISSING',
-            symbol: stored.plan.symbol,
-            message: `chỉ còn ${present}/${expectedRoles.length} algo (thiếu ${missing.join(',')})`,
-            payload: { planId: stored.id, missing }
-          });
-          this.sltpHealthy.delete(stored.id);
-          alerts++;
+          // The demo endpoint intermittently returns a partial algo list. Two
+          // consecutive ticks (30s) keep that noise out of a critical alert.
+          const streak = (this.missingTicks.get(stored.id) ?? 0) + 1;
+          this.missingTicks.set(stored.id, streak);
+          if (streak >= 2) {
+            await this.deps.alerts.raise({
+              severity: 'critical',
+              kind: 'SLTP_MISSING',
+              symbol: stored.plan.symbol,
+              message: `chỉ còn ${present}/${expectedRoles.length} algo (thiếu ${missing.join(',')})`,
+              payload: { planId: stored.id, missing, streak }
+            });
+            this.sltpHealthy.delete(stored.id);
+            alerts++;
+          }
         } else if (!this.sltpHealthy.has(stored.id)) {
+          this.missingTicks.delete(stored.id);
           // Protection is complete for the current stage (3 before TP1, 2 after).
           // Clear stale SLTP_MISSING alerts instead of leaving them unacked.
           await this.deps.alerts.ack?.('SLTP_MISSING', stored.plan.symbol);
@@ -773,19 +797,38 @@ export class Monitor {
       try { await this.deps.client.cancelAlgo(symbol, oldAlgo.algoId); } catch { /* ignore */ }
     }
     let placed: AlgoRow | null = null;
+    let accepted = target;
     try {
-      placed = await this.deps.client.placeAlgoOrder({
-        symbol,
-        side: closeSide,
-        type: 'STOP_MARKET',
-        triggerPrice: target,
-        closePosition: true,
-        clientAlgoId: nextId
-      });
+      // A stop that does not sit on the exchange grid is rejected with -1111 /
+      // "Precision is over the maximum" (SOL 2026-12-11: 21 failed BE moves).
+      // Retry on a coarser grid, rounding away from the market so the stop
+      // never becomes tighter than the level we asked for.
+      for (let attempt = 0; attempt < 3 && !placed; attempt++) {
+        const price = attempt === 0 ? target : coarsen(newSl, tick * 10 ** attempt, stored.plan.side);
+        try {
+          placed = await this.deps.client.placeAlgoOrder({
+            symbol,
+            side: closeSide,
+            type: 'STOP_MARKET',
+            triggerPrice: price,
+            closePosition: true,
+            clientAlgoId: nextId
+          });
+          accepted = price;
+        } catch (error) {
+          if (attempt === 2 || !isPrecisionError(error)) throw error;
+          await this.deps.alerts.raise({
+            severity: 'warn', kind: 'SL_PRECISION_RETRY', symbol,
+            message: `SL ${symbol} ${price} bị lỗi precision, thử lại với bước ${tick * 10 ** (attempt + 1)}`,
+            payload: { planId: stored.id, price, tick: tick * 10 ** attempt, error: error instanceof Error ? error.message : 'unknown' }
+          });
+        }
+      }
+      if (!placed) throw new Error('SL place returned no algo');
       const open = await this.deps.client.getOpenAlgos(symbol);
       const verified = open.some((algo) => algo.clientAlgoId === nextId);
       if (!verified) throw new Error('SL verify failed');
-      stored.managedSl = target;
+      stored.managedSl = accepted;
       this.slRetryAt.delete(stored.id);
       // Persist immediately: after a restart the trail must not be forgotten
       // (it also decides whether a close is labelled SL or TRAIL_SL).
@@ -798,7 +841,7 @@ export class Monitor {
       else planAlgos.push(nextAlgo);
       void this.deps.journal?.append('sl_moved', {
         from: oldSl,
-        to: target,
+        to: accepted,
         requested: newSl,
         tickSize: tick,
         clientAlgoId: placed.clientAlgoId ?? nextId,
@@ -806,8 +849,8 @@ export class Monitor {
       }, stored.id);
       await this.deps.alerts.raise({
         severity: 'info', kind: 'SL_MOVED', symbol,
-        message: `dời SL ${symbol} ${oldSl} → ${target}`,
-        payload: { planId: stored.id, from: oldSl, to: target }
+        message: `dời SL ${symbol} ${oldSl} → ${accepted}`,
+        payload: { planId: stored.id, from: oldSl, to: accepted }
       });
       return true;
     } catch (error) {
@@ -934,6 +977,7 @@ export class Monitor {
     }).catch((error: unknown) => logger.warn('trade_record_failed', { planId: stored.id, error }));
     this.tp1Filled.delete(stored.id);
     this.tp1ProbeAt.delete(stored.id);
+    this.missingTicks.delete(stored.id);
     this.sltpHealthy.delete(stored.id);
     this.structureDeferred.delete(stored.id);
     await this.deps.alerts.ack?.('SLTP_MISSING', stored.plan.symbol);

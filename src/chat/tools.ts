@@ -350,7 +350,7 @@ export function createAgentTools(deps: ToolDeps): AgentTool[] {
         const pack = await read.factPack.build(symbol);
         const env = await envFor(read, symbol);
         if (side === 0) {
-          const both = [1, -1].map((value) => evaluatePlan({ pack, side: value as 1 | -1, horizonHours: hours, equity: read.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates }));
+          const both = [1, -1].map((value) => evaluatePlan({ pack, side: value as 1 | -1, horizonHours: hours, equity: read.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates, disabledBuckets: config.disabledBuckets }));
           const chosen = both.find((result) => result.valid) ?? [...both].sort((a, b) => b.corePass - a.corePass)[0]!;
           if (chosen.valid) return summarizePlan(chosen);
           const summary = summarizePlan(chosen);
@@ -366,7 +366,7 @@ export function createAgentTools(deps: ToolDeps): AgentTool[] {
           }
           return summary;
         }
-        const result = evaluatePlan({ pack, side, horizonHours: hours, equity: read.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates });
+        const result = evaluatePlan({ pack, side, horizonHours: hours, equity: read.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates, disabledBuckets: config.disabledBuckets });
         if (result.valid) return summarizePlan(result);
         const summary = summarizePlan(result);
         const advisory = advisoryFromPack(pack, side, hours);
@@ -398,8 +398,8 @@ export function createAgentTools(deps: ToolDeps): AgentTool[] {
         const pack = await read.factPack.build(symbol);
         const env = await envFor(read, symbol);
         const results = side === 0
-          ? [1, -1].map((value) => evaluatePlan({ pack, side: value as 1 | -1, horizonHours: hours, equity: read.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates }))
-          : [evaluatePlan({ pack, side: side as 1 | -1, horizonHours: hours, equity: read.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates })];
+          ? [1, -1].map((value) => evaluatePlan({ pack, side: value as 1 | -1, horizonHours: hours, equity: read.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates, disabledBuckets: config.disabledBuckets }))
+          : [evaluatePlan({ pack, side: side as 1 | -1, horizonHours: hours, equity: read.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates, disabledBuckets: config.disabledBuckets })];
         const chosen = results.find((result) => result.valid) ?? [...results].sort((a, b) => b.corePass - a.corePass)[0]!;
         if (!chosen.valid) {
           return { ...summarizePlan(chosen), ok: false, warnings: [...(summarizePlan(chosen).warnings ?? []), 'plan không hợp lệ nên AI không được gọi'] };
@@ -599,7 +599,7 @@ export function createAgentTools(deps: ToolDeps): AgentTool[] {
           }
           const side = row.side === 'SHORT' ? -1 : 1;
           const env = await envFor(read, row.symbol);
-          const result = evaluatePlan({ pack, side, horizonHours: hours, equity: read.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates });
+          const result = evaluatePlan({ pack, side, horizonHours: hours, equity: read.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates, disabledBuckets: config.disabledBuckets });
           const summary = summarizePlan(result);
           const advisory = result.valid ? null : advisoryFromPack(pack, side, hours);
           if (advisory) {

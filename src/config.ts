@@ -77,12 +77,20 @@ export const config = {
    */
   relaxedTrades: boolean('RELAXED_TRADES', false),
   relaxedMinGates: whole('RELAXED_MIN_GATES', 5),
+  /**
+   * Horizons that produce no ticket at all (ops switch, e.g. "8-24h" after its
+   * 8 trades averaged -0.29R at PF 0.17). Empty = every horizon is allowed.
+   */
+  disabledBuckets: text('DISABLED_BUCKETS', '')
+    .split(',').map((value) => value.trim()).filter(Boolean),
   bounceEnabled: boolean('BOUNCE_ENABLED', false),
   monitorEnabled: boolean('MONITOR_ENABLED', false),
   /** D-01: when false, monitor classifies/alert only; time-stop and checkpoints still run. */
   monitorActionsEnabled: boolean('MONITOR_ACTIONS_ENABLED', false),
   /** Max live positions on one side; correlated crypto shorts are one BTC-beta bet. 0 = off. */
   maxSameSidePositions: whole('MAX_SAME_SIDE_POSITIONS', 2),
+  /** Parallel tickets allowed; the rules' cap (4) unless ops overrides it. */
+  maxOpenPositions: whole('MAX_OPEN_POSITIONS', 4),
   monitorIntervalMs: integer('MONITOR_INTERVAL_MS', 15_000),
   /** D2-only checkpoint: cut when structure breaks (closed 15m) or R < -hardR. */
   checkpointStructure: boolean('CHECKPOINT_STRUCTURE', true),

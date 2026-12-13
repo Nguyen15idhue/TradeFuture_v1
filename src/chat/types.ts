@@ -36,6 +36,8 @@ export interface ExecuteDeps extends ReadDeps {
   execPrice?: (symbol: string, side: 1 | -1) => Promise<number | null>;
   /** Override MAX_SAME_SIDE_POSITIONS (tests); defaults to config. */
   maxSameSidePositions?: number;
+  /** Override MAX_OPEN_POSITIONS (tests); defaults to config. */
+  maxOpenPositions?: number;
 }
 
 // Compile-time guard: ASK must never gain a write dependency.

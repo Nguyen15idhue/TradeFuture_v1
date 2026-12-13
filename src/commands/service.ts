@@ -54,6 +54,8 @@ export interface CommandDeps {
   execPrice?: (symbol: string, side: 1 | -1) => Promise<number | null>;
   /** Override MAX_SAME_SIDE_POSITIONS (tests); defaults to config. */
   maxSameSidePositions?: number;
+  /** Override MAX_OPEN_POSITIONS (tests); defaults to config. */
+  maxOpenPositions?: number;
   /** F-03: slow-data version for the SSE snapshot / UI cache policy. */
   slowClock?: SlowClock;
   /** Testable clock for cache/TTL decisions. */
@@ -178,8 +180,8 @@ export class CommandService {
     const pack = await this.deps.factPack.build(symbol);
     const env = await this.envFor(symbol);
     const results = [
-      evaluatePlan({ pack, side: 1, horizonHours: hours, equity: this.deps.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates }),
-      evaluatePlan({ pack, side: -1, horizonHours: hours, equity: this.deps.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates })
+      evaluatePlan({ pack, side: 1, horizonHours: hours, equity: this.deps.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates, disabledBuckets: config.disabledBuckets }),
+      evaluatePlan({ pack, side: -1, horizonHours: hours, equity: this.deps.equity ?? 4855, env, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates, disabledBuckets: config.disabledBuckets })
     ];
     const valid = results.find((result) => result.valid);
     const chosen = valid ?? [...results].sort((a, b) => b.corePass - a.corePass)[0]!;
@@ -204,9 +206,9 @@ export class CommandService {
     const env = await this.envFor(symbol);
     let result: PlanResult;
     if (side !== 0) {
-      result = evaluatePlan({ pack, side, horizonHours: hours, equity: this.deps.equity ?? 4855, env, playbook, allowBounce: config.bounceEnabled, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates });
+      result = evaluatePlan({ pack, side, horizonHours: hours, equity: this.deps.equity ?? 4855, env, playbook, allowBounce: config.bounceEnabled, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates, disabledBuckets: config.disabledBuckets });
     } else {
-      const both = [1, -1].map((s) => evaluatePlan({ pack, side: s as 1 | -1, horizonHours: hours, equity: this.deps.equity ?? 4855, env, playbook, allowBounce: config.bounceEnabled, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates }));
+      const both = [1, -1].map((s) => evaluatePlan({ pack, side: s as 1 | -1, horizonHours: hours, equity: this.deps.equity ?? 4855, env, playbook, allowBounce: config.bounceEnabled, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates, disabledBuckets: config.disabledBuckets }));
       result = both.find((item) => item.valid) ?? both.sort((a, b) => b.corePass - a.corePass)[0]!;
     }
     if (!result.valid || !result.plan) {
@@ -257,8 +259,11 @@ export class CommandService {
     }
     const entered = this.deps.plans.list().filter((p) => p.status === 'ENTERED_PAPER' || p.status === 'ENTERED_LIVE');
     const used = entered.reduce((sum, p) => sum + p.plan.riskPct, 0);
-    if (entered.length >= 4 || used + stored.plan.riskPct > 3) {
-      return { ok: false, code: 'RISK_BUDGET', reply: `risk đã dùng ${used.toFixed(2)}% / 3%, ${entered.length} lệnh` };
+    // MAX_OPEN_POSITIONS is ops-owned (default 5 = one more than the rules' 4).
+    const maxOpen = this.deps.maxOpenPositions ?? config.maxOpenPositions;
+    const maxRiskPct = 3;
+    if (entered.length >= maxOpen || used + stored.plan.riskPct > maxRiskPct) {
+      return { ok: false, code: 'RISK_BUDGET', reply: `risk đã dùng ${used.toFixed(2)}% / ${maxRiskPct}%, ${entered.length}/${maxOpen} lệnh` };
     }
     const exposure = sameSideExposure(entered, stored.plan.side, this.deps.maxSameSidePositions ?? config.maxSameSidePositions);
     if (!exposure.ok) {

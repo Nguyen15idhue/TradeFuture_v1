@@ -2,7 +2,7 @@ import type { FactPack } from '../factpack.js';
 import { RULES, RULES_HASH, bucketFor, reachFor, rulesetFor, type HorizonBucket, type Side } from './config.js';
 import {
   gateCorr, gateCost, gateData, gateFlow, gateMagnet, gateRR, gateReach, gateSession, gateTrend, gateVol, gateClass,
-  type GateResult
+  reachTargets, type GateResult
 } from './gates.js';
 import { computeRisk, type RiskResult } from './risk.js';
 import { checkEnvGuard, type EnvGuardInput, type EnvGuardResult } from './envguard.js';
@@ -70,6 +70,8 @@ export interface PlanRequest {
   relaxedMinGates?: number;
   /** Internal: false on the adjusted evaluation so it cannot loop. */
   allowHorizonAdjust?: boolean;
+  /** Horizons paused by ops (e.g. 8-24h after PF 0.17); no ticket is built. */
+  disabledBuckets?: string[];
 }
 
 export interface TradePlan {
@@ -163,15 +165,18 @@ const noTrade = (reasons: string[], extra: Partial<PlanResult> = {}): PlanResult
 export function suggestHorizon(
   assetClass: 'crypto' | 'tradfi',
   stopPct: number,
-  currentHours: number
+  currentHours: number,
+  disabledBuckets: string[] = []
 ): { hours: number; bucket: HorizonBucket } | null {
   for (const hours of [2, 4, 8, 12, 24, 48]) {
     if (hours <= currentHours) continue;
     const bucket = bucketFor(hours);
+    if (disabledBuckets.includes(bucket)) continue;
     const row = reachFor(assetClass, bucket, hours);
+    const targets = reachTargets(assetClass, bucket, stopPct, hours);
     const reachPass = stopPct <= row.p75 * 1.5 && stopPct <= row.tp1Max && stopPct * 2 <= row.p90;
     const [min, max] = RULES.rr[bucket];
-    if (reachPass && stopPct >= min && stopPct <= max) return { hours, bucket };
+    if (reachPass && targets.tp1R >= 0.5 && stopPct >= min && stopPct <= max) return { hours, bucket };
   }
   return null;
 }
@@ -214,6 +219,9 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     return evaluateBouncePlan(request);
   }
   const bucket = bucketFor(request.horizonHours);
+  if (request.disabledBuckets?.includes(bucket)) {
+    return noTrade([`HORIZON_DISABLED: ${bucket} đang tạm dừng (PF 0.17 trên 8 lệnh)`], {});
+  }
   const ruleset = rulesetFor(pack.class, bucket);
   const reasons: string[] = [];
   const env = request.env
@@ -393,8 +401,9 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     scenario.reasons.push(`risk sau điều chỉnh ${riskPct.toFixed(2)}% dưới sàn`);
   }
 
-  const tp1 = roundPrice(entry + side * stopDist, tick);
-  const tp2 = roundPrice(entry + side * 2 * stopDist, tick);
+  const targets = reachTargets(pack.class, bucket, stopPct, request.horizonHours);
+  const tp1 = roundPrice(entry + side * (entry * targets.tp1Pct) / 100, tick);
+  const tp2 = roundPrice(entry + side * (entry * targets.tp2Pct) / 100, tick);
   let riskUsdt = (equity * riskPct) / 100;
   let qty = roundDown(riskUsdt / stopDist, step);
   if (!(qty > 0) && step === 0) qty = riskUsdt / stopDist;
@@ -454,7 +463,9 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
   const valid = forced || resultTier !== 'NO_TRADE';
   const probe = probe2h || resultTier !== 'FULL';
   const reachFail = gates.find((gate) => gate.id === 'reach' && !gate.pass);
-  const horizonSuggestion = reachFail ? suggestHorizon(pack.class, stopPct, request.horizonHours) : null;
+  const horizonSuggestion = reachFail
+    ? suggestHorizon(pack.class, stopPct, request.horizonHours, request.disabledBuckets)
+    : null;
 
   // A failed evaluation must never hand callers a usable ticket.
   if (!valid) return { valid, plan: null, gates, corePass, scenario, risk, reasons, probe, env, tier: resultTier, softFails, hardFails, horizonSuggestion, forced };
@@ -486,7 +497,8 @@ export function evaluatePlan(request: PlanRequest): PlanResult {
     spreadPct: pack.liquidity?.spreadPct ?? pack.price.spreadPct,
     horizonHours: request.horizonHours,
     playbook: request.playbook ?? 'TREND',
-    tp1Ratio: 0.4,
+    // TP1 sits closer to the measured move, so it carries the larger share.
+    tp1Ratio: 0.6,
     fundingCostR,
     forced
   };
@@ -509,6 +521,9 @@ function evaluateBouncePlan(request: PlanRequest): PlanResult {
   }
   if (hours < 4 || hours > 12) return noTrade(['BOUNCE_RECLAIM chỉ áp dụng 4–12h'], { env });
   const bucket = bucketFor(hours);
+  if (request.disabledBuckets?.includes(bucket)) {
+    return noTrade([`HORIZON_DISABLED: ${bucket} đang tạm dừng`], { env });
+  }
   const bounce = RULES.playbooks.bounce;
   const atr = pack.structure.atr1h;
   const swing = pack.structure.swing6 ?? pack.structure.swing20;
@@ -583,8 +598,9 @@ function evaluateBouncePlan(request: PlanRequest): PlanResult {
     scenario.reasons.push(`risk bounce ${riskPct.toFixed(2)}% dưới sàn`);
   }
 
-  const tp1 = roundPrice(entry + side * stopDist, tick);
-  const tp2 = roundPrice(entry + side * 2 * stopDist, tick);
+  const bounceTargets = reachTargets(pack.class, bucket, stopPct, hours);
+  const tp1 = roundPrice(entry + side * (entry * bounceTargets.tp1Pct) / 100, tick);
+  const tp2 = roundPrice(entry + side * (entry * bounceTargets.tp2Pct) / 100, tick);
   const riskUsdt = (equity * riskPct) / 100;
   let qty = roundDown(riskUsdt / stopDist, step);
   if (!(qty > 0) && step === 0) qty = riskUsdt / stopDist;

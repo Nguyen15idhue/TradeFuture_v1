@@ -47,6 +47,15 @@ test('validateConfig rejects demo data with prod execution', () => {
   assert.ok(errors.some((error) => error.includes('DATA_ENV=demo')));
 });
 
+test('ops limits are explicit: 4 parallel tickets, no paused horizon by default', () => {
+  // Same cap the rules carry; ops can raise it with MAX_OPEN_POSITIONS.
+  assert.equal(config.maxOpenPositions, 4);
+  // Pausing a horizon is an env decision (DISABLED_BUCKETS), never a code default.
+  assert.deepEqual(config.disabledBuckets, []);
+  // Relaxed mode stays an explicit opt-in.
+  assert.equal(config.relaxedTrades, false);
+});
+
 test('maskSecret never exposes the full value', () => {
   assert.equal(maskSecret(''), '');
   assert.equal(maskSecret('abc'), '****');

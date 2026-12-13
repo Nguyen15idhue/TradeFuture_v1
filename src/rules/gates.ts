@@ -70,6 +70,39 @@ export function gateCost(pack: FactPack, stopPct: number): GateResult {
   return value <= limit ? ok('cost', value) : fail('cost', `feeR ${value.toFixed(3)} > ${limit}`, value);
 }
 
+export interface ReachTargets {
+  /** TP1 distance in % of entry, capped by the measured 0.7*P75. */
+  tp1Pct: number;
+  /** TP2 distance in % of entry, capped by the measured P90. */
+  tp2Pct: number;
+  /** TP1 as a multiple of the stop (R). */
+  tp1R: number;
+  /** TP2 as a multiple of the stop (R). */
+  tp2R: number;
+}
+
+/**
+ * H-01: the targets must live inside the measured move. A fixed 1R/2R on a 2.5%
+ * stop of a 4h horizon (P75 1.69%, P90 3.07%) cannot be reached — 16 trades, 37%
+ * TP1 hits and PF 0.93 came from exactly that mismatch.
+ */
+export function reachTargets(
+  assetClass: 'crypto' | 'tradfi',
+  bucket: HorizonBucket,
+  stopPct: number,
+  hours?: number
+): ReachTargets {
+  const row = reachFor(assetClass, bucket, hours);
+  const tp1Pct = Math.min(stopPct, row.tp1Max);
+  const tp2Pct = Math.min(stopPct * 2, row.p90);
+  return {
+    tp1Pct,
+    tp2Pct: Math.max(tp2Pct, tp1Pct),
+    tp1R: stopPct > 0 ? tp1Pct / stopPct : 0,
+    tp2R: stopPct > 0 ? Math.max(tp2Pct, tp1Pct) / stopPct : 0
+  };
+}
+
 export function gateReach(pack: FactPack, stopPct: number, bucket: HorizonBucket, hours?: number): GateResult {
   const row = reachFor(pack.class, bucket, hours);
   const tp1Pct = stopPct;

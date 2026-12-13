@@ -48,7 +48,7 @@ export function validatePlanOrder(plan: TradePlan, filters: ContractFilters): Va
   return { ok, code: ok ? undefined : 'FILTER_INVALID', reasons, entry, sl, tp1, tp2, qty };
 }
 
-export function splitQty(total: number, step: number, firstRatio = 0.4): [number, number] {
+export function splitQty(total: number, step: number, firstRatio = 0.6): [number, number] {
   const first = roundDown(total * firstRatio, step);
   const second = roundDown(total - first, step);
   return [first, second];

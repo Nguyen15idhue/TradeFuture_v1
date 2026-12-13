@@ -66,9 +66,9 @@ export class ExecuteService {
     const env = await this.envFor(symbol);
     let result: PlanResult;
     if (side !== 0) {
-      result = evaluatePlan({ pack, side, horizonHours: hours, equity: this.deps.equity ?? 4855, env, playbook, allowBounce: config.bounceEnabled, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates });
+      result = evaluatePlan({ pack, side, horizonHours: hours, equity: this.deps.equity ?? 4855, env, playbook, allowBounce: config.bounceEnabled, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates, disabledBuckets: config.disabledBuckets });
     } else {
-      const both = [1, -1].map((s) => evaluatePlan({ pack, side: s as 1 | -1, horizonHours: hours, equity: this.deps.equity ?? 4855, env, playbook, allowBounce: config.bounceEnabled, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates }));
+      const both = [1, -1].map((s) => evaluatePlan({ pack, side: s as 1 | -1, horizonHours: hours, equity: this.deps.equity ?? 4855, env, playbook, allowBounce: config.bounceEnabled, relaxed: config.relaxedTrades, relaxedMinGates: config.relaxedMinGates, disabledBuckets: config.disabledBuckets }));
       result = both.find((item) => item.valid) ?? both.sort((a, b) => b.corePass - a.corePass)[0]!;
     }
     if (!result.valid || !result.plan) {
@@ -126,8 +126,10 @@ export class ExecuteService {
     }
     const entered = this.deps.plans.list().filter((plan) => plan.status === 'ENTERED_PAPER' || plan.status === 'ENTERED_LIVE');
     const used = entered.reduce((sum, plan) => sum + plan.plan.riskPct, 0);
-    if (entered.length >= 4 || used + stored.plan.riskPct > 3) {
-      return { ok: false, code: 'RISK_BUDGET', reply: `risk đã dùng ${used.toFixed(2)}% / 3%, ${entered.length} lệnh` };
+    const maxOpen = this.deps.maxOpenPositions ?? config.maxOpenPositions;
+    const maxRiskPct = 3;
+    if (entered.length >= maxOpen || used + stored.plan.riskPct > maxRiskPct) {
+      return { ok: false, code: 'RISK_BUDGET', reply: `risk đã dùng ${used.toFixed(2)}% / ${maxRiskPct}%, ${entered.length}/${maxOpen} lệnh` };
     }
     const exposure = sameSideExposure(entered, stored.plan.side, this.deps.maxSameSidePositions ?? config.maxSameSidePositions);
     if (!exposure.ok) {

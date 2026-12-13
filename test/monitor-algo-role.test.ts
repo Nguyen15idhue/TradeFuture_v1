@@ -175,8 +175,12 @@ test('a truly missing SL still raises SLTP_MISSING', async () => {
     now: () => NOW,
     price: async () => ({ last: 0.1239, closed15m: { closeTime: NOW, close: 0.1239 } })
   });
+  // A single bad algo snapshot is not proof; two consecutive ticks are.
+  await monitor.tick();
+  assert.equal(alerts.some((alert) => alert.kind === 'SLTP_MISSING'), false);
   await monitor.tick();
   const missing = alerts.find((alert) => alert.kind === 'SLTP_MISSING');
   assert.ok(missing);
   assert.deepEqual(missing!.payload?.missing, ['sl']);
+  assert.equal(missing!.payload?.streak, 2);
 });

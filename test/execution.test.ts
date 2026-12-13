@@ -318,7 +318,10 @@ test('C-01: kill switch keeps SL/TP checks but never time-stops or checkpoints',
   const kill = new KillSwitch();
   kill.enable(true);
 
-  const result = await new Monitor({ client, plans: store, alerts, killSwitch: kill, now: () => NOW }).tick();
+  const monitor = new Monitor({ client, plans: store, alerts, killSwitch: kill, now: () => NOW });
+  // Two consecutive ticks: one partial algo snapshot must not raise a critical.
+  const result = await monitor.tick();
+  await monitor.tick();
   assert.equal(result.mode, 'protection_only');
   assert.ok(seen.includes('SLTP_MISSING'));
   assert.equal(result.actions.some((action) => action.startsWith('TIME_STOP')), false);
