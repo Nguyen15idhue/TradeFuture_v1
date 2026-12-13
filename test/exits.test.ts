@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { beSl, checkpointHours, isBarAboveTp1, isBetterSl, shouldPartial, trailSl } from '../src/execution/exits.js';
+import { beSl, checkpointHours, isBarAboveTp1, isBetterSl, shouldPartial, trailSl, TRAIL_BUFFER_ATR, TRAIL_MIN_R } from '../src/execution/exits.js';
 import { basePack, validPlan } from './helpers/pack.js';
 
 test('D-02: TP1 is confirmed only by a closed bar on the right side', () => {
@@ -23,12 +23,21 @@ test('D-02: BE adds 0.2R only when spread is tight', () => {
 test('D-02: trail only improves the stop and never lowers it', () => {
   const plan = validPlan(basePack()).plan!;
   const long = { donchian20Low: 105, donchian20High: 110, atr1h: 2 };
-  assert.ok(Math.abs(trailSl(plan, 100, long) - 104.6) < 1e-9);
+  // 0.5 ATR behind the Donchian edge: 105 - 1 = 104
+  assert.ok(Math.abs(trailSl(plan, 100, long) - 104) < 1e-9);
   assert.equal(trailSl(plan, 106, long), 106);
   const shortPlan = { ...plan, side: -1 as const };
   const short = { donchian20Low: 90, donchian20High: 95, atr1h: 2 };
-  assert.ok(Math.abs(trailSl(shortPlan, 100, short) - 95.4) < 1e-9);
+  assert.ok(Math.abs(trailSl(shortPlan, 100, short) - 96) < 1e-9);
   assert.equal(trailSl(shortPlan, 94, short), 94);
+});
+
+test('D-02: trail buffer is configurable and guard needs R >= 1', () => {
+  const plan = validPlan(basePack()).plan!;
+  const long = { donchian20Low: 105, donchian20High: 110, atr1h: 2 };
+  assert.ok(Math.abs(trailSl(plan, 100, long, 1) - 103) < 1e-9);
+  assert.equal(TRAIL_BUFFER_ATR, 0.5);
+  assert.equal(TRAIL_MIN_R, 1);
 });
 
 test('D-02: isBetterSl ignores noise smaller than 0.05 ATR', () => {

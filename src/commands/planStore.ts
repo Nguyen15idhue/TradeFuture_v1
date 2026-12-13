@@ -22,6 +22,8 @@ export interface StoredPlan {
   /** D-02: current SL after BE/trail; plan.sl remains the original risk SL. */
   managedSl?: number;
   beMoved?: boolean;
+  /** D-02: TP1 must be an exchange fill before BE/trail may arm. */
+  tp1Filled?: boolean;
   partialAtCheckpoint?: boolean;
   /** D-03: one controlled extension only. */
   extendedFrom?: number;
@@ -145,6 +147,16 @@ export class PlanStore {
     if (!stored || stored.rAt3h !== null || !Number.isFinite(value)) return;
     stored.rAt3h = value;
     if (this.persist) void this.save(stored);
+  }
+
+  /**
+   * Persist an in-place mutation (SL moved to BE/trail, TP1 confirmed filled) now.
+   * Without this the trailed SL and its `managedSl` died with the process, so a
+   * restart reported the stop as missing and mislabelled the close as external.
+   */
+  async persistNow(stored: StoredPlan): Promise<void> {
+    if (!this.persist) return;
+    await this.save(stored);
   }
 
   /**

@@ -211,6 +211,19 @@
     return ({ manual: 'thủ công', external: 'Binance', monitor: 'monitor', backfill: 'backfill' } as Record<string, string>)[source] ?? source;
   }
 
+  /** A close caused by our own SL/TP was never "closed on Binance by hand". */
+  function tradeSourceLabel(trade: TradeRow): string {
+    if (trade.closedBy === 'algo') return 'SL/TP';
+    if (trade.closedBy === 'manual') return 'thủ công';
+    return sourceLabel(trade.source);
+  }
+
+  function rTitle(trade: TradeRow): string {
+    const netR = trade.netR ?? null;
+    const sl = trade.slAtClose ?? trade.sl;
+    return `R giá ${trade.r.toFixed(2)}${netR !== null ? ` · R net ${netR.toFixed(2)}` : ''} · SL lúc đóng ${price(sl)}`;
+  }
+
   function arm(symbol: string): void {
     if (armedSymbol === symbol && now < armedUntil) {
       void close(symbol);
@@ -471,9 +484,9 @@
               <td class="num" data-label="Exit">{price(trade.exit)}</td>
               <td class="num" data-label="Qty">{trade.qty}</td>
               <td class="num" data-label="Net PnL" class:pos={(net ?? 0) > 0} class:neg={(net ?? 0) < 0}>{money(net)}</td>
-              <td class="num" data-label="R">{trade.r.toFixed(2)}</td>
+              <td class="num" data-label="R" title={rTitle(trade)}>{trade.r.toFixed(2)}</td>
               <td data-label="Lý do">{trade.reason}</td>
-              <td data-label="Nguồn"><span class="chip">{sourceLabel(trade.source)}</span></td>
+              <td data-label="Nguồn"><span class="chip">{tradeSourceLabel(trade)}</span></td>
             </tr>
           {/each}
         </tbody>

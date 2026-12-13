@@ -146,21 +146,48 @@ export async function readClosingFills(
   };
 }
 
-/** Classify an externally closed position from its actual exit price. */
+/** How far a fill may sit from a plan level and still belong to it. */
+const CLOSE_TOLERANCE = 0.002;
+/** A stop fill can slip, but a price 1% past the level is not that stop. */
+const SLIP_CAP = 0.01;
+/** Reasons produced by our own conditional orders, not by a human. */
+const ALGO_CLOSE_REASONS = new Set(['SL', 'TRAIL_SL', 'TP1', 'TP2', 'TP1_TRAIL']);
+
+/**
+ * Classify a close from its actual exit price.
+ *
+ * An SL that was moved (BE/trail) is matched as well: it is an in-system exit,
+ * not an external one. Only when the exit matches no level at all is the close
+ * labelled `EXTERNAL_CLOSE`. When several levels match, the nearest one wins —
+ * a trailed stop below TP1 must not be reported as TP1.
+ */
 export function inferCloseReason(stored: StoredPlan, exit: number | null): string {
   if (!(exit && exit > 0)) return 'POSITION_CLOSED';
   const plan = stored.plan;
-  const tolerance = 0.002;
-  if (plan.side === 1) {
-    if (exit <= plan.sl * (1 + tolerance)) return 'SL';
-    if (exit >= plan.tp2 * (1 - tolerance)) return 'TP2';
-    if (exit >= plan.tp1 * (1 - tolerance)) return 'TP1';
-  } else {
-    if (exit >= plan.sl * (1 - tolerance)) return 'SL';
-    if (exit <= plan.tp2 * (1 + tolerance)) return 'TP2';
-    if (exit <= plan.tp1 * (1 + tolerance)) return 'TP1';
+  const managedSl = Number(stored.managedSl ?? 0);
+  const stopHit = (level: number): boolean => plan.side === 1
+    ? exit <= level * (1 + CLOSE_TOLERANCE) && exit >= level * (1 - SLIP_CAP)
+    : exit >= level * (1 - CLOSE_TOLERANCE) && exit <= level * (1 + SLIP_CAP);
+  const targetHit = (level: number): boolean => plan.side === 1
+    ? exit >= level * (1 - CLOSE_TOLERANCE)
+    : exit <= level * (1 + CLOSE_TOLERANCE);
+  // A stop at/through entry is a BE/trail lock; one on the losing side is the risk SL.
+  const trailReason = managedSl > 0 && (plan.side === 1 ? managedSl >= plan.entry : managedSl <= plan.entry)
+    ? 'TRAIL_SL'
+    : 'SL';
+  const stops: Array<[number, string]> = [[plan.sl, 'SL']];
+  if (managedSl > 0 && Math.abs(managedSl - plan.sl) > 1e-12) stops.push([managedSl, trailReason]);
+  const targets: Array<[number, string]> = [[plan.tp1, 'TP1'], [plan.tp2, 'TP2']];
+  const candidates: Array<{ reason: string; distance: number }> = [];
+  for (const [level, reason] of stops) {
+    if (level > 0 && stopHit(level)) candidates.push({ reason, distance: Math.abs(exit / level - 1) });
   }
-  return 'EXTERNAL_CLOSE';
+  for (const [level, reason] of targets) {
+    if (level > 0 && targetHit(level)) candidates.push({ reason, distance: Math.abs(exit / level - 1) });
+  }
+  if (!candidates.length) return 'EXTERNAL_CLOSE';
+  candidates.sort((left, right) => left.distance - right.distance);
+  return candidates[0]!.reason;
 }
 
 /**
@@ -182,14 +209,27 @@ export async function recordTradeClosed(input: RecordCloseInput): Promise<Record
   const fills = await readClosingFills(input.client, stored, input.attempts ?? 3);
   const closedAt = input.closedAt ?? fills?.lastFillAt ?? Date.now();
   const exit = fills?.exit ?? input.exitPrice ?? null;
-  const reason = input.reason === 'AUTO' ? inferCloseReason(stored, exit) : input.reason;
+  // A TP1 that only printed a price is not a fill: only exchanged quantity counts.
+  const tp1FillQty = fills
+    ? fills.fills
+      .filter((trade) => plan.side === 1 ? num(trade.price) >= plan.tp1 : num(trade.price) <= plan.tp1)
+      .reduce((sum, trade) => sum + num(trade.qty), 0)
+    : 0;
+  // Attribute the record to the fill that closed what was left, not to the
+  // average: a half at TP1 plus a trailed stop averages to a price that sits on
+  // no level and used to fall through to EXTERNAL_CLOSE.
+  const lastFill = fills && fills.fills.length ? fills.fills[fills.fills.length - 1]! : null;
+  let reason = input.reason === 'AUTO'
+    ? inferCloseReason(stored, lastFill ? num(lastFill.price) : exit)
+    : input.reason;
+  // Half sold at TP1, the rest trailed out: keep both facts instead of calling
+  // the whole exit a trail (that hid the TP1 fill from the playbook stats).
+  if (reason === 'TRAIL_SL' && tp1FillQty > 0) reason = 'TP1_TRAIL';
   const stopDist = Math.abs(entry - plan.sl);
   const r = exit && stopDist > 0
     ? (plan.side === 1 ? exit - entry : entry - exit) / stopDist
     : 0;
-  const tp1Hit = input.tp1Hit ?? (fills
-    ? fills.fills.some((trade) => plan.side === 1 ? num(trade.price) >= plan.tp1 : num(trade.price) <= plan.tp1)
-    : Boolean(exit && (plan.side === 1 ? exit >= plan.tp1 : exit <= plan.tp1)));
+  const tp1Hit = input.tp1Hit ?? (tp1FillQty > 0 || Boolean(stored.tp1Filled));
   const pnl = fills ? fills.realizedPnl : null;
   // `realizedPnl` is USDT for USDT-M. Commission can be paid in BNB when a fee
   // discount is on; keep the raw amount and only net it when it is USDT.
@@ -198,6 +238,8 @@ export async function recordTradeClosed(input: RecordCloseInput): Promise<Record
   const feesUsdt = fills ? (feeAsset && feeAsset !== 'USDT' ? null : fees) : null;
   const funding = fills ? fills.funding : null;
   const net = pnl !== null ? pnl - (feesUsdt ?? 0) + (funding ?? 0) : null;
+  const riskUsdt = Math.abs(num(plan.qty)) * stopDist;
+  const netR = net !== null && riskUsdt > 0 ? net / riskUsdt : null;
   const entrySlippage = stored.entryPrice && plan.entry > 0
     ? (plan.side === 1 ? (stored.entryPrice / plan.entry - 1) : (plan.entry / stored.entryPrice - 1)) * 100
     : 0;
@@ -233,13 +275,23 @@ export async function recordTradeClosed(input: RecordCloseInput): Promise<Record
     tp2: plan.tp2,
     stopPct: plan.stopPct,
     r,
+    /** Fee-aware R: the price R above overstates a win and understates a loss. */
+    netR,
     rAt3h: stored.rAt3h,
     r_at_decision: input.rAtDecision ?? null,
     r_after_4h: null,
     ...(input.checkpoint ? { checkpoint: input.checkpoint } : {}),
     tp1Hit,
+    /** Audit trail: which stop the position actually carried when it closed. */
+    slAtClose: Number(stored.managedSl ?? 0) > 0 ? Number(stored.managedSl) : plan.sl,
+    slOriginal: plan.sl,
+    beMoved: Boolean(stored.beMoved),
+    tp1Filled: Boolean(stored.tp1Filled) || tp1FillQty > 0,
+    tp1FillQty,
     reason,
     source: input.source,
+    /** "Nguồn: Binance" was read as "I closed it by hand": say who closed it. */
+    closedBy: ALGO_CLOSE_REASONS.has(reason) ? 'algo' : input.source === 'manual' ? 'manual' : 'unknown',
     priceBasis: input.priceBasis ?? (fills ? 'exchange' : 'mark'),
     openedAt,
     closedAt,

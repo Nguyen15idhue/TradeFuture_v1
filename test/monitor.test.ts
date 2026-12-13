@@ -120,8 +120,11 @@ test('D-02: failed SL verification cancels the new algo before restoring the old
   const plans = new PlanStore(false, () => NOW);
   const created = plans.create(plan(), 60 * 60_000, true);
   plans.markLive(created.id, created.plan.entry);
+  // TP1 already gone from openAlgos: the exchange filled it, so BE may arm.
+  const algos = algosFor(created.id)
+    .filter((algo) => !algo.clientAlgoId?.endsWith('-tp1'))
+    .map((algo) => algo.clientAlgoId?.endsWith('-sl') ? { ...algo, triggerPrice: '99' } : algo);
   const alerts: AlertInput[] = [];
-  const algos = algosFor(created.id).map((algo) => algo.clientAlgoId?.endsWith('-sl') ? { ...algo, triggerPrice: '99' } : algo);
   const cancelled: number[] = [];
   const placed: Array<{ triggerPrice: number; clientAlgoId?: string }> = [];
   let verifyCalls = 0;

@@ -22,13 +22,27 @@ export function beSl(plan: TradePlan): number {
   return plan.side === 1 ? plan.entry + buffer : plan.entry - buffer;
 }
 
+/**
+ * D-02: ATR buffer behind the Donchian edge. 0.2 ATR sat inside normal noise:
+ * LINK 2026-12-13 was stopped at 0.42R on a bounce while TP2 was still 2R away.
+ */
+export const TRAIL_BUFFER_ATR = 0.5;
+
+/** D-02: trail only once the trade already paid for the BE risk (R >= 1). */
+export const TRAIL_MIN_R = 1;
+
 /** D-02: trail only in the profitable direction; never lower a long's SL. */
-export function trailSl(plan: TradePlan, currentSl: number, market: TrailMarket): number {
+export function trailSl(
+  plan: TradePlan,
+  currentSl: number,
+  market: TrailMarket,
+  bufferAtr = TRAIL_BUFFER_ATR
+): number {
   if (!(market.atr1h > 0)) return currentSl;
   if (plan.side === 1) {
-    return Math.max(currentSl, market.donchian20Low - 0.2 * market.atr1h);
+    return Math.max(currentSl, market.donchian20Low - bufferAtr * market.atr1h);
   }
-  return Math.min(currentSl, market.donchian20High + 0.2 * market.atr1h);
+  return Math.min(currentSl, market.donchian20High + bufferAtr * market.atr1h);
 }
 
 /** True when the new SL is a real improvement, not noise. */

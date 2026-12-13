@@ -221,6 +221,12 @@ export interface TradeRow {
   fundingUsdt: number | null;
   netPnlUsdt: number | null;
   tp1Hit: boolean;
+  /** Audit trail written by recordTradeClosed (older records lack these). */
+  slAtClose?: number;
+  beMoved?: boolean;
+  tp1FillQty?: number;
+  netR?: number | null;
+  closedBy?: 'algo' | 'manual' | 'unknown';
   fillCount: number;
   entryFillCount: number;
   entryFills: TradeFillView[];

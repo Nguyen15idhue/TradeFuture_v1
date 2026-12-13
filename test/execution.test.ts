@@ -242,6 +242,13 @@ test('monitor journals real TP1 hit and asset class on close', async () => {
   const id = livePlan(store, target);
   const client = new FakeClient('full');
   client.positions = [position(target.entry, target.tp1 + 1)];
+  // TP1 is a real fill, not a printed price: the record must show that.
+  (client as unknown as { getUserTrades: () => Promise<unknown[]> }).getUserTrades = async () => [
+    {
+      id: 1, orderId: 1, symbol: 'BTCUSDT', side: 'SELL', price: String(target.tp1), qty: '0.5',
+      quoteQty: '', realizedPnl: '0.5', commission: '0.01', commissionAsset: 'USDT', time: NOW, maker: false
+    }
+  ];
   const journal = new Journal(null, () => now);
   const monitor = new Monitor({
     client, plans: store, alerts: new AlertBus(() => now, 5000, fakeDb),

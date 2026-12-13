@@ -7,7 +7,7 @@ import type { Journal } from '../journal.js';
 import type { ClassifiedEvent } from './classifier.js';
 import { PlanStateMachine } from './stateMachine.js';
 import type { MonitorAction } from './stateMachine.js';
-import { beSl, trailSl, isBetterSl, checkpointHours, checkpointStructureAt, shouldPartial, type TrailMarket } from './exits.js';
+import { beSl, trailSl, isBetterSl, checkpointHours, checkpointStructureAt, shouldPartial, TRAIL_MIN_R, type TrailMarket } from './exits.js';
 import { canExtendPlan } from './extension.js';
 import { recordTradeClosed } from './tradeRecord.js';
 import { roundPrice } from './filters.js';
@@ -22,6 +22,9 @@ export interface MonitorPrice {
 }
 
 export type AlgoRole = 'sl' | 'tp1' | 'tp2';
+
+/** TP1 fill probe interval: userTrades is a heavier call than openAlgos. */
+const TP1_PROBE_MS = 60_000;
 
 /**
  * Protection is identified by role, not by an exact clientAlgoId. A BE/trail
@@ -111,7 +114,13 @@ export function liquidationDistanceAtr(mark: number, liquidation: number, atr1h:
 export class Monitor {
   private timer: NodeJS.Timeout | null = null;
   private lastTickAt = 0;
-  private readonly tp1Hits = new Set<string>();
+  /**
+   * Plans whose TP1 was actually filled by the exchange. A touched level is not
+   * a fill: arming BE/trail on a touch locks 0.2R while nothing was sold.
+   */
+  private readonly tp1Filled = new Set<string>();
+  /** Last TP1 fill probe per plan; userTrades is heavier than openAlgos. */
+  private readonly tp1ProbeAt = new Map<string, number>();
   /** Plans whose current protection set is complete; used to clear stale alerts once. */
   private readonly sltpHealthy = new Set<string>();
   private readonly eventSeen = new Set<string>();
@@ -267,9 +276,10 @@ export class Monitor {
             } catch { /* orphan sweep retries */ }
           }
         }
-        const tp1Hit = this.tp1Hits.has(stored.id);
+        const tp1Hit = this.tp1Filled.has(stored.id) || Boolean(stored.tp1Filled);
         const closed = await this.deps.plans.cancel(stored.id, 'POSITION_CLOSED');
-        this.tp1Hits.delete(stored.id);
+        this.tp1Filled.delete(stored.id);
+        this.tp1ProbeAt.delete(stored.id);
         this.sltpHealthy.delete(stored.id);
         this.lastDetectAt.delete(stored.id);
         this.deferredCheckpoints.delete(stored.id);
@@ -307,15 +317,24 @@ export class Monitor {
         : { price: 0, basis: 'mark' as const, closed15m: null };
       const { price, basis, closed15m } = priceInfo;
 
-      // TP1 may have filled between ticks: its algo vanished, or last + closed
-      // 15m both reached it. Detect it before checking protection: after TP1 the
-      // expected set is SL + TP2 (2 algos), not 3.
+      // TP1 counts as filled only when the exchange says so: its algo vanished,
+      // or a closing fill printed at/through the level. A touch alone (last +
+      // closed 15m) must not arm BE — LINK 2026-12-13 was cut at 0.42R that way.
       if (mode === 'full') {
         const hasAlgoIds = symbolAlgos.some((algo) => Boolean(algo.clientAlgoId));
         const tp1Gone = hasAlgoIds && !symbolAlgos.some((algo) => roleOfAlgo(stored.id, stored.plan, algo) === 'tp1');
-        if (tp1Gone || isTp1Hit(stored.plan, price, closed15m)) this.tp1Hits.add(stored.id);
+        if (tp1Gone) {
+          await this.markTp1Filled(stored);
+        } else if (!stored.tp1Filled && isTp1Hit(stored.plan, price, closed15m)) {
+          const probedAt = this.tp1ProbeAt.get(stored.id) ?? 0;
+          if (this.now() - probedAt >= TP1_PROBE_MS) {
+            this.tp1ProbeAt.set(stored.id, this.now());
+            if (await this.tp1FillQty(stored) > 0) await this.markTp1Filled(stored);
+          }
+        }
       }
-      const tp1Hit = this.tp1Hits.has(stored.id);
+      const tp1Hit = this.tp1Filled.has(stored.id) || Boolean(stored.tp1Filled);
+      // After a real TP1 the expected protection is SL + TP2, not three algos.
       const expectedRoles: AlgoRole[] = tp1Hit ? ['sl', 'tp2'] : ['sl', 'tp1', 'tp2'];
       const hasAlgoIds = algoKnown && symbolAlgos.some((algo) => Boolean(algo.clientAlgoId));
       // Map every algo to its role; a `-sl-v2` is the SL, not a missing SL.
@@ -387,21 +406,23 @@ export class Monitor {
         }
       }
 
-      // D-02: a filled TP1 is the confirmation; arm BE on the next tick from
-      // last price. Waiting for a closed 15m bar beyond TP1 is what let the
-      // SUI runner give back its TP1 gain (intrabar touch, bar closed back).
-      // Then trail only in the profitable direction.
-      if (algoKnown && mode === 'full' && this.tp1Hits.has(stored.id)) {
+      // D-02: BE and trail are armed by a *filled* TP1, never by a touch.
+      // A trail needs R >= 1: below that the BE stop is already the best lock,
+      // and a tight trail just hands the move back on the first bounce.
+      if (algoKnown && mode === 'full' && tp1Hit) {
         const atr = stored.plan.atrPct ? (stored.plan.atrPct / 100) * stored.plan.entry : Math.abs(stored.plan.entry - stored.plan.sl);
         const currentSl = stored.managedSl ?? stored.plan.sl;
         if (!stored.beMoved) {
           const next = beSl(stored.plan);
           if (isBetterSl(stored.plan, currentSl, next, atr)) {
             const moved = await this.moveSl(stored, planAlgos, next, price);
-            if (moved) stored.beMoved = true;
+            if (moved) {
+              stored.beMoved = true;
+              await this.deps.plans.persistNow(stored).catch(() => { /* next move retries */ });
+            }
           }
         }
-        if (stored.beMoved && this.deps.market) {
+        if (stored.beMoved && this.deps.market && rFromPrice(stored.plan, price) >= TRAIL_MIN_R) {
           const market = await this.deps.market(stored.plan.symbol).catch(() => null);
           if (market) {
             const sl = stored.managedSl ?? stored.plan.sl;
@@ -517,7 +538,7 @@ export class Monitor {
         const enteredAt = stored.enteredAt ?? stored.createdAt;
         const r = rFromPrice(stored.plan, price);
         if (now >= stored.plan.timeStop) {
-          if (this.deps.actionsEnabled && !stored.extendedFrom && !this.tp1Hits.has(stored.id)) {
+          if (this.deps.actionsEnabled && !stored.extendedFrom && !tp1Hit) {
             const check = canExtendPlan(stored.plan);
             if (check.ok && check.hours) {
               const from = stored.plan.horizonHours;
@@ -672,6 +693,34 @@ export class Monitor {
     return { price: Number.isFinite(mark) && mark > 0 ? mark : 0, basis: 'mark', closed15m: null };
   }
 
+  /** TP1 confirmed by the exchange: the only state that may lock BE and trail. */
+  private async markTp1Filled(stored: StoredPlan): Promise<void> {
+    this.tp1Filled.add(stored.id);
+    if (stored.tp1Filled) return;
+    stored.tp1Filled = true;
+    await this.deps.plans.persistNow(stored).catch(() => { /* probe retries next tick */ });
+  }
+
+  /** Quantity actually filled at/through TP1 — a printed level is not a fill. */
+  private async tp1FillQty(stored: StoredPlan): Promise<number> {
+    if (typeof this.deps.client.getUserTrades !== 'function') return 0;
+    const plan = stored.plan;
+    const openedAt = stored.enteredAt ?? stored.createdAt;
+    const closeSide = plan.side === 1 ? 'SELL' : 'BUY';
+    try {
+      const trades = await this.deps.client.getUserTrades(plan.symbol, {
+        startTime: Math.max(0, openedAt - 60_000),
+        limit: 500
+      });
+      return trades
+        .filter((trade) => trade.side === closeSide && Number(trade.qty) > 0 && Number(trade.time) >= openedAt - 1_000)
+        .filter((trade) => plan.side === 1 ? Number(trade.price) >= plan.tp1 : Number(trade.price) <= plan.tp1)
+        .reduce((sum, trade) => sum + Number(trade.qty), 0);
+    } catch {
+      return 0;
+    }
+  }
+
   /**
    * Move the protective stop. The trigger must be on the symbol's price grid
    * and on the safe side of the last price: sending a raw float (e.g. 56.898
@@ -738,6 +787,9 @@ export class Monitor {
       if (!verified) throw new Error('SL verify failed');
       stored.managedSl = target;
       this.slRetryAt.delete(stored.id);
+      // Persist immediately: after a restart the trail must not be forgotten
+      // (it also decides whether a close is labelled SL or TRAIL_SL).
+      await this.deps.plans.persistNow(stored).catch(() => { /* next move retries */ });
       // Keep the caller's snapshot current: a trail move later in the same tick
       // must see the new algo, not the one we just cancelled.
       const nextAlgo: AlgoRow = { ...placed, clientAlgoId: placed.clientAlgoId ?? nextId };
@@ -877,10 +929,11 @@ export class Monitor {
       exitPrice: price,
       priceBasis: basis,
       rAtDecision,
-      tp1Hit: this.tp1Hits.has(stored.id),
+      tp1Hit: this.tp1Filled.has(stored.id) || Boolean(stored.tp1Filled),
       checkpoint: extra?.checkpoint
     }).catch((error: unknown) => logger.warn('trade_record_failed', { planId: stored.id, error }));
-    this.tp1Hits.delete(stored.id);
+    this.tp1Filled.delete(stored.id);
+    this.tp1ProbeAt.delete(stored.id);
     this.sltpHealthy.delete(stored.id);
     this.structureDeferred.delete(stored.id);
     await this.deps.alerts.ack?.('SLTP_MISSING', stored.plan.symbol);
